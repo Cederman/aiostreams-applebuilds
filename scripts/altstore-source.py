@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Writes the AltStore / SideStore source for the iPhone and iPad app, or with `tvos` last, the
 AltStore-format source for the Apple TV app, which tvOS sideloaders (ATVLoadly, FlareStore) read.
-The Apple TV app is Mickey's AIOStreamsTVOS (AIOStreamsTVOS/), which keeps its own version: its
-source lists the IPA at hand alone, with the version and build number it says inside.
+The Apple TV app is Mickey's AIOStreamsTVOS (AIOStreamsTVOS/), built as the release's version from
+v1.4.4 on: its source lists the IPA at hand alone, with the version and build number it says inside.
 
     scripts/altstore-source.py RELEASES.json OWNER/REPO TAG IPA OUT.json [tvos]
 

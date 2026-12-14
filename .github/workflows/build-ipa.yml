@@ -173,17 +173,29 @@ jobs:
       # tvOS takes an install as an update only with a higher CFBundleVersion, for the app and its Top
       # Shelf alike: the commit count, which only rises along main, as the earlier Apple TV app's did
       # under the same bundle identifier (and is past the 474 AIOStreamsTVOS last shipped as).
+      # Both apps share the release's version: a tag build is the version its tag names, and any other
+      # build is the last release's, as scripts/make-ipa.sh does for the iPhone app.
       - name: Build for Apple TV
+        env:
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: |
           build=$(git rev-list --count HEAD)
           [ "$build" -gt 474 ] || { echo "build number $build isn't past 474" >&2; exit 1; }
+          tag="$RELEASE_TAG"
+          [ -n "$tag" ] || tag=$(git describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null \
+            || git describe --tags --abbrev=0 --match 'v[0-9]*')
+          version="${tag#v}"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "not a bundle version: '$version'" >&2; exit 1; }
+          echo "version $version ($build)"
           echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
           xcodebuild build \
             -project AIOStreamsTV.xcodeproj \
             -scheme AIOStreamsTV \
             -configuration Release \
             -destination 'generic/platform=tvOS' \
             -derivedDataPath build \
+            MARKETING_VERSION="$version" \
             CURRENT_PROJECT_VERSION="$build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -199,6 +211,8 @@ jobs:
           echo "App $(plist "$app" CFBundleShortVersionString) ($(plist "$app" CFBundleVersion)), Top Shelf $(plist "$shelf" CFBundleShortVersionString) ($(plist "$shelf" CFBundleVersion))"
           test "$(plist "$app" CFBundleVersion)" = "$BUILD_NUMBER" \
             || { echo "The app's CFBundleVersion isn't $BUILD_NUMBER"; exit 1; }
+          test "$(plist "$app" CFBundleShortVersionString)" = "$APP_VERSION" \
+            || { echo "The app's version isn't $APP_VERSION"; exit 1; }
           test "$(plist "$shelf" CFBundleVersion)" = "$(plist "$app" CFBundleVersion)" \
             && test "$(plist "$shelf" CFBundleShortVersionString)" = "$(plist "$app" CFBundleShortVersionString)" \
             || { echo "The Top Shelf extension's version doesn't match the app's"; exit 1; }
