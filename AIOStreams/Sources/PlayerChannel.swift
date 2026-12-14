@@ -53,6 +53,8 @@ final class PlayerChannel {
     private var dolbyVisionFel = true
     /// The page's Atmos and DTS:X heights switch.
     private var objectAudio = true
+    /// The page's Hardware decoding switch: off decodes on the engine's software player.
+    private var hardwareDecoding = true
     private var indexTask: Task<[SubtitleIndex.Timeline]?, Never>?
     private var lineWatch: Task<Void, Never>?
     private var wantsPaused = false
@@ -478,6 +480,7 @@ final class PlayerChannel {
             if let on = JSON.flag(message["dolbyVision"]) { dolbyVision = on }
             if let on = JSON.flag(message["dolbyVisionFel"]) { dolbyVisionFel = on }
             if let on = JSON.flag(message["objectAudio"]) { objectAudio = on }
+            if let on = JSON.flag(message["hardwareDecoding"]) { hardwareDecoding = on }
             if let on = JSON.flag(message["upscaling"]) { setUpscaling(on) }
         case "now-playing":
             nowPlaying.setItem(message["item"] as? [String: Any])
@@ -595,6 +598,9 @@ final class PlayerChannel {
         // 8.1 RPU's curves by default with DolbyVisionFelCurves built in, so it's turned off here unless
         // both switches are on.
         options.foldsDolbyVisionFEL = dolbyVision && dolbyVisionFel
+        // The page's Hardware decoding switch, for video that shows artefacts or stays black: off decodes in
+        // software on the engine's software player, as on the Apple TV.
+        if !hardwareDecoding { options.preferredDecodePath = .software }
         // Anime upscaling: the page asks for it on a title it knows is anime, with its setting on.
         options.upscalesLowResolutionVideo = upscaling
         options.upscaleScaler = .lineArt

@@ -204,10 +204,44 @@ index 0e7b0eac..bc6db8e6 100644
            ],
            ...(shell.player && !shell.mpv
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index 21efbfa6..98d2e5f7 100644
+index 21efbfa6..f8e270c6 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
-@@ -225,6 +225,8 @@ function AudioDeviceSelect() {
+@@ -136,7 +136,9 @@ function OutputCard() {
+   const [ac3Encode, setAc3Encode] = useSetting(settings.audio.ac3Encode);
+   const info = useShellInfo();
+   const layer = useSettingsLayer();
+-  const passing = passthrough !== 'off';
++  // The iOS app has no route that passes sound through: iOS sends Dolby over AirPlay or HDMI itself.
++  const ios = currentHost().name === 'ios-app';
++  const passing = passthrough !== 'off' && !ios;
+   return (
+     <SettingsCard name="output" title={t`Output`} holds="device">
+       {!android && !layer && <AudioDeviceSelect />}
+@@ -159,13 +161,15 @@ function OutputCard() {
+           onValueChange={(v) => setPassthrough(v as Passthrough)}
+         />
+       ) : (
+-        <Switch
+-          side="right"
+-          label={t`Pass surround audio through`}
+-          help={t`Sends Dolby and DTS audio to your receiver as it is. Only turn this on if your receiver decodes them.`}
+-          value={passing}
+-          onValueChange={(on) => setPassthrough(on ? 'always' : 'off')}
+-        />
++        !ios && (
++          <Switch
++            side="right"
++            label={t`Pass surround audio through`}
++            help={t`Sends Dolby and DTS audio to your receiver as it is. Only turn this on if your receiver decodes them.`}
++            value={passing}
++            onValueChange={(on) => setPassthrough(on ? 'always' : 'off')}
++          />
++        )
+       )}
+       {passing && (
+         <Combobox
+@@ -225,6 +229,8 @@ function AudioDeviceSelect() {
  function SoundCard() {
    const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
    const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
@@ -216,7 +250,7 @@ index 21efbfa6..98d2e5f7 100644
    const [delay, setDelay] = useSetting(settings.audio.delayMs);
    const delayLabel = audioDelayLabel(delay);
    return (
-@@ -246,6 +248,24 @@ function SoundCard() {
+@@ -246,6 +252,24 @@ function SoundCard() {
          value={nightMode}
          onValueChange={setNightMode}
        />
@@ -256,10 +290,20 @@ index 15b81ad2..78a73050 100644
            side="right"
            label={t`Only on Wi-Fi`}
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index a094579e..460d6630 100644
+index a094579e..b5b32460 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
-@@ -424,6 +424,9 @@ function VideoCard() {
+@@ -286,7 +286,8 @@ function PlayerCard() {
+           onValueChange={(v) => setQuality(Number(v))}
+         />
+       )}
+-      {shellHost() && own && (
++      {/* The iOS app's player sizes its buffer itself. */}
++      {shellHost() && own && currentHost().name !== 'ios-app' && (
+         <Select
+           label={t`Cache size`}
+           help={t`How much of the video the player holds in memory: ahead, to ride out a slow connection, and behind, to seek back at once. Automatic sizes it from this device's memory.`}
+@@ -424,6 +425,9 @@ function VideoCard() {
      settings.video.hardwareDecoding
    );
    const [dolbyVision, setDolbyVision] = useSetting(settings.video.dolbyVision);
@@ -269,7 +313,7 @@ index a094579e..460d6630 100644
    const [upscaling, setUpscaling] = useSetting(settings.video.upscaling);
    const [superResolution, setSuperResolution] = useSetting(
      settings.video.superResolution
-@@ -463,6 +466,15 @@ function VideoCard() {
+@@ -463,6 +467,15 @@ function VideoCard() {
            onValueChange={setDolbyVision}
          />
        )}
