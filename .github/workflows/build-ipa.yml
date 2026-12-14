@@ -37,8 +37,9 @@ jobs:
     timeout-minutes: 60
     env:
       AIOSTREAMS_REF: ${{ inputs.aiostreams_ref }}
-      # On for pushes, tags and releases; only a manual run can turn them off.
-      HEIGHT_CHANNELS: ${{ inputs.height_channels == false && 'off' || 'on' }}
+      # On for pushes, tags and releases; only a manual run can turn them off. A push has no inputs,
+      # and a missing input equals false in an expression, so the event is checked first.
+      HEIGHT_CHANNELS: ${{ github.event_name == 'workflow_dispatch' && !inputs.height_channels && 'off' || 'on' }}
       # A tag build is the version its tag names, even where another tag shares the commit.
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
     steps:
