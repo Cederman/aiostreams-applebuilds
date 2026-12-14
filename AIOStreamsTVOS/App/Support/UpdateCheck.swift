@@ -9,13 +9,14 @@ import Foundation
  * for those alone), and a version that isn't all numbers, a `1.4.0-beta` say, is passed over.
  */
 enum UpdateCheck {
-    static let source = URL(string: "https://raw.githubusercontent.com/mickey2266/AIOStreamsTVOS/main/altstore/source.json")!
-    static let releases = "github.com/mickey2266/AIOStreamsTVOS/releases"
-    /// The release page for a version: the workflow tags each `v<MARKETING_VERSION>` (scripts/update-source.py).
+    static let source = URL(string: "https://raw.githubusercontent.com/wizaarddlabs/aiostreams-ios/altstore/altstore-tvos.json")!
+    static let releases = "github.com/wizaarddlabs/aiostreams-ios/releases"
+    /// The release page for a version. The app ships in aiostreams-ios's releases, whose tags are the
+    /// iPhone app's versions, not this one's: the newest release.
     static func releasePage(_ version: String) -> URL? {
-        URL(string: "https://github.com/mickey2266/AIOStreamsTVOS/releases/tag/v\(version)")
+        URL(string: "https://github.com/wizaarddlabs/aiostreams-ios/releases/latest")
     }
-    private static let bundleID = "io.github.aiostreams.tvos"
+    private static let bundleID = "io.github.aiostreams-ios.tv"
     /// The newest version the app has told of.
     private static let shownKey = "update.shownVersion"
 

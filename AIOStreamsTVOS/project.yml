@@ -1,7 +1,7 @@
 # XcodeGen spec: `xcodegen generate` writes AIOStreamsTV.xcodeproj from this file.
 name: AIOStreamsTV
 options:
-  bundleIdPrefix: io.github.aiostreams
+  bundleIdPrefix: io.github.aiostreams-ios
   deploymentTarget:
     # AetherEngine's floor.
     tvOS: "18.0"
@@ -46,7 +46,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: AIOStreams
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.aiostreams.tvos
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.aiostreams-ios.tv
         INFOPLIST_FILE: App/Info.plist
         # The App Group the Top Shelf extension reads Continue Watching and Next Up from.
         CODE_SIGN_ENTITLEMENTS: App/AIOStreamsTV.entitlements
@@ -87,7 +87,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: AIOStreamsTopShelf
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.aiostreams.tvos.topshelf
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.aiostreams-ios.tv.topshelf
         INFOPLIST_FILE: TopShelf/Info.plist
         CODE_SIGN_ENTITLEMENTS: TopShelf/TopShelf.entitlements
         TARGETED_DEVICE_FAMILY: "3"

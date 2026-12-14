@@ -22,7 +22,7 @@ import sys
 REPO = "mickey2266/AIOStreamsTVOS"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "altstore", "source.json")
-BUNDLE_ID = "io.github.aiostreams.tvos"
+BUNDLE_ID = "io.github.aiostreams-ios.tv"
 
 
 def project_setting(name):

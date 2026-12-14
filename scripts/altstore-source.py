@@ -46,8 +46,7 @@ PLATFORMS = {
     },
     "tvos": {
         "asset": "AIOStreams-tvOS.ipa",
-        # AIOStreamsTVOS's own, so the app installed from its repository updates in place.
-        "bundle": "io.github.aiostreams.tvos",
+        "bundle": "io.github.aiostreams-ios.tv",
         "source": "AIOStreams for Apple TV",
         "identifier": "io.github.aiostreams-ios.tv",
         "subtitle": "An unofficial Apple TV app for AIOStreams.",

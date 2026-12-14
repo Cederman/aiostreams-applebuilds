@@ -91,7 +91,7 @@ To run it from Xcode instead, run `scripts/build-web.sh`, then `xcodegen generat
 
 ## Apple TV
 
-The Apple TV app is mickey2266's [AIOStreamsTVOS](https://github.com/mickey2266/AIOStreamsTVOS), in `AIOStreamsTVOS/`: the AIOStreams web app on tvOS, with its own patches (`AIOStreamsTVOS/patches/web`), its own build of the torrent and usenet engine, and AetherEngine. Its README explains how it works. The `Build IPA` workflow builds it as `AIOStreams-tvOS.ipa`, with its own version and bundle identifier (`io.github.aiostreams.tvos`), so a copy installed from its own repository updates in place.
+The Apple TV app is mickey2266's [AIOStreamsTVOS](https://github.com/mickey2266/AIOStreamsTVOS), in `AIOStreamsTVOS/`: the AIOStreams web app on tvOS, with its own patches (`AIOStreamsTVOS/patches/web`), its own build of the torrent and usenet engine, and AetherEngine. Its README explains how it works. The `Build IPA` workflow builds it as `AIOStreams-tvOS.ipa`, with its own version and this repository's bundle identifier (`io.github.aiostreams-ios.tv`), so the earlier Apple TV app updates in place to it.
 
 ## Not done yet
 

@@ -7,7 +7,7 @@ index e724d6a..4eb1fbe 100644
  const REPO_URL = 'https://github.com/Viren070/AIOStreams';
  
 +/** Where this Apple TV app is made, rather than the web app it is built on (AIOStreamsTVOS). */
-+const TV_REPO_URL = 'https://github.com/mickey2266/AIOStreamsTVOS';
++const TV_REPO_URL = 'https://github.com/wizaarddlabs/aiostreams-ios';
 +
  /** The desktop app's stable release, whose notes link each download. */
  const DESKTOP_DOWNLOAD_URL = `${REPO_URL}/releases/tag/desktop`;

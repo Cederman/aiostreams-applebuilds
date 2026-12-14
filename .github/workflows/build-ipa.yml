@@ -171,8 +171,8 @@ jobs:
           key: tvos-spm-${{ hashFiles('AIOStreamsTVOS/Packages/AetherHost/Package.swift', 'AIOStreamsTVOS/Packages/AIOEngine/Package.swift', 'AIOStreamsTVOS/project.yml') }}
 
       # tvOS takes an install as an update only with a higher CFBundleVersion, for the app and its Top
-      # Shelf alike: the commit count, which only rises along main, and is past the 474 the app last
-      # shipped as from its own repository.
+      # Shelf alike: the commit count, which only rises along main, as the earlier Apple TV app's did
+      # under the same bundle identifier (and is past the 474 AIOStreamsTVOS last shipped as).
       - name: Build for Apple TV
         run: |
           build=$(git rev-list --count HEAD)
