@@ -1433,6 +1433,10 @@ enum BridgeScript {
         el.type === 'number' ||
         el.type === 'tel',
       url: el.type === 'url' || el.inputMode === 'url',
+      // The Search page's field alone: what's typed shows its results behind the keyboard, so it keeps
+      // the search keyboard over the page. Any other field, a list's filter or another search box
+      // included, gets tvOS's full-screen keyboard.
+      search: !!el.closest('[data-ui="search-input"]'),
       ...keyboardLook(),
     });
   };
