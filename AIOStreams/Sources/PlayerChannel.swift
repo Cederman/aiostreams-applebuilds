@@ -210,22 +210,51 @@ final class PlayerChannel {
         away = hasMedia ? (Date(), engine.currentTime) : nil
     }
 
-    /// iOS suspends an app that isn't playing in the background or in Picture in Picture, and the
-    /// stream's connections don't outlive that: the title only stalls once it's back. A title that
-    /// stood still while the app was away a while is loaded again where it was, as replaying it
-    /// from the page would, paused if it was.
+    /// Back in the app. A paused title, or a playing one the engine doesn't keep for its sound, is
+    /// released in the background (AetherEngine's background behaviour), and the engine says so: it's
+    /// loaded again where it was and waits paused, as the TV apps do. Without this it stayed on its
+    /// spinner until it was replayed from the page.
     private func cameBack() {
-        guard let away else { return }
+        let away = self.away
         self.away = nil
+        guard hasMedia else { return }
+        if engine.needsForegroundVideoRestore {
+            let generation = self.generation
+            AppLog.info("player", "back from the background: restoring at \(Int(engine.currentTime + archiveOffset))s")
+            wantsPaused = true
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    try await self.engine.reloadAtCurrentPosition()
+                    guard generation == self.generation else { return }
+                    self.engine.pause()
+                } catch {
+                    guard generation == self.generation, self.hasMedia else { return }
+                    AppLog.warn("player", "restore failed (\(error.localizedDescription)); opening again")
+                    self.reopen()
+                }
+            }
+            return
+        }
+        // iOS suspends an app that isn't playing in the background or in Picture in Picture, and
+        // the stream's connections don't outlive that. A title that stood still while the app was
+        // away a while is loaded again where it was, as replaying it from the page would.
+        guard let away else { return }
         let gone = Date().timeIntervalSince(away.since)
-        guard gone >= 20, hasMedia, var message = lastLoad else { return }
-        let moved = engine.currentTime - away.at
+        guard gone >= 20 else { return }
         // Playing on in the background or in the window, it kept up.
-        guard moved < gone / 2 else { return }
+        guard engine.currentTime - away.at < gone / 2 else { return }
+        if engine.state != .playing { wantsPaused = true }
+        AppLog.info("player", "back after \(Int(gone))s with the title still")
+        reopen()
+    }
+
+    /// The page's last load again, where the title is, or for live, at the edge.
+    private func reopen() {
+        guard var message = lastLoad else { return }
         let live = JSON.flag(message["live"]) == true
         let position = engine.currentTime + archiveOffset
-        if engine.state != .playing { wantsPaused = true }
-        AppLog.info("player", "back after \(Int(gone))s with the title still; loading it again at \(Int(position))s")
+        AppLog.info("player", "loading it again at \(Int(position))s")
         message["startMs"] = live ? 0 : JSON.finite(max(position, 0) * 1000)
         reopenedFrom = position
         load(message)
