@@ -18,7 +18,7 @@ index 05f7435..809b4f6 100644
 +    "credit.videotoolbox": "Bộ giải mã phần cứng của Apple, cho HEVC, H.264 và các định dạng khác của Apple TV.",
 +    "credit.anime4k": "Phóng to anime trong bộ phóng to nét vẽ của engine.",
 +    "objectAudio.label": "Âm thanh đối tượng cho TrueHD Atmos và DTS:X",
-+    "objectAudio.help": "Giữ lại kênh độ cao và các đối tượng âm thanh, được kết xuất cho loa của bạn, thay vì phát bản 7.1. Cần tvOS 26 và một bộ thu hoặc loa thanh hỗ trợ Atmos qua HDMI. Tăng cường hội thoại và chế độ ban đêm sẽ tắt tính năng này.",
++    "objectAudio.help": "Giữ lại kênh độ cao và các đối tượng âm thanh, được kết xuất cho loa của bạn, thay vì phát bản 7.1. Cần tvOS 26 và một bộ thu hoặc loa thanh hỗ trợ Atmos qua HDMI. Tính năng này vẫn hoạt động khi bật tăng cường hội thoại và chế độ ban đêm.",
 +    "objectAudio.layoutLabel": "Loa",
 +    "objectAudio.layoutHelp": "Bố cục mà âm thanh đối tượng được kết xuất cho. Bộ thu hoặc loa thanh của bạn sẽ điều chỉnh theo số loa nó có, vì vậy chỉ chọn 9.1.6 cho hệ thống có loa rộng và loa độ cao giữa.",
 +    "objectAudio.layout714": "7.1.4, hoặc ít loa hơn",

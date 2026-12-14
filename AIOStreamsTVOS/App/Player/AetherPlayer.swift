@@ -629,8 +629,9 @@ final class AetherPlayer {
         // DTS:X heights into the page's Speakers layout, 7.1.4 (the default) or 9.1.6, the two DTS:X
         // renders into. tvOS sends it to the receiver as 12 or 16 channels of PCM inside Dolby MAT, so
         // the receiver shows Atmos, and fits it to the speakers it has. Only on
-        // tvOS 26 and later, at 48 kHz, and not with any shaping (stereo, 5.1, dialogue boost, night
-        // mode); the rest keeps the 7.1 above. With it on, the engine's automatic audio pick also
+        // tvOS 26 and later, at 48 kHz, and with Audio channels on Automatic (below); the rest keeps the
+        // 7.1 above. Dialogue boost and night mode keep it: since engine 7.82 they shape the rendered bed
+        // itself (`BedShaper`), heights included, where they had folded it to 7.1 first. With it on, the engine's automatic audio pick also
         // prefers a TrueHD Atmos or DTS:X track over another format in the same language. On the
         // engine's software player (AV1, VP9, interlaced H.264, Hardware decoding off) an E-AC-3 Atmos
         // track used to go to tvOS's renderer compressed, which played nothing (de850fa); since engine
@@ -768,7 +769,8 @@ final class AetherPlayer {
     private static let catchUpWindowSegments = 15
 
     /// The page's channel limit, dialogue boost and night mode. Shaping needs the decoded sound, so any of them
-    /// costs passthrough and Atmos; 7.1 and Automatic with no boost and night mode off shape nothing.
+    /// costs passthrough, and Atmos unless Object audio renders it: since engine 7.82 dialogue boost and night
+    /// mode shape that bed with its heights. 7.1 and Automatic with no boost and night mode off shape nothing.
     private var shaping: AudioShaping {
         let maxChannels: Int?
         switch settings.audioChannels {
