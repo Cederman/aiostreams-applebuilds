@@ -12,9 +12,9 @@ on:
         required: false
         default: ""
       height_channels:
-        description: Build with TrueHD Atmos and DTS:X height channels (may need patent licences; not for public releases)
+        description: Build the iPhone app with TrueHD Atmos and DTS:X height channels
         type: boolean
-        default: false
+        default: true
       runner:
         description: Runner image (xcode-27 has Xcode 27.1, for iPhone Duo's full inner display)
         type: choice
@@ -37,8 +37,8 @@ jobs:
     timeout-minutes: 60
     env:
       AIOSTREAMS_REF: ${{ inputs.aiostreams_ref }}
-      # Only a manual run can turn them on; pushes, tags and releases build without them.
-      HEIGHT_CHANNELS: ${{ inputs.height_channels && 'on' || 'off' }}
+      # On for pushes, tags and releases; only a manual run can turn them off.
+      HEIGHT_CHANNELS: ${{ inputs.height_channels == false && 'off' || 'on' }}
       # A tag build is the version its tag names, even where another tag shares the commit.
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
     steps:
@@ -58,12 +58,6 @@ jobs:
           sudo xcode-select -s "$xcode"
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-
-      # The TV's Custom CSS engine, against what a browser does with the same CSS.
-      - name: Test the TV's CSS engine
-        run: |
-          xcrun swiftc -O TV/Sources/StyleEngine.swift tools/css-tests/main.swift -o "$RUNNER_TEMP/css-tests"
-          "$RUNNER_TEMP/css-tests"
 
       - uses: pnpm/action-setup@v4
         with:
@@ -95,10 +89,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Build the iOS IPA
-        run: scripts/make-ipa.sh ios
-
-      - name: Build the tvOS IPA
-        run: scripts/make-ipa.sh tvos
+        run: scripts/make-ipa.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -106,14 +97,164 @@ jobs:
           path: build/AIOStreams.ipa
           if-no-files-found: error
 
+      # The version the tag build made, which the release checks its IPA against.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version
+          path: build/version.txt
+          if-no-files-found: error
+
+  # The Apple TV app: Mickey's AIOStreamsTVOS (AIOStreamsTVOS/), built as its own workflow builds it,
+  # with its own web app commit and patches, torrent and usenet engine and AetherEngine.
+  tvos:
+    # AetherEngine supports Xcode 27 (Swift 6.4); GitHub's xcode-27 image is the one its own CI uses.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: AIOStreamsTVOS
+    steps:
+      # The whole history: the build number is the commit count, as the iPhone app's.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # The script WebKit runs before the page: one syntax error in it stops all of it.
+      - name: Check the bridge script compiles
+        run: node scripts/check-bridge.mjs
+
+      - name: Build the web app
+        run: |
+          corepack enable
+          bash scripts/fetch-web.sh
+
+      - name: Show the toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            AIOStreamsTVOS/Engine/target
+            AIOStreamsTVOS/Engine/vendor
+          key: tvos-engine-${{ hashFiles('AIOStreamsTVOS/Engine/Cargo.toml', 'AIOStreamsTVOS/Engine/Cargo.lock', 'AIOStreamsTVOS/Engine/rust-toolchain.toml', 'AIOStreamsTVOS/Engine/src/**', 'AIOStreamsTVOS/Engine/patches/**', 'AIOStreamsTVOS/scripts/build-engine.sh') }}
+          restore-keys: tvos-engine-
+
+      # Before the project is generated: SwiftPM won't resolve Packages/AIOEngine without its
+      # xcframework. The Apple TV only; the simulator's slice is for local builds.
+      - name: Build the engine
+        env:
+          ENGINE_TARGETS: aarch64-apple-tvos
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/build-engine.sh
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - uses: actions/cache@v4
+        with:
+          path: AIOStreamsTVOS/build/SourcePackages
+          key: tvos-spm-${{ hashFiles('AIOStreamsTVOS/Packages/AetherHost/Package.swift', 'AIOStreamsTVOS/Packages/AIOEngine/Package.swift', 'AIOStreamsTVOS/project.yml') }}
+
+      # tvOS takes an install as an update only with a higher CFBundleVersion, for the app and its Top
+      # Shelf alike: the commit count, which only rises along main, and is past the 474 the app last
+      # shipped as from its own repository.
+      - name: Build for Apple TV
+        run: |
+          build=$(git rev-list --count HEAD)
+          [ "$build" -gt 474 ] || { echo "build number $build isn't past 474" >&2; exit 1; }
+          echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          xcodebuild build \
+            -project AIOStreamsTV.xcodeproj \
+            -scheme AIOStreamsTV \
+            -configuration Release \
+            -destination 'generic/platform=tvOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION="$build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Pack the .ipa
+        run: |
+          app="build/Build/Products/Release-appletvos/AIOStreams.app"
+          test -d "$app" || { echo "No app at $app"; ls -R build/Build/Products; exit 1; }
+          shelf="$app/PlugIns/AIOStreamsTopShelf.appex"
+          test -d "$shelf" || { echo "No Top Shelf extension at $shelf"; exit 1; }
+          plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+          echo "App $(plist "$app" CFBundleShortVersionString) ($(plist "$app" CFBundleVersion)), Top Shelf $(plist "$shelf" CFBundleShortVersionString) ($(plist "$shelf" CFBundleVersion))"
+          test "$(plist "$app" CFBundleVersion)" = "$BUILD_NUMBER" \
+            || { echo "The app's CFBundleVersion isn't $BUILD_NUMBER"; exit 1; }
+          test "$(plist "$shelf" CFBundleVersion)" = "$(plist "$app" CFBundleVersion)" \
+            && test "$(plist "$shelf" CFBundleShortVersionString)" = "$(plist "$app" CFBundleShortVersionString)" \
+            || { echo "The Top Shelf extension's version doesn't match the app's"; exit 1; }
+          # AetherEngine's FFmpeg is dynamic frameworks in the app; without them nothing plays.
+          ls "$app/Frameworks" | grep -q '^AetherLibavcodec.framework$' \
+            || { echo "No AetherLibavcodec.framework in $app/Frameworks"; ls -la "$app/Frameworks" || true; exit 1; }
+          # The prebuilt FFmpeg frameworks say MinimumOSVersion 26.0, though built for tvOS 16.0, and
+          # tvOS checks every bundle's as it installs: they take the app's own minimum.
+          min="$(plist "$app" MinimumOSVersion)"
+          for framework in "$app"/Frameworks/*.framework; do
+            /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion $min" "$framework/Info.plist" 2>/dev/null \
+              || /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string $min" "$framework/Info.plist"
+          done
+          newer() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
+            for (i = 1; i <= 3; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 }
+            exit 1 }'; }
+          for bundle in "$shelf" "$app"/Frameworks/*.framework; do
+            need="$(plist "$bundle" MinimumOSVersion)"
+            if newer "$need" "$min"; then echo "$(basename "$bundle") needs tvOS $need, newer than the app's $min"; exit 1; fi
+          done
+          # Writable by its owner, for signers that rewrite binaries in place (zsign).
+          chmod -R u+w "$app"
+          # An ad-hoc signature carrying the App Group the app and its Top Shelf share, which
+          # sideloading tools keep as they sign it again. Inside out.
+          for framework in "$app"/Frameworks/*; do
+            codesign --force --sign - --timestamp=none "$framework"
+          done
+          codesign --force --sign - --timestamp=none --entitlements TopShelf/TopShelf.entitlements "$shelf"
+          codesign --force --sign - --timestamp=none --entitlements App/AIOStreamsTV.entitlements "$app"
+          codesign -d --entitlements - "$app"
+          out="$GITHUB_WORKSPACE/build"
+          mkdir -p "$out"
+          rm -rf Payload "$out/AIOStreams-tvOS.ipa"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry "$out/AIOStreams-tvOS.ipa" Payload
+          ls -lh "$out/AIOStreams-tvOS.ipa"
+
       - uses: actions/upload-artifact@v4
         with:
           name: AIOStreams-tvOS-ipa
           path: build/AIOStreams-tvOS.ipa
           if-no-files-found: error
 
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, tvos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: build
+          merge-multiple: true
+
       - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

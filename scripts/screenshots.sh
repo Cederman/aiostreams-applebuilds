@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Photographs both apps in Apple's simulators against the demo server (tools/demo-server), whose
+# Photographs the iPhone and iPad app in Apple's simulators against the demo server (tools/demo-server), whose
 # catalogue is real films and shows that anyone may show, so the pictures show no one's servers or
 # accounts.
 #
 #   scripts/screenshots.sh      # writes build/screenshots/*.png
-#   ONLY=tv scripts/screenshots.sh   # the Apple TV's only
 #
-# Needs macOS with Xcode and its iOS and tvOS simulators, XcodeGen, ffmpeg and Pillow, and the web
+# Needs macOS with Xcode and its iOS simulators, XcodeGen, ffmpeg and Pillow, and the web
 # app built into AIOStreams/Resources/web (scripts/build-web.sh).
 set -euo pipefail
 
@@ -48,10 +47,8 @@ build() {
   }
   tail -1 "$here/build/xcodebuild-$1.log"
 }
-[ "${ONLY:-}" = tv ] || build AIOStreams "iOS Simulator"
-build AIOStreamsTV "tvOS Simulator"
+build AIOStreams "iOS Simulator"
 ios_app="$derived/Build/Products/Debug-iphonesimulator/AIOStreams.app"
-tv_app="$derived/Build/Products/Debug-appletvsimulator/AIOStreamsTV.app"
 
 # A booted simulator of the newest device whose name matches, on the newest runtime that has it.
 simulator() {
@@ -89,28 +86,8 @@ shot() {
   echo "captured $name"
 }
 
-# Apple TV
-tv=$(simulator "Apple TV 4K" tvOS)
-prepare "$tv"
-xcrun simctl install "$tv" "$tv_app"
-tvid=io.github.aiostreams-ios.tv
-shot "$tv" $tvid tv-signin 8 -demoScreen signin
-shot "$tv" $tvid tv-home 14 -demoScreen home
-shot "$tv" $tvid tv-rail 14 -demoScreen rail
-shot "$tv" $tvid tv-show 14 -demoScreen title -demoItem "$show"
-shot "$tv" $tvid tv-movie 14 -demoScreen movie -demoItem "$movie"
-shot "$tv" $tvid tv-versions 14 -demoScreen versions -demoItem "$movie"
-shot "$tv" $tvid tv-player 20 -demoScreen player -demoItem "$movie"
-shot "$tv" $tvid tv-settings 12 -demoScreen settings
-# Settings with Custom CSS that styles by focus, as themes do.
-shot "$tv" $tvid tv-settings-css 12 -demoScreen settings -demoCss \
-  '[data-ui]:focus { color: #f0abfc; border-radius: 12px } [data-ui="settings-tab"][data-selected] { background: rgba(255,255,255,.1) } [data-ui="settings-card-item"]:focus { filter: brightness(1.2) } [data-ui="settings-card"]:nth-child(2) { opacity: .9 } :root { --brand: #d946ef }'
-shot "$tv" $tvid tv-loading 12 -demoScreen loading -demoItem "$(id ep Caminandes 1 2)"
-shot "$tv" $tvid tv-collections 14 -demoScreen discover -demoItem "$(id view collections)"
-xcrun simctl shutdown "$tv" || true
 # Crash reports the simulators' apps left, for working out why one quit.
 cp ~/Library/Logs/DiagnosticReports/*.ips "$out/" 2>/dev/null || true
-[ "${ONLY:-}" = tv ] && { ls -l "$out"; exit 0; }
 
 # iPhone and iPad: the web app, signed in to the demo server.
 web() {

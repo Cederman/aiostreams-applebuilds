@@ -6,12 +6,8 @@ name: Screenshots
 on:
   workflow_dispatch:
     inputs:
-      only:
-        description: Only the Apple TV's pictures (tv), which is quicker
-        required: false
-        default: ''
       shot:
-        description: Only this one picture, such as tv-settings (not pushed to the screenshots branch)
+        description: Only this one picture, such as iphone-home (not pushed to the screenshots branch)
         required: false
         default: ''
 
@@ -66,7 +62,6 @@ jobs:
 
       - name: Take the screenshots
         env:
-          ONLY: ${{ inputs.only }}
           SHOT: ${{ inputs.shot }}
         run: scripts/screenshots.sh
 
