@@ -133,7 +133,7 @@ enum AppInfo {
 
     /// What the app ships besides the page, in the page's own list's shape.
     static var licenses: [String: Any] {
-        let lgpl = "GNU Lesser General Public License v3.0, with the AetherEngine App Store / DRM exception. https://github.com/superuser404notfound/AetherEngine/blob/\(AetherEngine.version)/LICENSE"
+        let lgpl = "GNU Lesser General Public License v3.0, with the AetherEngine App Store / DRM exception. https://github.com/mickey2266/AetherEngine/blob/7db410c44b5bdd99464e5ebb43c71fc677e35b75/LICENSE"
         let ffmpeg = "GNU Lesser General Public License v2.1 or later. Built by FFmpegBuild, whose LICENSES folder lists every component: https://github.com/superuser404notfound/FFmpegBuild/tree/main/LICENSES"
         let mit = { (holder: String) in """
         MIT License
@@ -151,7 +151,7 @@ enum AppInfo {
             "texts": [lgpl, ffmpeg, mit("quietvoid and contributors"), mit("2019-2021 bloc97\nAll rights reserved.")],
             "libraries": [
                 ["name": "AetherEngine", "version": AetherEngine.version, "licence": "LGPL-3.0-only",
-                 "url": "https://github.com/superuser404notfound/AetherEngine", "texts": [0]],
+                 "url": "https://github.com/mickey2266/AetherEngine", "texts": [0]],
                 ["name": "FFmpeg", "licence": "LGPL-2.1-or-later", "url": "https://ffmpeg.org", "texts": [1]],
                 ["name": "libdovi", "licence": "MIT", "url": "https://github.com/quietvoid/dovi_tool", "texts": [2]],
                 // The line-art scaler's kernels, compiled into the engine whether or not it runs.
