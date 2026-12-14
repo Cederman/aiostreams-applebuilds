@@ -1196,10 +1196,10 @@ index 1ee6be36..19644db3 100644
 +msgid "iOS app"
 +msgstr "Aplikasi iOS"
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 95290a6c..b49a5502 100644
+index 6832d7da..e0d882e1 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6417,3 +6417,15 @@ msgstr "Cronologia di visione e totali."
+@@ -6412,3 +6412,15 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -1216,10 +1216,10 @@ index 95290a6c..b49a5502 100644
 +msgid "iOS app"
 +msgstr "App iOS"
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index c6e7ab95..e01dded7 100644
+index 6d5004e7..a602c71d 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6417,3 +6417,15 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6412,3 +6412,15 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
