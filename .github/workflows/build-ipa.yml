@@ -92,10 +92,11 @@ jobs:
       - name: Build the iOS IPA
         run: scripts/make-ipa.sh
 
-      - uses: actions/upload-artifact@v4
+      # The .ipa as it is, not zipped (archive: false, v7): a single file, which names the artifact.
+      - uses: actions/upload-artifact@v7
         with:
-          name: AIOStreams-ipa
           path: build/AIOStreams.ipa
+          archive: false
           if-no-files-found: error
 
       # The version the tag build made, which the release checks its IPA against.
@@ -251,10 +252,11 @@ jobs:
           zip -qry "$out/AIOStreams-tvOS.ipa" Payload
           ls -lh "$out/AIOStreams-tvOS.ipa"
 
-      - uses: actions/upload-artifact@v4
+      # The .ipa as it is, not zipped (archive: false, v7): a single file, which names the artifact.
+      - uses: actions/upload-artifact@v7
         with:
-          name: AIOStreams-tvOS-ipa
           path: build/AIOStreams-tvOS.ipa
+          archive: false
           if-no-files-found: error
 
   release:
@@ -264,7 +266,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v4
+      # v8 for the unzipped IPAs (v4 reads only zipped artifacts); version.txt is still zipped.
+      - uses: actions/download-artifact@v8
         with:
           path: build
           merge-multiple: true
