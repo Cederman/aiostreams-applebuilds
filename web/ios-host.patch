@@ -204,18 +204,19 @@ index 0e7b0eac..bc6db8e6 100644
            ],
            ...(shell.player && !shell.mpv
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index 21efbfa6..aadf5289 100644
+index 21efbfa6..98d2e5f7 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
-@@ -225,6 +225,7 @@ function AudioDeviceSelect() {
+@@ -225,6 +225,8 @@ function AudioDeviceSelect() {
  function SoundCard() {
    const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
    const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
 +  const [binaural, setBinaural] = useSetting(settings.audio.binaural);
++  const [objectAudio, setObjectAudio] = useSetting(settings.audio.objectAudio);
    const [delay, setDelay] = useSetting(settings.audio.delayMs);
    const delayLabel = audioDelayLabel(delay);
    return (
-@@ -246,6 +247,15 @@ function SoundCard() {
+@@ -246,6 +248,24 @@ function SoundCard() {
          value={nightMode}
          onValueChange={setNightMode}
        />
@@ -226,6 +227,15 @@ index 21efbfa6..aadf5289 100644
 +          help={t`Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers.`}
 +          value={binaural}
 +          onValueChange={setBinaural}
++        />
++      )}
++      {currentHost().name === 'ios-app' && (
++        <Switch
++          side="right"
++          label={t`Atmos and DTS:X heights`}
++          help={t`Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic.`}
++          value={objectAudio}
++          onValueChange={setObjectAudio}
 +        />
 +      )}
        <Slider
@@ -245,6 +255,36 @@ index 15b81ad2..78a73050 100644
          <Switch
            side="right"
            label={t`Only on Wi-Fi`}
+diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
+index a094579e..460d6630 100644
+--- a/packages/web/src/app/settings/player.tsx
++++ b/packages/web/src/app/settings/player.tsx
+@@ -424,6 +424,9 @@ function VideoCard() {
+     settings.video.hardwareDecoding
+   );
+   const [dolbyVision, setDolbyVision] = useSetting(settings.video.dolbyVision);
++  const [dolbyVisionFel, setDolbyVisionFel] = useSetting(
++    settings.video.dolbyVisionFel
++  );
+   const [upscaling, setUpscaling] = useSetting(settings.video.upscaling);
+   const [superResolution, setSuperResolution] = useSetting(
+     settings.video.superResolution
+@@ -463,6 +466,15 @@ function VideoCard() {
+           onValueChange={setDolbyVision}
+         />
+       )}
++      {host.name === 'ios-app' && dolbyVision && (
++        <Switch
++          side="right"
++          label={t`Dolby Vision profile 7 FEL`}
++          help={t`Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer.`}
++          value={dolbyVisionFel}
++          onValueChange={setDolbyVisionFel}
++        />
++      )}
+       {(shell ? canUpscale() : webGpu) && (
+         <Switch
+           side="right"
 diff --git a/packages/web/src/app/settings/theme.tsx b/packages/web/src/app/settings/theme.tsx
 index ef07f67d..98f163eb 100644
 --- a/packages/web/src/app/settings/theme.tsx
@@ -943,7 +983,7 @@ index 00000000..b0b0e92a
 +  },
 +};
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e961c7d5..a3da9c7b 100644
+index e961c7d5..c7f68b0c 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
 @@ -33,6 +33,7 @@ import {
@@ -971,7 +1011,7 @@ index e961c7d5..a3da9c7b 100644
        // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name
        subtitleMode: SUBTITLE_MODES[prefs.SubtitleMode ?? 'Default'],
      });
-@@ -567,6 +574,7 @@ export function playerSettings() {
+@@ -567,9 +574,15 @@ export function playerSettings() {
      dolbyVision: video.dolbyVision.read(),
      dialogueBoost: audio.dialogueBoost.read(),
      nightMode: audio.nightMode.read(),
@@ -979,6 +1019,14 @@ index e961c7d5..a3da9c7b 100644
      ac3Encode: audio.ac3Encode.read(),
      cacheMb: Number(settings.player.cacheSize.read()) || 0,
      upscaling: upscalingOn(),
++    ...(currentHost().name === 'ios-app' && {
++      objectAudio: audio.objectAudio.read(),
++      // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
++      dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
++    }),
+     ...(android
+       ? {
+           frameRate: video.frameRate.read(),
 diff --git a/packages/web/src/lib/jellyfin/client.ts b/packages/web/src/lib/jellyfin/client.ts
 index 03c7dded..030e75e5 100644
 --- a/packages/web/src/lib/jellyfin/client.ts
@@ -1043,23 +1091,37 @@ index a44eb510..6cfe8d10 100644
        this.seekStartedAt = null;
      }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15dbe..f09ef009 100644
+index c5c15dbe..abf4e224 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -864,6 +864,8 @@ export const settings = {
+@@ -823,6 +823,11 @@ export const settings = {
+       false
+     ),
+     hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
++    /** The iOS app folds a Dolby Vision profile 7 FEL video's enhancement layer into its curves. */
++    dolbyVisionFel: device<boolean>(
++      'aiostreams-web-video-dolby-vision-fel',
++      true
++    ),
+   },
+   audio: {
+     channels: device<AudioChannels>(
+@@ -864,6 +869,10 @@ export const settings = {
        undefined,
        ['aiostreams-app-night-mode']
      ),
 +    /** iOS app: surround sound rendered for headphones rather than folded to stereo. */
 +    binaural: device<boolean>('aiostreams-web-audio-binaural', false),
++    /** The iOS app plays TrueHD Atmos and DTS:X with their heights, as Spatial Audio. */
++    objectAudio: device<boolean>('aiostreams-web-audio-object-audio', true),
      /** Positive plays the sound later than the picture. */
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299fb..c620be19 100644
+index 094299fb..c9a32cab 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6507,3 +6507,15 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6507,3 +6507,31 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1075,11 +1137,27 @@ index 094299fb..c620be19 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "تطبيق iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "ارتفاعات Atmos وDTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "يشغّل TrueHD Atmos وDTS:X بقنوات الارتفاع، كصوت مكاني، بدلًا من 7.1. يتطلب iOS 26، مع ضبط القنوات على تلقائي."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision الملف 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "يدمج طبقة التحسين الكاملة لمقاطع الملف 7 (بعض نسخ UHD Blu-ray) في منحنيات سطوع الصورة، فتظهر تفاصيل أكثر من القرص. يستغرق البدء والتقديم وقتًا أطول قليلًا."
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b92..984770a1 100644
+index 82a98b92..88a78c21 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6490,3 +6490,15 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6490,3 +6490,31 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1095,11 +1173,27 @@ index 82a98b92..984770a1 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "iOS-App"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Höhenkanäle für Atmos und DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Spielt TrueHD Atmos und DTS:X mit ihren Höhenkanälen als 3D-Audio statt als 7.1. Benötigt iOS 26, mit Kanäle auf Automatisch."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision Profil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Fügt die volle Erweiterungsebene von Profil-7-Videos (manche UHD-Blu-ray-Remuxe) in die Helligkeitskurven des Bildes ein, sodass mehr Details der Disc zu sehen sind. Start und Spulen dauern etwas länger."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d3..885d6dbb 100644
+index f1e1b4d3..e5f42922 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6417,3 +6417,15 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6417,3 +6417,31 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -1115,11 +1209,27 @@ index f1e1b4d3..885d6dbb 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "Εφαρμογή iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Κανάλια ύψους Atmos και DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Παίζει TrueHD Atmos και DTS:X με τα κανάλια ύψους τους, ως Χωρικό ήχο, αντί για 7.1. Χρειάζεται iOS 26, με τα Κανάλια στο Αυτόματα."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision προφίλ 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Ενσωματώνει το πλήρες στρώμα βελτίωσης των βίντεο προφίλ 7 (ορισμένα remux UHD Blu-ray) στις καμπύλες φωτεινότητας της εικόνας, ώστε να φαίνεται περισσότερη λεπτομέρεια του δίσκου. Η έναρξη και η μετακίνηση αργούν λίγο περισσότερο."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f1..65fb1d58 100644
+index 99f411f1..e9eb723b 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6648,3 +6648,15 @@ msgstr "Your watch history and totals."
+@@ -6648,3 +6648,31 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -1135,11 +1245,27 @@ index 99f411f1..65fb1d58 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "iOS app"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Atmos and DTS:X heights"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profile 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae8..4bff5518 100644
+index ad0d3ae8..18a156f0 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6511,3 +6511,15 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6511,3 +6511,31 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1155,11 +1281,27 @@ index ad0d3ae8..4bff5518 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "iOS app"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Alturas de Atmos y DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Reproduce TrueHD Atmos y DTS:X con sus canales de altura, como audio espacial, en lugar de como 7.1. Requiere iOS 26, con Canales en Automático."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision perfil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Incorpora la capa de mejora completa de los vídeos de perfil 7 (algunos remux de UHD Blu-ray) a las curvas de brillo de la imagen, para que se vea más detalle del disco. Empezar y avanzar tarda un poco más."
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e8..50706efc 100644
+index 669cd7e8..3c51be17 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6563,3 +6563,15 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6563,3 +6563,31 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1175,11 +1317,27 @@ index 669cd7e8..50706efc 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "Application iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Hauteurs Atmos et DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Lit TrueHD Atmos et DTS:X avec leurs canaux de hauteur, en audio spatial, au lieu de 7.1. Nécessite iOS 26, avec Canaux sur Automatique."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Intègre la couche d'amélioration complète des vidéos de profil 7 (certains remux UHD Blu-ray) aux courbes de luminosité de l'image, pour montrer davantage de détails du disque. Le démarrage et les déplacements prennent un peu plus de temps."
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be36..19644db3 100644
+index 1ee6be36..18e72488 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6530,3 +6530,15 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6530,3 +6530,31 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1195,11 +1353,27 @@ index 1ee6be36..19644db3 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "Aplikasi iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Ketinggian Atmos dan DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Memutar TrueHD Atmos dan DTS:X dengan saluran ketinggiannya, sebagai Audio Spasial, bukan sebagai 7.1. Memerlukan iOS 26, dengan Saluran diatur ke Otomatis."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Menggabungkan lapisan peningkatan penuh dari video profil 7 (beberapa remux UHD Blu-ray) ke kurva kecerahan gambar, sehingga lebih banyak detail disk yang terlihat. Memulai dan menggeser sedikit lebih lama."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7da..e0d882e1 100644
+index 6832d7da..72e6f0fc 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6412,3 +6412,15 @@ msgstr "Cronologia di visione e totali."
+@@ -6412,3 +6412,31 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -1215,11 +1389,27 @@ index 6832d7da..e0d882e1 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "App iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Altezze Atmos e DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Riproduce TrueHD Atmos e DTS:X con i canali di altezza, come audio spaziale, invece che come 7.1. Richiede iOS 26, con Canali su Automatico."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profilo 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Integra il livello di miglioramento completo dei video di profilo 7 (alcuni remux UHD Blu-ray) nelle curve di luminosità dell'immagine, così si vede più dettaglio del disco. Avvio e spostamenti richiedono un po' più di tempo."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e7..a602c71d 100644
+index 6d5004e7..3022c7e6 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6412,3 +6412,15 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6412,3 +6412,31 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -1235,11 +1425,27 @@ index 6d5004e7..a602c71d 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "Aplikasi iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Ketinggian Atmos dan DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Memainkan TrueHD Atmos dan DTS:X dengan saluran ketinggiannya, sebagai Audio Ruang, bukannya sebagai 7.1. Memerlukan iOS 26, dengan Saluran pada Automatik."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Menggabungkan lapisan peningkatan penuh video profil 7 (sesetengah remux UHD Blu-ray) ke dalam lengkung kecerahan gambar, supaya lebih banyak perincian cakera kelihatan. Bermula dan menganjak mengambil masa sedikit lebih lama."
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658a..07bbe0a5 100644
+index 7aa5658a..3399f106 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6417,3 +6417,15 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6417,3 +6417,31 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -1255,11 +1461,27 @@ index 7aa5658a..07bbe0a5 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "Aplikacja iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Kanały wysokości Atmos i DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Odtwarza TrueHD Atmos i DTS:X z kanałami wysokości, jako dźwięk przestrzenny, zamiast jako 7.1. Wymaga iOS 26 i ustawienia Kanały na Automatycznie."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Włącza pełną warstwę rozszerzającą filmów w profilu 7 (niektóre remuksy UHD Blu-ray) do krzywych jasności obrazu, dzięki czemu widać więcej szczegółów z płyty. Start i przewijanie trwają nieco dłużej."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 313ef476..6c1c5c07 100644
+index 313ef476..735516ba 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6417,3 +6417,15 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6417,3 +6417,31 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -1275,11 +1497,27 @@ index 313ef476..6c1c5c07 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "App iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Alturas de Atmos e DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Reproduz TrueHD Atmos e DTS:X com seus canais de altura, como áudio espacial, em vez de como 7.1. Requer iOS 26, com Canais em Automático."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision perfil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Incorpora a camada de aprimoramento completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) às curvas de brilho da imagem, para mostrar mais detalhes do disco. Iniciar e avançar demora um pouco mais."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda3..e86823e2 100644
+index 5379dda3..f9a177da 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6549,3 +6549,15 @@ msgstr "O seu histórico e totais."
+@@ -6549,3 +6549,31 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1295,11 +1533,27 @@ index 5379dda3..e86823e2 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "App iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Alturas de Atmos e DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Reproduz TrueHD Atmos e DTS:X com os seus canais de altura, como áudio espacial, em vez de 7.1. Requer iOS 26, com Canais em Automático."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision perfil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Incorpora a camada de melhoria completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) nas curvas de brilho da imagem, para mostrar mais detalhe do disco. Iniciar e avançar demora um pouco mais."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362e..f8bff375 100644
+index bf57362e..aabcbf04 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6507,3 +6507,15 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6507,3 +6507,31 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1315,11 +1569,27 @@ index bf57362e..f8bff375 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "Aplicația iOS"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Înălțimi Atmos și DTS:X"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "Redă TrueHD Atmos și DTS:X cu canalele lor de înălțime, ca audio spațial, în loc de 7.1. Necesită iOS 26, cu Canale pe Automat."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Integrează stratul complet de îmbunătățire al videoclipurilor cu profil 7 (unele remuxuri UHD Blu-ray) în curbele de luminozitate ale imaginii, ca să se vadă mai multe detalii de pe disc. Pornirea și derularea durează puțin mai mult."
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694f..d956e66e 100644
+index b8b8694f..3a5af2fa 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6559,3 +6559,15 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6559,3 +6559,31 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1335,11 +1605,27 @@ index b8b8694f..d956e66e 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "iOS uygulaması"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Atmos ve DTS:X yükseklikleri"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "TrueHD Atmos ve DTS:X'i 7.1 yerine yükseklik kanallarıyla, Uzamsal Ses olarak oynatır. iOS 26 ve Kanallar'ın Otomatik olması gerekir."
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision profil 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "Profil 7 videoların (bazı UHD Blu-ray remux'ları) tam geliştirme katmanını görüntünün parlaklık eğrilerine katar, böylece diskin daha fazla ayrıntısı görünür. Başlatma ve atlama biraz daha uzun sürer."
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2e..c0ce5550 100644
+index f881ae2e..c5ca94ea 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6568,3 +6568,15 @@ msgstr "你的观看历史和统计数据。"
+@@ -6568,3 +6568,31 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1355,6 +1641,22 @@ index f881ae2e..c0ce5550 100644
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
 +msgstr "iOS 应用"
++
++#: src/app/settings/audio.tsx
++msgid "Atmos and DTS:X heights"
++msgstr "Atmos 和 DTS:X 高度声道"
++
++#: src/app/settings/audio.tsx
++msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
++msgstr "以空间音频播放 TrueHD Atmos 和 DTS:X 及其高度声道，而不是 7.1。需要 iOS 26，且频道设为自动。"
++
++#: src/app/settings/player.tsx
++msgid "Dolby Vision profile 7 FEL"
++msgstr "Dolby Vision 配置文件 7 FEL"
++
++#: src/app/settings/player.tsx
++msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++msgstr "将配置文件 7 视频（部分 UHD Blu-ray 原盘）的完整增强层融入画面的亮度曲线，呈现更多光盘细节。开始播放和跳转会稍慢一些。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 44d50a36..3fcd67c4 100644
 --- a/packages/web/src/styles.css

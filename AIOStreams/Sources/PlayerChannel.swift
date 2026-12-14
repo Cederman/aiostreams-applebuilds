@@ -47,6 +47,12 @@ final class PlayerChannel {
     private var framesAllowed = false
     /// The web app's Sound settings: the channel cap, dialogue boost, night mode and binaural.
     private var shaping = AudioShaping()
+    /// The page's Dolby Vision switch: off plays a Dolby Vision video as its HDR10 / HLG base layer.
+    private var dolbyVision = true
+    /// The page's Dolby Vision profile 7 FEL switch, sent only as on with Dolby Vision on too.
+    private var dolbyVisionFel = true
+    /// The page's Atmos and DTS:X heights switch.
+    private var objectAudio = true
     private var indexTask: Task<[SubtitleIndex.Timeline]?, Never>?
     private var lineWatch: Task<Void, Never>?
     private var wantsPaused = false
@@ -468,6 +474,10 @@ final class PlayerChannel {
         case "player-settings":
             if let delay = JSON.number(message["audioDelayMs"]) { engine.setAudioDelay(delay / 1000) }
             setShaping(message)
+            // Read at the next load, as on the Apple TV: none of them can change under a playing video.
+            if let on = JSON.flag(message["dolbyVision"]) { dolbyVision = on }
+            if let on = JSON.flag(message["dolbyVisionFel"]) { dolbyVisionFel = on }
+            if let on = JSON.flag(message["objectAudio"]) { objectAudio = on }
             if let on = JSON.flag(message["upscaling"]) { setUpscaling(on) }
         case "now-playing":
             nowPlaying.setItem(message["item"] as? [String: Any])
@@ -574,8 +584,17 @@ final class PlayerChannel {
         options.audioShaping = shaping
         // ASS and SSA events keep their markup, for libass to draw them as styled.
         options.preserveASSMarkup = true
-        // TrueHD Atmos and DTS:X with their heights, which iOS plays as Spatial Audio (OS 26 and later).
-        options.objectAudioRendering = .render(.l714)
+        // TrueHD Atmos and DTS:X with their heights, which iOS plays as Spatial Audio (OS 26 and later), with
+        // the page's Atmos and DTS:X heights switch on and Channels on Automatic: a channel cap shapes the
+        // sound, which the engine would put ahead of the render anyway.
+        if objectAudio && shaping.maxChannels == nil { options.objectAudioRendering = .render(.l714) }
+        // The page's Dolby Vision switch: off plays Dolby Vision as its HDR10 / HLG base layer. Profile 5 has
+        // no base layer and keeps Dolby Vision either way.
+        if !dolbyVision { options.dolbyVisionHandling = .baseLayerOnly }
+        // The page's Dolby Vision profile 7 FEL switch: the engine folds a full enhancement layer into the
+        // 8.1 RPU's curves by default with DolbyVisionFelCurves built in, so it's turned off here unless
+        // both switches are on.
+        options.foldsDolbyVisionFEL = dolbyVision && dolbyVisionFel
         // Anime upscaling: the page asks for it on a title it knows is anime, with its setting on.
         options.upscalesLowResolutionVideo = upscaling
         options.upscaleScaler = .lineArt

@@ -111,8 +111,8 @@ AetherEngine compiles some components only when a build asks for them, and Xcode
 | `Packages/AetherEngineHeights` | Dolby Vision Profile 7 FEL by curve fold (`DolbyVisionFelCurves`), and TrueHD Atmos and DTS:X height channels (`TrueHDObjectAudio`, `DTSXObjectAudio`) | Every build and release unless told otherwise |
 | `Packages/AetherEngineFeatures` | The FEL curve fold alone | Builds made with `HEIGHT_CHANNELS=off` |
 
-- **FEL by curve fold:** the enhancement layer is folded into the Profile 8.1 picture on Apple's own video path, which applies it with its licensed decoder. The engine's software dual-layer composer (`DualLayerDolbyVision`), whose steps are covered by Dolby patents, is left off in both.
-- **Height channels:** TrueHD Atmos and DTS:X are rendered with their heights. iPhone and iPad play them as Spatial Audio. Needs iOS 26. Without them, these tracks play as their 7.1 channels. The Apple TV app builds them in too, behind its own Object audio switch.
+- **FEL by curve fold:** the enhancement layer is folded into the Profile 8.1 picture on Apple's own video path, which applies it with its licensed decoder. The engine's software dual-layer composer (`DualLayerDolbyVision`), whose steps are covered by Dolby patents, is left off in both. On iPhone and iPad it follows Settings → Player → Video: **Dolby Vision profile 7 FEL**, on by default and shown under **Dolby Vision**, which it needs. With **Dolby Vision** off, Dolby Vision videos play as their HDR10 or HLG picture; profile 5, which has none, stays Dolby Vision.
+- **Height channels:** TrueHD Atmos and DTS:X are rendered with their heights. iPhone and iPad play them as Spatial Audio. Needs iOS 26. Without them, these tracks play as their 7.1 channels. On iPhone and iPad they follow **Atmos and DTS:X heights** (Settings → Audio → Sound), on by default, with **Channels** on Automatic. The Apple TV app builds them in too, behind its own Object audio switch.
 
 To build without height channels:
 
