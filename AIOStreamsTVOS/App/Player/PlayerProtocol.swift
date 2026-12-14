@@ -153,7 +153,8 @@ struct PlayerSettings: Equatable {
     /// which have a switch of their own (`upscalingLive`).
     var upscalingFullHD = false
     /// The page's Upscale live channels (patches/web/0107), off by default: a live channel gets both upscaling
-    /// stages, super resolution below 1080p and Lanczos-3 at 1080p, whatever the other upscaling switches say,
+    /// stages, super resolution then Lanczos-3 for SD and Lanczos-3 above it up to 1080p, whatever the other
+    /// upscaling switches say,
     /// from the next channel tuned to (`AetherPlayer.options`).
     var upscalingLive = false
     /// The page's subtitle brightness over HDR video (AIOStreams' own, sent by patches/web/0126), this device's

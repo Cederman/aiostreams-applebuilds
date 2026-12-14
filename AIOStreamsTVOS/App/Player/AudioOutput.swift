@@ -301,8 +301,8 @@ enum EngineLogBook {
 
     /**
      * The upscaling stage's lines, kept apart for the same reason: the route it took or why not (`[Upscale]
-     * taken:` / `not taken (...)`), its timing per stage against the frame budget, and a dropped MetalFX or a
-     * disable. They said nothing in the audio and loading lines, which the memprobe fills every 30 s.
+     * taken:` / `not taken (...)`), its timing per stage against the frame budget, and a dropped super resolution
+     * or a disable. They said nothing in the audio and loading lines, which the memprobe fills every 30 s.
      */
     private static let upscaleWords = ["[upscale]", "[player] upscaling"]
     private static var upscaling: [String] = []

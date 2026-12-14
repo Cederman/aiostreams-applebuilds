@@ -644,16 +644,18 @@ final class AetherPlayer {
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:
-        // the engine's super resolution (#846) for SDR video below 1080p, which then plays on its software
-        // player. Not the official app's anime shaders, and only on tvOS 26 and later (MetalFX from 27.1);
-        // HDR, Dolby Vision, a source as large as the display and AirPlay keep their route, and the engine
-        // logs one `[Upscale]` line why. A trailer plays as it is: it's short, mostly full size, and a muted
+        // the engine's automatic route for SDR video below 1080p, which then plays on its software player.
+        // Since engine 7.82 (AE#1229) that is VideoToolbox super resolution then Lanczos-3 for SD (Lanczos-3
+        // alone where the device has no super resolution, an A12 Apple TV), and Lanczos-3 alone above SD, as
+        // 720p measured far better with it; no MetalFX. Not the official app's anime shaders, and only on tvOS
+        // 26 and later; HDR, Dolby Vision, a source as large as the display and AirPlay keep their route, and
+        // the engine logs one `[Upscale]` line why. A trailer plays as it is: it's short, mostly full size, and a muted
         // preview in a card. A live channel goes by the page's Upscale live channels instead (below).
         // The page's Upscale live channels (patches/web/0107), off by default: a live channel gets both stages, this
         // one and Lanczos-3 at 1080p (1080i included, deinterlaced on that player first), whatever the other
         // switches say. It plays on the engine's software player then, with the software live DVR for rewinding,
-        // and the first seconds after tuning in pass through while the super resolution model loads (about 4 s
-        // cold). Not a channel played on AVPlayer itself (`liveOnAVPlayer`), which no stage reaches, nor one
+        // and on an SD channel the first seconds after tuning in pass through while the super resolution model
+        // loads (about 4 s cold). Not a channel played on AVPlayer itself (`liveOnAVPlayer`), which no stage reaches, nor one
         // with its audio in a stream of its own, which the engine leaves on its route. Read at each load, so a
         // change takes effect from the next channel tuned to (`applyUpscaling` is VOD only).
         // A catch-up, a programme from a channel's archive, is a channel's picture too, so it goes by Upscale
@@ -3084,9 +3086,10 @@ final class AetherPlayer {
 
     /**
      * What the upscaling stage did for the video, for the page's Upscaling line and the report; nil when it
-     * wasn't asked for. The stages that ran are spelled out. MetalFX scales what the super resolution leaves
-     * short of the target; once the engine drops it (over its frame budget, and then for the whole run of the
-     * app), the target is the super resolution's own size. Both sizes are even, as the engine's plan makes them.
+     * wasn't asked for. The stages that ran are spelled out. Since engine 7.82 (AE#1229) the automatic route
+     * is VideoToolbox super resolution then Lanczos-3 for SD, and Lanczos-3 alone above SD; there is no
+     * MetalFX. When super resolution keeps overrunning its frame budget or failing, the engine drops it and
+     * carries on with Lanczos-3 alone to the same target (`degraded`, `scaler` `.lanczos`, `mlScale` nil).
      */
     private var upscalingSummary: String? {
         guard let upscale = engine.activeUpscale else {
@@ -3096,33 +3099,35 @@ final class AetherPlayer {
         let from = "\(Int(upscale.sourceSize.width))x\(Int(upscale.sourceSize.height))"
         let to = "\(Int(upscale.targetSize.width))x\(Int(upscale.targetSize.height))"
         if upscale.scaler == .lanczos {
-            // The page's Upscale 1080p video: one pass along the rows and one down the columns, six taps each.
-            // Nothing sits below it, so a stage that overruns its frame budget switches off.
-            var line = "\(from) to \(to): Lanczos-3"
+            // The page's Upscale 1080p video, 720p and the rest above SD on the automatic route, and SD where
+            // the device has no super resolution (an A12 Apple TV) or the stage dropped it. One pass along the
+            // rows and one down the columns, six taps each; nothing sits below it, so a stage that overruns
+            // its frame budget switches off.
+            var line = "\(from) to \(to): " + (upscale.ewaLanczos != nil ? "EWA Lanczos" : "Lanczos-3")
+            if upscale.degraded && upscale.ewaLanczos == nil && !loadedLineArt {
+                line += " (super resolution dropped: it ran over its frame budget or kept failing)"
+            }
             if let reason = upscale.disabledReason { line = "off (\(reason)), was \(line)" }
             return line
         }
         if upscale.scaler == .lineArt {
             // Anime4K's own networks, 2x, then a resample to the target where 2x doesn't land on it. When
             // it overruns the frame budget the engine drops its restore pass first, then falls back to
-            // the automatic route or switches off, and `degraded` isn't about MetalFX here.
+            // the automatic route or switches off.
             var line = "\(from) to \(to): Anime4K line art 2x"
             if let reason = upscale.disabledReason { line = "off (\(reason)), was \(line)" }
             return line
         }
+        // The automatic route on SD: super resolution, then Lanczos-3 to fit the display, which the engine
+        // leaves out where super resolution lands on the target itself.
         var stages: [String] = []
         if let ml = upscale.mlScale { stages.append(String(format: "super resolution %.0fx", ml)) }
         let reached = upscale.mlScale.map { ml in
             Int((Float(upscale.sourceSize.width) * ml).rounded(.down)) & ~1 == Int(upscale.targetSize.width)
                 && Int((Float(upscale.sourceSize.height) * ml).rounded(.down)) & ~1 == Int(upscale.targetSize.height)
         } ?? false
-        if !reached { stages.append("MetalFX") }
+        if !reached { stages.append("Lanczos-3") }
         var line = "\(from) to \(to): " + stages.joined(separator: " then ")
-        if upscale.degraded {
-            line += " (MetalFX dropped: the stage ran over its frame budget)"
-        } else if reached {
-            line += " (reached the target, so MetalFX wasn't needed)"
-        }
         if let reason = upscale.disabledReason { line = "off (\(reason)), was \(line)" }
         return line
     }

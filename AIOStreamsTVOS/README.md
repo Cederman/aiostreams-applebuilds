@@ -774,14 +774,20 @@ Back behaviour and the bundled-player path. It also means:
   scaler; Anime4K is MIT. The engine then upscales SDR video up to 1080p to the display, 10-bit
   included, on its software player, from tvOS 26. It costs about 15.6 ms a frame for 1080p to
   2160p on an A15; over its frame budget it drops its restore pass, then a source below 1080p
-  falls back to the system's super resolution (MetalFX from tvOS 27.1) and a 1080p source goes
-  off. HDR, Dolby Vision, a source as large as the display, AirPlay and live channels play as
+  falls back to the automatic route below (super resolution then Lanczos-3 for an 8-bit SD source,
+  Lanczos-3 for the rest) and a 1080p source goes off. HDR, Dolby Vision, a source as large as the display, AirPlay and live channels play as
   before; the engine's `[Upscale]` log line says why, and the statistics' Upscaling line says what
   it did. Turning it on or off during a video, or with its key, reloads the video where it is. The
   setting's help says so in place of the official app's description of its shaders
   (`patches/web/0032-tvos-upscaling-help.patch`). **Upscale other video**, a setting of the Apple
   TV app's own under it (off by default), does the same for everything that isn't anime; trailers
-  are never upscaled (`patches/web/0033-tvos-upscale-other-video.patch`). **Upscale 1080p video**,
+  are never upscaled (`patches/web/0033-tvos-upscale-other-video.patch`). It takes AetherEngine's
+  automatic route: SD (DVDs and the like) gets the Apple TV's super resolution, which cleans up
+  compression, then Lanczos-3 to the display, and 720p and other sizes above SD get Lanczos-3 alone,
+  which AetherEngine measured far better than super resolution there (AE#1229). An A12 Apple TV,
+  which has no super resolution, gets Lanczos-3 alone for SD too, and a stage that keeps running over
+  its frame budget drops super resolution and carries on with Lanczos-3. Since AetherEngine 7.82 there
+  is no MetalFX stage. **Upscale 1080p video**,
   another of the app's own under that (off by default, `patches/web/0107-tvos-1080p-and-live-upscaling.patch`),
   takes SDR 1080p (anything above 720p up to 1920x1080, cropped rips included) to a 4K display with
   Lanczos-3, which AetherEngine measured at VMAF 94.0 against 85.5 for the Apple TV's own bilinear
@@ -791,10 +797,10 @@ Back behaviour and the bundled-player path. It also means:
   than the video, AirPlay, live channels and trailers play as before. With Anime upscaling on too, an
   anime title keeps line art up to 1080p. Switching it during a video reloads the video where it is.
   **Upscale live channels**, the last of the three (off by default, same patch), gives a live channel
-  both stages, super resolution below 1080p and Lanczos-3 at 1080p (1080i included, deinterlaced on
+  both stages, the automatic route below 1080p and Lanczos-3 at 1080p (1080i included, deinterlaced on
   that player first), whatever the other switches say. The channel then plays on the software player
-  with its own DVR for rewinding, no picture in picture and E-AC-3 Atmos as its bed, and its first
-  seconds pass through while the super resolution model loads (about 4 s cold). A channel the app plays
+  with its own DVR for rewinding, no picture in picture and E-AC-3 Atmos as its bed, and an SD
+  channel's first seconds pass through while the super resolution model loads (about 4 s cold). A channel the app plays
   on AVPlayer itself, or one with its audio in a stream of its own, keeps its route. It's read as a
   channel loads, so a change takes effect from the next channel tuned to. A catch-up, a programme from
   a channel's archive, goes by this switch too, read as it opens, and not by Upscale other video,
