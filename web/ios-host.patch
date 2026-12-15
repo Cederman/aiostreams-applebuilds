@@ -2557,7 +2557,7 @@ index 1cc1a4c..6a5b018 100644
    };
  }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15db..df45282 100644
+index c5c15db..5bcb4b6 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
 @@ -276,6 +276,10 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
@@ -2603,14 +2603,17 @@ index c5c15db..df45282 100644
      thumbnails: device<boolean>('aiostreams-web-controls-thumbnails', true),
      timeLeft: device<boolean>('aiostreams-web-controls-time-left', false),
      clock: device<boolean>('aiostreams-web-controls-clock', true),
-@@ -823,6 +845,23 @@ export const settings = {
+@@ -823,6 +845,26 @@ export const settings = {
        false
      ),
      hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
-+    /** The iOS app folds a Dolby Vision profile 7 FEL video's enhancement layer into its curves. */
++    /**
++     * The iOS app folds a Dolby Vision profile 7 FEL video's enhancement layer into its curves. Off by
++     * default, as on the Apple TV: it lengthens starts and seeks for the few videos that have one.
++     */
 +    dolbyVisionFel: device<boolean>(
 +      'aiostreams-web-video-dolby-vision-fel',
-+      true
++      false
 +    ),
 +    /**
 +     * How far back the iOS app keeps a live channel from when it was tuned to, to rewind and fast
@@ -2627,7 +2630,7 @@ index c5c15db..df45282 100644
    },
    audio: {
      channels: device<AudioChannels>(
-@@ -864,6 +903,10 @@ export const settings = {
+@@ -864,6 +906,10 @@ export const settings = {
        undefined,
        ['aiostreams-app-night-mode']
      ),

@@ -49,8 +49,9 @@ final class PlayerChannel {
     private var shaping = AudioShaping()
     /// The page's Dolby Vision switch: off plays a Dolby Vision video as its HDR10 / HLG base layer.
     private var dolbyVision = true
-    /// The page's Dolby Vision profile 7 FEL switch, sent only as on with Dolby Vision on too.
-    private var dolbyVisionFel = true
+    /// The page's Dolby Vision profile 7 FEL switch, sent only as on with Dolby Vision on too. Off until the
+    /// page says, as its own default is.
+    private var dolbyVisionFel = false
     /// The page's TrueHD Atmos and DTS:X heights switch.
     private var objectAudio = true
     /// The page's Hardware decoding switch: off decodes on the engine's software player.
