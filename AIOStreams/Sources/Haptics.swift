@@ -10,8 +10,8 @@ import UIKit
  * - `selection`, a light tick as a choice changes: a tab, a season, a filter, a switch, a sort order, a
  *   rating, a theme preset, the seek bar crossing a chapter, the volume reaching an end.
  * - `light`, `soft` and `medium` impacts as something physical happens: a favourite or watched mark, a
- *   double-tap seek, a watch party reaction (light); held 2× speed (soft); a long press opening a menu,
- *   firm as iOS's own context menus, and the player locking and unlocking (medium).
+ *   double-tap seek, a watch party reaction (light); a long press opening a menu, firm as iOS's own
+ *   context menus, held 2× speed, and the player locking and unlocking (medium).
  * - `success`, `warning` and `error` for outcomes: a download done (from `DownloadQueue`), Quick
  *   Connect accepted; "Still watching?"; playback or sign-in failing.
  * Ordinary taps (Play, opening a title, the bottom bar's tabs), scrolling and every step of a scrub
@@ -188,7 +188,8 @@ final class Haptics {
       const SHOWN = {
         'seek-flash': 'light',
         'party-reaction-sent': 'light',
-        'player-held-speed': 'soft',
+        // Firm enough to feel without looking, as other players' hold for 2× is: soft was too faint.
+        'player-held-speed': 'medium',
         'player-lock': 'medium',
         'still-watching': 'warning',
         'player-error': 'error',
