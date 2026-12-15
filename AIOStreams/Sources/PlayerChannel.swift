@@ -51,7 +51,7 @@ final class PlayerChannel {
     private var dolbyVision = true
     /// The page's Dolby Vision profile 7 FEL switch, sent only as on with Dolby Vision on too.
     private var dolbyVisionFel = true
-    /// The page's Atmos and DTS:X heights switch.
+    /// The page's TrueHD Atmos and DTS:X heights switch.
     private var objectAudio = true
     /// The page's Hardware decoding switch: off decodes on the engine's software player.
     private var hardwareDecoding = true
@@ -1136,7 +1136,7 @@ final class PlayerChannel {
         // ASS and SSA events keep their markup, for libass to draw them as styled.
         options.preserveASSMarkup = true
         // TrueHD Atmos and DTS:X with their heights, which iOS plays as Spatial Audio (OS 26 and later), with
-        // the page's Atmos and DTS:X heights switch on and Channels on Automatic: a channel cap shapes the
+        // the page's TrueHD Atmos and DTS:X heights switch on and Channels on Automatic: a channel cap shapes the
         // sound, which the engine would put ahead of the render anyway.
         if objectAudio && shaping.maxChannels == nil { options.objectAudioRendering = .render(.l714) }
         // The page's Dolby Vision switch: off plays Dolby Vision as its HDR10 / HLG base layer. Profile 5 has

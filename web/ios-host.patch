@@ -459,11 +459,14 @@ index 0e7b0ea..bc6db8e 100644
            ],
            ...(shell.player && !shell.mpv
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index 21efbfa..f8e270c 100644
+index 21efbfa..62c9439 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
-@@ -136,7 +136,9 @@ function OutputCard() {
+@@ -134,9 +134,12 @@ function OutputCard() {
+   const [passthrough, setPassthrough] = useSetting(settings.audio.passthrough);
+   const [formats, setFormats] = useSetting(settings.audio.passthroughFormats);
    const [ac3Encode, setAc3Encode] = useSetting(settings.audio.ac3Encode);
++  const [objectAudio, setObjectAudio] = useSetting(settings.audio.objectAudio);
    const info = useShellInfo();
    const layer = useSettingsLayer();
 -  const passing = passthrough !== 'off';
@@ -473,7 +476,24 @@ index 21efbfa..f8e270c 100644
    return (
      <SettingsCard name="output" title={t`Output`} holds="device">
        {!android && !layer && <AudioDeviceSelect />}
-@@ -159,13 +161,15 @@ function OutputCard() {
+@@ -150,6 +153,16 @@ function OutputCard() {
+         value={audioChannels}
+         onValueChange={(v) => setAudioChannels(v as AudioChannels)}
+       />
++      {/* With Channels on Automatic only, as on the Apple TV: a channel cap shapes the sound first (iOS app). */}
++      {ios && audioChannels === 'auto' && (
++        <Switch
++          side="right"
++          label={t`TrueHD Atmos and DTS:X heights`}
++          help={t`Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic.`}
++          value={objectAudio}
++          onValueChange={setObjectAudio}
++        />
++      )}
+       {android ? (
+         <Select
+           label={t`Pass surround audio through`}
+@@ -159,13 +172,15 @@ function OutputCard() {
            onValueChange={(v) => setPassthrough(v as Passthrough)}
          />
        ) : (
@@ -496,16 +516,15 @@ index 21efbfa..f8e270c 100644
        )}
        {passing && (
          <Combobox
-@@ -225,6 +229,8 @@ function AudioDeviceSelect() {
+@@ -225,6 +240,7 @@ function AudioDeviceSelect() {
  function SoundCard() {
    const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
    const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
 +  const [binaural, setBinaural] = useSetting(settings.audio.binaural);
-+  const [objectAudio, setObjectAudio] = useSetting(settings.audio.objectAudio);
    const [delay, setDelay] = useSetting(settings.audio.delayMs);
    const delayLabel = audioDelayLabel(delay);
    return (
-@@ -246,6 +252,24 @@ function SoundCard() {
+@@ -246,6 +262,15 @@ function SoundCard() {
          value={nightMode}
          onValueChange={setNightMode}
        />
@@ -516,15 +535,6 @@ index 21efbfa..f8e270c 100644
 +          help={t`Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers.`}
 +          value={binaural}
 +          onValueChange={setBinaural}
-+        />
-+      )}
-+      {currentHost().name === 'ios-app' && (
-+        <Switch
-+          side="right"
-+          label={t`Atmos and DTS:X heights`}
-+          help={t`Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic.`}
-+          value={objectAudio}
-+          onValueChange={setObjectAudio}
 +        />
 +      )}
        <Slider
@@ -2629,7 +2639,7 @@ index c5c15db..df45282 100644
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299f..3d1c5f9 100644
+index 094299f..c142efe 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
 @@ -6507,3 +6507,67 @@ msgstr "سجل مشاهدتك وإجمالياتها."
@@ -2650,8 +2660,8 @@ index 094299f..3d1c5f9 100644
 +msgstr "تطبيق iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "ارتفاعات Atmos وDTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "ارتفاعات TrueHD Atmos وDTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -2701,7 +2711,7 @@ index 094299f..3d1c5f9 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "يفتح المشغّل على السطوع الذي ضبطته فيه آخر مرة، بدلًا من سطوع الشاشة نفسه. ولا يزال الخروج من المشغّل يعيد سطوع الشاشة كما كان."
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b9..2871da9 100644
+index 82a98b9..43f43bb 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
 @@ -6490,3 +6490,67 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
@@ -2722,8 +2732,8 @@ index 82a98b9..2871da9 100644
 +msgstr "iOS-App"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Höhenkanäle für Atmos und DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Höhenkanäle für TrueHD Atmos und DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -2773,7 +2783,7 @@ index 82a98b9..2871da9 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Der Player öffnet mit der Helligkeit, die du zuletzt in ihm eingestellt hast, statt mit der des Bildschirms. Beim Verlassen des Players kehrt die Helligkeit des Bildschirms weiterhin zurück."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d..34a86e7 100644
+index f1e1b4d..4e64b95 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
 @@ -6417,3 +6417,67 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
@@ -2794,8 +2804,8 @@ index f1e1b4d..34a86e7 100644
 +msgstr "Εφαρμογή iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Κανάλια ύψους Atmos και DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Κανάλια ύψους TrueHD Atmos και DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -2845,7 +2855,7 @@ index f1e1b4d..34a86e7 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Η αναπαραγωγή ανοίγει με τη φωτεινότητα που όρισες τελευταία σε αυτήν, αντί για αυτή της οθόνης. Όταν φεύγεις από την αναπαραγωγή, η φωτεινότητα της οθόνης επανέρχεται όπως πριν."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f..dff8bbe 100644
+index 99f411f..22a5546 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
 @@ -6648,3 +6648,67 @@ msgstr "Your watch history and totals."
@@ -2866,8 +2876,8 @@ index 99f411f..dff8bbe 100644
 +msgstr "iOS app"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Atmos and DTS:X heights"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "TrueHD Atmos and DTS:X heights"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -2917,7 +2927,7 @@ index 99f411f..dff8bbe 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae..10ed0a6 100644
+index ad0d3ae..72226ff 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
 @@ -6511,3 +6511,67 @@ msgstr "Tu historial de visualizaciones y totales."
@@ -2938,8 +2948,8 @@ index ad0d3ae..10ed0a6 100644
 +msgstr "iOS app"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Alturas de Atmos y DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Alturas de TrueHD Atmos y DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -2989,7 +2999,7 @@ index ad0d3ae..10ed0a6 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "El reproductor se abre con el brillo que elegiste en él la última vez, en lugar del de la pantalla. Al salir del reproductor, la pantalla sigue recuperando su brillo."
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e..1babf92 100644
+index 669cd7e..54c18c5 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
 @@ -6563,3 +6563,67 @@ msgstr "Votre historique de visionnage et totaux."
@@ -3010,8 +3020,8 @@ index 669cd7e..1babf92 100644
 +msgstr "Application iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Hauteurs Atmos et DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Hauteurs TrueHD Atmos et DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3061,7 +3071,7 @@ index 669cd7e..1babf92 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Le lecteur s’ouvre à la luminosité que vous y avez réglée en dernier, plutôt qu’à celle de l’écran. En quittant le lecteur, l’écran retrouve toujours sa luminosité."
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be3..110a9ea 100644
+index 1ee6be3..3dd52a7 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
 @@ -6530,3 +6530,67 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
@@ -3082,8 +3092,8 @@ index 1ee6be3..110a9ea 100644
 +msgstr "Aplikasi iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Ketinggian Atmos dan DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Ketinggian TrueHD Atmos dan DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3133,7 +3143,7 @@ index 1ee6be3..110a9ea 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Pemutar terbuka dengan kecerahan yang terakhir Anda atur di dalamnya, bukan kecerahan layar. Keluar dari pemutar tetap mengembalikan kecerahan layar."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7d..e292365 100644
+index 6832d7d..da360a0 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
 @@ -6412,3 +6412,67 @@ msgstr "Cronologia di visione e totali."
@@ -3154,8 +3164,8 @@ index 6832d7d..e292365 100644
 +msgstr "App iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Altezze Atmos e DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Altezze TrueHD Atmos e DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3205,7 +3215,7 @@ index 6832d7d..e292365 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Il player si apre con la luminosità impostata l’ultima volta al suo interno, invece di quella dello schermo. Uscendo dal player, lo schermo torna comunque alla sua luminosità."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e..954a0cf 100644
+index 6d5004e..5582912 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
 @@ -6412,3 +6412,67 @@ msgstr "Sejarah tontonan dan jumlah anda."
@@ -3226,8 +3236,8 @@ index 6d5004e..954a0cf 100644
 +msgstr "Aplikasi iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Ketinggian Atmos dan DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Ketinggian TrueHD Atmos dan DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3277,7 +3287,7 @@ index 6d5004e..954a0cf 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Pemain dibuka pada kecerahan yang terakhir anda tetapkan di dalamnya, bukan kecerahan skrin. Keluar daripada pemain tetap mengembalikan kecerahan skrin."
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658..29fe400 100644
+index 7aa5658..f888b69 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
 @@ -6417,3 +6417,67 @@ msgstr "Twoja historia oglądania i podsumowania."
@@ -3298,8 +3308,8 @@ index 7aa5658..29fe400 100644
 +msgstr "Aplikacja iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Kanały wysokości Atmos i DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Kanały wysokości TrueHD Atmos i DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3349,7 +3359,7 @@ index 7aa5658..29fe400 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Odtwarzacz otwiera się z jasnością ostatnio w nim ustawioną, a nie z jasnością ekranu. Wyjście z odtwarzacza nadal przywraca jasność ekranu."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 313ef47..b7d81d0 100644
+index 313ef47..4b11a98 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
 @@ -6417,3 +6417,67 @@ msgstr "Seu histórico de exibição e totais."
@@ -3370,8 +3380,8 @@ index 313ef47..b7d81d0 100644
 +msgstr "App iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Alturas de Atmos e DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Alturas de TrueHD Atmos e DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3421,7 +3431,7 @@ index 313ef47..b7d81d0 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "O player abre com o brilho que você definiu nele por último, em vez do brilho da tela. Sair do player continua devolvendo o brilho da tela."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda..3d883e4 100644
+index 5379dda..e178601 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
 @@ -6549,3 +6549,67 @@ msgstr "O seu histórico e totais."
@@ -3442,8 +3452,8 @@ index 5379dda..3d883e4 100644
 +msgstr "App iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Alturas de Atmos e DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Alturas de TrueHD Atmos e DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3493,7 +3503,7 @@ index 5379dda..3d883e4 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "O leitor abre com o brilho que definiu nele por último, em vez do brilho do ecrã. Sair do leitor continua a repor o brilho do ecrã."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362..aa58f41 100644
+index bf57362..2636ae4 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
 @@ -6507,3 +6507,67 @@ msgstr "Istoricul tău de vizionare și totalurile."
@@ -3514,8 +3524,8 @@ index bf57362..aa58f41 100644
 +msgstr "Aplicația iOS"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Înălțimi Atmos și DTS:X"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "Înălțimi TrueHD Atmos și DTS:X"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3565,7 +3575,7 @@ index bf57362..aa58f41 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Playerul se deschide la luminozitatea setată ultima dată în el, nu la cea a ecranului. La ieșirea din player, ecranul își recapătă în continuare luminozitatea."
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694..c8343d7 100644
+index b8b8694..d1e70cc 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
 @@ -6559,3 +6559,67 @@ msgstr "İzleme geçmişin ve toplamların."
@@ -3586,8 +3596,8 @@ index b8b8694..c8343d7 100644
 +msgstr "iOS uygulaması"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Atmos ve DTS:X yükseklikleri"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "TrueHD Atmos ve DTS:X yükseklikleri"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
@@ -3637,7 +3647,7 @@ index b8b8694..c8343d7 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Oynatıcı, ekranın kendi parlaklığı yerine en son onun içinde ayarladığınız parlaklıkla açılır. Oynatıcıdan çıkınca ekranın parlaklığı yine geri gelir."
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2..7f836b6 100644
+index f881ae2..a287337 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
 @@ -6568,3 +6568,67 @@ msgstr "你的观看历史和统计数据。"
@@ -3658,8 +3668,8 @@ index f881ae2..7f836b6 100644
 +msgstr "iOS 应用"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Atmos and DTS:X heights"
-+msgstr "Atmos 和 DTS:X 高度声道"
++msgid "TrueHD Atmos and DTS:X heights"
++msgstr "TrueHD Atmos 和 DTS:X 高度声道"
 +
 +#: src/app/settings/audio.tsx
 +msgid "Plays TrueHD Atmos and DTS:X with their height channels, as Spatial Audio, instead of as 7.1. Needs iOS 26, with Channels on Automatic."
