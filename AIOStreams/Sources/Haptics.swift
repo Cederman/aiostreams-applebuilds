@@ -9,9 +9,9 @@ import UIKit
  * What gets what follows Apple's own apps:
  * - `selection`, a light tick as a choice changes: a tab, a season, a filter, a switch, a sort order, a
  *   rating, a theme preset, the seek bar crossing a chapter, the volume reaching an end.
- * - `light`, `soft` and `medium` impacts as something physical happens: a long press opening a menu, a
- *   favourite or watched mark, a double-tap seek, a watch party reaction (light); held 2× speed (soft);
- *   the player locking and unlocking (medium).
+ * - `light`, `soft` and `medium` impacts as something physical happens: a favourite or watched mark, a
+ *   double-tap seek, a watch party reaction (light); held 2× speed (soft); a long press opening a menu,
+ *   firm as iOS's own context menus, and the player locking and unlocking (medium).
  * - `success`, `warning` and `error` for outcomes: a download done (from `DownloadQueue`), Quick
  *   Connect accepted; "Still watching?"; playback or sign-in failing.
  * Ordinary taps (Play, opening a title, the bottom bar's tabs), scrolling and every step of a scrub
@@ -52,6 +52,8 @@ final class Haptics {
         guard enabled else { return }
         selection?.prepare()
         light?.prepare()
+        // A touch can turn into a long press, whose menu plays this one.
+        medium?.prepare()
     }
 
     /**
@@ -198,7 +200,8 @@ final class Haptics {
         const name = el.getAttribute('data-ui');
         if (name === 'item-menu') {
           // A long press: the finger is still down as the menu opens. A tap on More plays nothing.
-          if (down) send('light');
+          // Medium, as firm as iOS's own context menus: a light one was too faint to notice.
+          if (down) send('medium');
           return;
         }
         const kind = SHOWN[name];
