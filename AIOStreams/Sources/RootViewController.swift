@@ -27,6 +27,13 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private var launchLogo: LaunchLogo?
 
     private var fullscreen = false
+    /**
+     * Full screen holds an iPhone to landscape, as its own players do; the player's full screen button
+     * lets it turn with the phone instead, and back (`rotation`). nil where full screen doesn't hold
+     * it (an iPad, beside another app, or not full screen).
+     */
+    private var rotation: Rotation?
+    private enum Rotation: String { case landscape, free }
     private var linksReady = false
     private var pendingLinks: [String] = []
 
@@ -356,6 +363,9 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
             nativeBar.update(message)
         case "fullscreen":
             setFullscreen(JSON.flag(message["value"]) ?? !fullscreen)
+        case "rotation":
+            // The player's full screen button on an iPhone: `free` says which, or it changes.
+            turnFreely(JSON.flag(message["free"]) ?? (rotation != .free))
         case "update-check":
             // Updates come from wherever the IPA was installed from.
             bridge.send(["type": "update-state", "state": "off", "channel": NSNull(), "version": NSNull(), "error": NSNull()])
@@ -434,6 +444,8 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
         nativeBar.suspended = on
         // Landscape for the player only with the whole screen; beside another app, the window stays as it is.
         let turns = on && ownsScreen
+        // Only an iPhone keeps to it: iPadOS turns an app that runs beside others whichever way it's held.
+        rotation = turns && traitCollection.userInterfaceIdiom == .phone ? .landscape : nil
         AppDelegate.orientations = turns ? .landscape : .allButUpsideDown
         setNeedsUpdateOfSupportedInterfaceOrientations()
         if let scene = view.window?.windowScene, turns || !on {
@@ -444,7 +456,30 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
         setNeedsStatusBarAppearanceUpdate()
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
-        bridge.send(["type": "fullscreen", "value": on])
+        sendFullscreen()
+    }
+
+    /** Lets the full screen player turn with the phone, or holds it to landscape again; still full screen either way. */
+    private func turnFreely(_ free: Bool) {
+        guard fullscreen, rotation != nil else { return }
+        rotation = free ? .free : .landscape
+        let allowed: UIInterfaceOrientationMask = free ? .allButUpsideDown : .landscape
+        AppDelegate.orientations = allowed
+        // Let go, the screen turns to however the phone is held; held again, it turns back to landscape.
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        if !free, let scene = view.window?.windowScene {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { error in
+                AppLog.info("app", "orientation: \(error.localizedDescription)")
+            }
+        }
+        sendFullscreen()
+    }
+
+    /** Full screen for the page, and whether it holds the screen to landscape. */
+    private func sendFullscreen() {
+        var message: [String: Any] = ["type": "fullscreen", "value": fullscreen]
+        if let rotation { message["rotation"] = rotation.rawValue }
+        bridge.send(message)
     }
 
     /// The app, the device and its screen, the player's state and the recent log, for a problem report.

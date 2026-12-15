@@ -708,6 +708,47 @@ index ff9c6fb..5f17f39 100644
          p.swipe = startSwipe(p.side, e.clientY, e.currentTarget.clientHeight);
          p.kind = p.swipe ? 'levels' : 'none';
        } else {
+diff --git a/packages/web/src/features/player/options.tsx b/packages/web/src/features/player/options.tsx
+index 14ceaa8..3ca0013 100644
+--- a/packages/web/src/features/player/options.tsx
++++ b/packages/web/src/features/player/options.tsx
+@@ -18,12 +18,14 @@ import {
+   LuLayers,
+   LuListOrdered,
+   LuListVideo,
++  LuLock,
+   LuMaximize,
+   LuMinimize,
+   LuMinus,
+   LuPictureInPicture,
+   LuPlus,
+   LuRatio,
++  LuRotateCw,
+   LuSignalHigh,
+   LuSlidersHorizontal,
+   LuStretchHorizontal,
+@@ -810,7 +812,20 @@ export function OptionButtons({
+           <LuPictureInPicture />
+         </ControlButton>
+       )}
+-      {player.toggleFullscreen && !tv && (
++      {player.toggleFullscreen && !tv && state.rotation && (
++        <ControlButton
++          name="rotation"
++          label={
++            state.rotation === 'free'
++              ? t`Lock to landscape`
++              : t`Allow portrait`
++          }
++          onClick={player.toggleFullscreen}
++        >
++          {state.rotation === 'free' ? <LuLock /> : <LuRotateCw />}
++        </ControlButton>
++      )}
++      {player.toggleFullscreen && !tv && !state.rotation && (
+         <ControlButton
+           name="fullscreen"
+           label={state.fullscreen ? t`Exit full screen` : t`Full screen`}
 diff --git a/packages/web/src/features/versions/version-picker.tsx b/packages/web/src/features/versions/version-picker.tsx
 index 6c161cc..d5c8fc9 100644
 --- a/packages/web/src/features/versions/version-picker.tsx
@@ -900,11 +941,42 @@ index 025e866..6397e93 100644
        updateDownloads([
          {
            id: download.id,
+diff --git a/packages/web/src/lib/hosts/index.ts b/packages/web/src/lib/hosts/index.ts
+index d489b66..126c813 100644
+--- a/packages/web/src/lib/hosts/index.ts
++++ b/packages/web/src/lib/hosts/index.ts
+@@ -87,7 +87,12 @@ export interface Host {
+   /** The app's own settings, which get a tab. */
+   settings?: { label: string; description: string; help: string; open(): void };
+   /** Full screen for a web view without the fullscreen API. */
+-  fullscreen?: { active(): boolean; set(on: boolean): void };
++  fullscreen?: {
++    active(): boolean;
++    set(on: boolean): void;
++    /** Whether full screen holds the screen to landscape, or lets it turn; null where it can't be changed. */
++    rotation?(): 'landscape' | 'free' | null;
++  };
+   /** The device's media volume and screen brightness, 0 to 1, which swipes on the video set. */
+   levels?: {
+     read(): Promise<{ volume: number; brightness: number }>;
 diff --git a/packages/web/src/lib/hosts/shell/bridge.ts b/packages/web/src/lib/hosts/shell/bridge.ts
-index d5d6f40..2f098fc 100644
+index d5d6f40..4335c14 100644
 --- a/packages/web/src/lib/hosts/shell/bridge.ts
 +++ b/packages/web/src/lib/hosts/shell/bridge.ts
-@@ -219,7 +219,7 @@ export type MediaKey =
+@@ -97,7 +97,11 @@ export type ShellMessage =
+       type: 'audio-devices';
+       devices: { name: string; description: string }[] | null;
+     }
+-  | { type: 'fullscreen'; value: boolean }
++  /**
++   * `rotation` where full screen turns the screen to landscape and the user can let it turn
++   * back (the iOS app on an iPhone): held to landscape, or free to turn with the phone.
++   */
++  | { type: 'fullscreen'; value: boolean; rotation?: 'landscape' | 'free' }
+   | { type: 'pip'; value: boolean }
+   /** A tap on the small video, a drag of it starting, where it is as it drags, or where it let go, in the page's pixels. */
+   | { type: 'player-frame'; event: 'tap' | 'grabbed' }
+@@ -219,7 +223,7 @@ export type MediaKey =
  interface ShellBridge {
    protocol: number;
    version: string;
@@ -913,7 +985,7 @@ index d5d6f40..2f098fc 100644
    platform: string;
    /** The Android app on a TV. */
    tv?: boolean;
-@@ -235,6 +235,12 @@ interface ShellBridge {
+@@ -235,6 +239,12 @@ interface ShellBridge {
    usenet?: boolean;
    /** The app's player opens video files on the device by their path. */
    files?: boolean;
@@ -961,10 +1033,10 @@ index 6910077..3fe54d0 100644
  }
 diff --git a/packages/web/src/lib/hosts/shell/ios.ts b/packages/web/src/lib/hosts/shell/ios.ts
 new file mode 100644
-index 0000000..b0b0e92
+index 0000000..259b4e2
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/ios.ts
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,66 @@
 +import type { Host } from '..';
 +import { appBridge, ask } from './bridge';
 +import { appEngine } from './player';
@@ -974,11 +1046,15 @@ index 0000000..b0b0e92
 +import { shellStreams } from './streams';
 +
 +let fullscreen = false;
++let rotation: 'landscape' | 'free' | null = null;
 +
 +/** Follows the iOS app's full screen, which hides the status bar and turns to landscape, and takes its back swipes. */
 +export function setupIos(): () => void {
 +  const unsubscribe = appBridge()?.subscribe((m) => {
-+    if (m.type === 'fullscreen') fullscreen = m.value;
++    if (m.type === 'fullscreen') {
++      fullscreen = m.value;
++      rotation = m.rotation ?? null;
++    }
 +    // A swipe in from the screen's edge slides the page back, as on Android.
 +    else if (m.type === 'back') backPressed();
 +    else if (m.type === 'back-gesture') backGesture(m);
@@ -1014,6 +1090,7 @@ index 0000000..b0b0e92
 +  fullscreen: {
 +    active: () => fullscreen,
 +    set: (on) => appBridge()?.send({ type: 'fullscreen', value: on }),
++    rotation: () => rotation,
 +  },
 +  saveFile: (name, type, text) =>
 +    appBridge()?.send({ type: 'save-file', name, mime: type, text }),
@@ -1027,7 +1104,7 @@ index 0000000..b0b0e92
 +  },
 +};
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e961c7d..c7f68b0 100644
+index e961c7d..c0d4efe 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
 @@ -33,6 +33,7 @@ import {
@@ -1038,7 +1115,16 @@ index e961c7d..c7f68b0 100644
  import { currentHost, type Host } from '..';
  import { appBridge, ask, type AppTrack, type ShellMessage } from './bridge';
  import { exoStats } from './exo-stats';
-@@ -141,10 +142,16 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -132,6 +133,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+   let retried = false;
+   let statsPage: string | null = null;
+   let fullscreen = false;
++  /** Where full screen holds the screen to landscape (the iOS app on an iPhone): held, or let go. */
++  let rotation: 'landscape' | 'free' | null = null;
+   let unsubscribe = () => {};
+ 
+   const load = (played: PlayedFile, append: boolean) => {
+@@ -141,10 +144,16 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
        url: played.url,
        headers: live ? liveHeaders(played.headers) : played.headers,
        startMs: played.startMs,
@@ -1055,7 +1141,43 @@ index e961c7d..c7f68b0 100644
        // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name
        subtitleMode: SUBTITLE_MODES[prefs.SubtitleMode ?? 'Default'],
      });
-@@ -567,9 +574,15 @@ export function playerSettings() {
+@@ -282,7 +291,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+             });
+           }
+           case 'fullscreen':
+-            if (!external) report({ fullscreen: m.value });
++            if (external) return;
++            rotation = m.rotation ?? null;
++            report({ fullscreen: m.value, rotation: rotation ?? undefined });
+             return;
+           case 'error':
+             return console.warn(m.message);
+@@ -308,8 +319,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+         subtitleDelayMs: next.subtitleDelayMs,
+         ...next.volume,
+       });
+-      if (!external)
+-        report({ fullscreen: !!currentHost().fullscreen?.active() });
++      if (!external) {
++        const host = currentHost().fullscreen;
++        rotation = host?.rotation?.() ?? null;
++        report({ fullscreen: !!host?.active(), rotation: rotation ?? undefined });
++      }
+       if (!adopting) load(next, false);
+     },
+     close() {
+@@ -378,7 +392,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+     },
+     toggleFullscreen: external
+       ? () => send('player-set', { fullscreen: !fullscreen })
+-      : () => shell.send({ type: 'fullscreen' }),
++      : // On an iPhone, where the player fills the screen either way, the button lets the screen
++        // turn with the phone, or holds it to landscape again, rather than leaving full screen.
++        () => shell.send(rotation ? { type: 'rotation' } : { type: 'fullscreen' }),
+     togglePictureInPicture:
+       external || !shell.pip ? undefined : () => shell.send({ type: 'pip' }),
+     ownText(id) {
+@@ -567,9 +583,15 @@ export function playerSettings() {
      dolbyVision: video.dolbyVision.read(),
      dialogueBoost: audio.dialogueBoost.read(),
      nightMode: audio.nightMode.read(),
@@ -1134,6 +1256,34 @@ index a44eb51..6cfe8d1 100644
          this.seekLead = Math.round(this.seekLead * 0.7 + took * 0.3);
        this.seekStartedAt = null;
      }
+diff --git a/packages/web/src/lib/playback/controller.ts b/packages/web/src/lib/playback/controller.ts
+index 88821a9..63885cc 100644
+--- a/packages/web/src/lib/playback/controller.ts
++++ b/packages/web/src/lib/playback/controller.ts
+@@ -56,6 +56,11 @@ export interface PlayerState {
+   stream?: { playSessionId: string | null; liveStreamId?: string };
+   /** In the engine's own picture-in-picture window, not on the page. */
+   pictureInPicture?: boolean;
++  /**
++   * Full screen holds the screen to landscape, which the full screen button lets go of and takes
++   * back (the iOS app on an iPhone, where the player fills the screen either way); absent elsewhere.
++   */
++  rotation?: 'landscape' | 'free';
+ }
+ 
+ /** What some players add to what a browser's video can do. */
+diff --git a/packages/web/src/lib/playback/engine.ts b/packages/web/src/lib/playback/engine.ts
+index 29010aa..93d9233 100644
+--- a/packages/web/src/lib/playback/engine.ts
++++ b/packages/web/src/lib/playback/engine.ts
+@@ -88,6 +88,7 @@ export type EngineState = Partial<
+     | 'passthrough'
+     | 'stream'
+     | 'pictureInPicture'
++    | 'rotation'
+   >
+ >;
+ 
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
 index c5c15db..abf4e22 100644
 --- a/packages/web/src/lib/settings/index.ts
@@ -1162,10 +1312,10 @@ index c5c15db..abf4e22 100644
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299f..c9a32ca 100644
+index 094299f..613b0bb 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6507,3 +6507,31 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6507,3 +6507,39 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1197,11 +1347,19 @@ index 094299f..c9a32ca 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "يدمج طبقة التحسين الكاملة لمقاطع الملف 7 (بعض نسخ UHD Blu-ray) في منحنيات سطوع الصورة، فتظهر تفاصيل أكثر من القرص. يستغرق البدء والتقديم وقتًا أطول قليلًا."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "السماح بالوضع العمودي"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "القفل على الوضع الأفقي"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b9..88a78c2 100644
+index 82a98b9..5c9477c 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6490,3 +6490,31 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6490,3 +6490,39 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1233,11 +1391,19 @@ index 82a98b9..88a78c2 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Fügt die volle Erweiterungsebene von Profil-7-Videos (manche UHD-Blu-ray-Remuxe) in die Helligkeitskurven des Bildes ein, sodass mehr Details der Disc zu sehen sind. Start und Spulen dauern etwas länger."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Hochformat zulassen"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Auf Querformat sperren"
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d..e5f4292 100644
+index f1e1b4d..a8846af 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6417,3 +6417,31 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6417,3 +6417,39 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -1269,11 +1435,19 @@ index f1e1b4d..e5f4292 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Ενσωματώνει το πλήρες στρώμα βελτίωσης των βίντεο προφίλ 7 (ορισμένα remux UHD Blu-ray) στις καμπύλες φωτεινότητας της εικόνας, ώστε να φαίνεται περισσότερη λεπτομέρεια του δίσκου. Η έναρξη και η μετακίνηση αργούν λίγο περισσότερο."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Να επιτρέπεται η κατακόρυφη προβολή"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Κλείδωμα σε οριζόντια προβολή"
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f..e9eb723 100644
+index 99f411f..185c5d5 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6648,3 +6648,31 @@ msgstr "Your watch history and totals."
+@@ -6648,3 +6648,39 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -1305,11 +1479,19 @@ index 99f411f..e9eb723 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Allow portrait"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Lock to landscape"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae..18a156f 100644
+index ad0d3ae..f4aeddc 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6511,3 +6511,31 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6511,3 +6511,39 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1341,11 +1523,19 @@ index ad0d3ae..18a156f 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora la capa de mejora completa de los vídeos de perfil 7 (algunos remux de UHD Blu-ray) a las curvas de brillo de la imagen, para que se vea más detalle del disco. Empezar y avanzar tarda un poco más."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Permitir vertical"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Bloquear en horizontal"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e..3c51be1 100644
+index 669cd7e..fbd4485 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6563,3 +6563,31 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6563,3 +6563,39 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1377,11 +1567,19 @@ index 669cd7e..3c51be1 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Intègre la couche d'amélioration complète des vidéos de profil 7 (certains remux UHD Blu-ray) aux courbes de luminosité de l'image, pour montrer davantage de détails du disque. Le démarrage et les déplacements prennent un peu plus de temps."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Autoriser le mode portrait"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Verrouiller en mode paysage"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be3..18e7248 100644
+index 1ee6be3..60c3912 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6530,3 +6530,31 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6530,3 +6530,39 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1413,11 +1611,19 @@ index 1ee6be3..18e7248 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Menggabungkan lapisan peningkatan penuh dari video profil 7 (beberapa remux UHD Blu-ray) ke kurva kecerahan gambar, sehingga lebih banyak detail disk yang terlihat. Memulai dan menggeser sedikit lebih lama."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Izinkan potret"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Kunci ke lanskap"
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7d..72e6f0f 100644
+index 6832d7d..541f8f4 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6412,3 +6412,31 @@ msgstr "Cronologia di visione e totali."
+@@ -6412,3 +6412,39 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -1449,11 +1655,19 @@ index 6832d7d..72e6f0f 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Integra il livello di miglioramento completo dei video di profilo 7 (alcuni remux UHD Blu-ray) nelle curve di luminosità dell'immagine, così si vede più dettaglio del disco. Avvio e spostamenti richiedono un po' più di tempo."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Consenti verticale"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Blocca in orizzontale"
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e..3022c7e 100644
+index 6d5004e..9b674c6 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6412,3 +6412,31 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6412,3 +6412,39 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -1485,11 +1699,19 @@ index 6d5004e..3022c7e 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Menggabungkan lapisan peningkatan penuh video profil 7 (sesetengah remux UHD Blu-ray) ke dalam lengkung kecerahan gambar, supaya lebih banyak perincian cakera kelihatan. Bermula dan menganjak mengambil masa sedikit lebih lama."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Benarkan potret"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Kunci pada landskap"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658..3399f10 100644
+index 7aa5658..a8ff2ec 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6417,3 +6417,31 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6417,3 +6417,39 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -1521,11 +1743,19 @@ index 7aa5658..3399f10 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Włącza pełną warstwę rozszerzającą filmów w profilu 7 (niektóre remuksy UHD Blu-ray) do krzywych jasności obrazu, dzięki czemu widać więcej szczegółów z płyty. Start i przewijanie trwają nieco dłużej."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Zezwól na pionową orientację"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Zablokuj w poziomie"
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 313ef47..735516b 100644
+index 313ef47..4ae5da0 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6417,3 +6417,31 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6417,3 +6417,39 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -1557,11 +1787,19 @@ index 313ef47..735516b 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora a camada de aprimoramento completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) às curvas de brilho da imagem, para mostrar mais detalhes do disco. Iniciar e avançar demora um pouco mais."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Permitir retrato"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Travar em paisagem"
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda..f9a177d 100644
+index 5379dda..d560761 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6549,3 +6549,31 @@ msgstr "O seu histórico e totais."
+@@ -6549,3 +6549,39 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1593,11 +1831,19 @@ index 5379dda..f9a177d 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora a camada de melhoria completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) nas curvas de brilho da imagem, para mostrar mais detalhe do disco. Iniciar e avançar demora um pouco mais."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Permitir vertical"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Bloquear na horizontal"
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362..aabcbf0 100644
+index bf57362..a1b0298 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6507,3 +6507,31 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6507,3 +6507,39 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1629,11 +1875,19 @@ index bf57362..aabcbf0 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Integrează stratul complet de îmbunătățire al videoclipurilor cu profil 7 (unele remuxuri UHD Blu-ray) în curbele de luminozitate ale imaginii, ca să se vadă mai multe detalii de pe disc. Pornirea și derularea durează puțin mai mult."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Permite modul portret"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Blochează în modul peisaj"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694..3a5af2f 100644
+index b8b8694..06ba361 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6559,3 +6559,31 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6559,3 +6559,39 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1665,11 +1919,19 @@ index b8b8694..3a5af2f 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Profil 7 videoların (bazı UHD Blu-ray remux'ları) tam geliştirme katmanını görüntünün parlaklık eğrilerine katar, böylece diskin daha fazla ayrıntısı görünür. Başlatma ve atlama biraz daha uzun sürer."
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "Dikey yöne izin ver"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "Yatay yönde kilitle"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2..c5ca94e 100644
+index f881ae2..e100217 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6568,3 +6568,31 @@ msgstr "你的观看历史和统计数据。"
+@@ -6568,3 +6568,39 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1701,6 +1963,14 @@ index f881ae2..c5ca94e 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "将配置文件 7 视频（部分 UHD Blu-ray 原盘）的完整增强层融入画面的亮度曲线，呈现更多光盘细节。开始播放和跳转会稍慢一些。"
++
++#: src/features/player/options.tsx
++msgid "Allow portrait"
++msgstr "允许竖屏"
++
++#: src/features/player/options.tsx
++msgid "Lock to landscape"
++msgstr "锁定为横屏"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 44d50a3..e2196b6 100644
 --- a/packages/web/src/styles.css
