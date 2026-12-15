@@ -1972,10 +1972,10 @@ index f881ae2..e100217 100644
 +msgid "Lock to landscape"
 +msgstr "锁定为横屏"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 44d50a3..e2196b6 100644
+index 44d50a3..da059a7 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -509,6 +509,104 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -509,6 +509,119 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }
@@ -2068,6 +2068,21 @@ index 44d50a3..e2196b6 100644
 +html[data-host='ios-app'] .UI-Modal__overlay > div {
 +  padding: env(safe-area-inset-top) env(safe-area-inset-right)
 +    env(safe-area-inset-bottom) env(safe-area-inset-left);
++}
++/*
++ * A side panel from the right (the player's versions, episodes, chapters and
++ * channels) runs to the screen's edge, and its close button sat 8px from it and
++ * 12px from the top: in the screen's rounded corner, where part of it is off the
++ * glass, so taps on it missed. Its contents keep clear of the edge and the
++ * corner, and the close button moves in with them.
++ */
++html[data-host='ios-app'] .UI-Drawer__content[data-side='right'] {
++  padding-top: 0.5rem;
++  padding-inline-end: max(0.75rem, env(safe-area-inset-right));
++}
++html[data-host='ios-app'] .UI-Drawer__content[data-side='right'] > .UI-Drawer__close {
++  top: calc(1.25rem + env(safe-area-inset-top));
++  inset-inline-end: calc(0.5rem + max(0.75rem, env(safe-area-inset-right)));
 +}
 +@media (min-width: 768px) {
 +  html[data-host='ios-app'] .UI-Modal__overlay > div {
