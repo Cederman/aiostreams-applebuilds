@@ -3362,10 +3362,10 @@ index 7aa5658..f888b69 100644
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Odtwarzacz otwiera się z jasnością ostatnio w nim ustawioną, a nie z jasnością ekranu. Wyjście z odtwarzacza nadal przywraca jasność ekranu."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 313ef47..4b11a98 100644
+index c610f06..b2cbe99 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6417,3 +6417,67 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6412,3 +6412,67 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
