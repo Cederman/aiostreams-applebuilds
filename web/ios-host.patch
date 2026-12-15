@@ -1257,6 +1257,43 @@ index 29010aa..93d9233 100644
    >
  >;
  
+diff --git a/packages/web/src/lib/playback/thumbnails.ts b/packages/web/src/lib/playback/thumbnails.ts
+index 7327aaa..27aa262 100644
+--- a/packages/web/src/lib/playback/thumbnails.ts
++++ b/packages/web/src/lib/playback/thumbnails.ts
+@@ -1,6 +1,23 @@
+ import { blobAddress, type BlobAddress } from '@/lib/artwork/shrink';
++import { appBridge } from '@/lib/hosts/shell/bridge';
+ import type { PlayerEngine, Thumbnail } from './engine';
+ 
++/**
++ * Where a kept picture (a chapter's, in the chapters list) is shown from. The
++ * iOS app's WebKit draws a blob URL as a broken picture, so there it's kept as
++ * a data URL, as the Apple TV app keeps it.
++ */
++async function keptAddress(blob: Blob): Promise<BlobAddress> {
++  if (appBridge()?.platform !== 'ios') return blobAddress(blob);
++  const src = await new Promise<string>((resolve, reject) => {
++    const reader = new FileReader();
++    reader.onload = () => resolve(String(reader.result));
++    reader.onerror = () => reject(reader.error);
++    reader.readAsDataURL(blob);
++  });
++  return { src, revoke: () => undefined };
++}
++
+ /** The seek bar's picture: the newest answer to the positions it asks for, cleared when it stops asking. */
+ export interface ThumbnailFeed {
+   /** Asks for the keyframe at or before `ms`, or with null, for none. */
+@@ -101,7 +118,7 @@ export function thumbnailFeed(
+     try {
+       const res = await fetch(thumbnail.src);
+       if (!res.ok) throw new Error(String(res.status));
+-      const address = await blobAddress(await res.blob());
++      const address = await keptAddress(await res.blob());
+       if (stopped) return address.revoke();
+       addresses.push(address);
+       kept = new Map(kept).set(ms, { ...thumbnail, src: address.src });
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
 index c5c15db..abf4e22 100644
 --- a/packages/web/src/lib/settings/index.ts
