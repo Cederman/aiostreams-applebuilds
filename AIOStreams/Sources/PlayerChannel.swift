@@ -55,6 +55,17 @@ final class PlayerChannel {
     private var objectAudio = true
     /// The page's Hardware decoding switch: off decodes on the engine's software player.
     private var hardwareDecoding = true
+    /// The page's Live TV rewind: how far back a live channel is kept, in minutes, read at the next live
+    /// load; 0 keeps none. A half hour until the page says, as its own default is.
+    private var liveRewindMinutes: Double = 30
+    /// The live channel playing was loaded with a rewind window (`liveRewindMinutes` wasn't 0).
+    private var rewindsLive = false
+    /// A live channel's rewind window, in whole seconds, as the page was last told (`liveRangeChanged`).
+    private var lastLiveRange: (start: Int, end: Int)?
+    /// Asked for a live channel's rewind history: more than any iPhone or iPad holds, so only the engine's
+    /// quarter of the free space bounds it, as on the Apple TV. 1 TiB rather than Int.max, so nothing the
+    /// engine adds to it can overflow.
+    private static let liveRewindByteBudget = 1 << 40
     private var indexTask: Task<[SubtitleIndex.Timeline]?, Never>?
     private var lineWatch: Task<Void, Never>?
     private var wantsPaused = false
@@ -167,6 +178,9 @@ final class PlayerChannel {
         overlay.follow(engine, into: &bag)
         engine.clock.$sourceTime
             .sink { [weak self] seconds in self?.overlay.setTime(seconds) }
+            .store(in: &bag)
+        engine.clock.$seekableLiveRange
+            .sink { [weak self] range in self?.liveRangeChanged(range) }
             .store(in: &bag)
         Publishers.CombineLatest(engine.$sourceVideoWidth, engine.$sourceVideoHeight)
             .sink { [weak self] width, height in
@@ -422,6 +436,9 @@ final class PlayerChannel {
         if loadedURL != nil {
             full["positionMs"] = JSON.finite((engine.currentTime + archiveOffset) * 1000)
             if engine.duration > 0 { full["durationMs"] = JSON.finite((archive?.length ?? engine.duration) * 1000) }
+            if let range = lastLiveRange {
+                full["liveRange"] = ["startMs": Double(range.start) * 1000, "endMs": Double(range.end) * 1000]
+            }
         }
         state(full)
         sendTracks()
@@ -447,6 +464,10 @@ final class PlayerChannel {
             guard let ms = JSON.number(message["positionMs"]) else { break }
             let exact = (JSON.number(message["snapMs"]) ?? 0) <= 0
             seek(to: max(ms, 0) / 1000, exact: exact)
+        // Go live inside a live channel's rewind window, without opening it again.
+        case "player-live-edge":
+            guard loadedURL != nil, !ended, engine.isLive else { break }
+            Task { await engine.seekToLiveEdge() }
         case "player-subtitle-add": addSubtitle(message)
         case "subtitle-file": addSubtitleFile(message)
         case "player-style": style(message)
@@ -485,6 +506,7 @@ final class PlayerChannel {
             if let on = JSON.flag(message["objectAudio"]) { objectAudio = on }
             if let on = JSON.flag(message["hardwareDecoding"]) { hardwareDecoding = on }
             if let on = JSON.flag(message["upscaling"]) { setUpscaling(on) }
+            if let minutes = JSON.number(message["liveRewindMinutes"]) { liveRewindMinutes = max(minutes, 0) }
         case "now-playing":
             nowPlaying.setItem(message["item"] as? [String: Any])
         default:
@@ -628,6 +650,19 @@ final class PlayerChannel {
         // A trailer AVPlayer can open plays on it as it is (`playsOnAVPlayer`), which reads the captions the
         // file carries, as on the Apple TV. The engine's remux to a playlist of its own leaves them out.
         if trailer && Self.playsOnAVPlayer(url) { options.nativeRemoteHLS = true }
+        // As much of a live channel as the page's Live TV rewind asks for, from when it was tuned in, to
+        // rewind and fast forward in (`liveRangeChanged`); Off keeps none, and the page shows no seek bar.
+        // Bounded by the disk alone, as on the Apple TV: the engine keeps its live history within a
+        // quarter of the free space, and an explicit budget lifts the 2 GiB it would also cap it at,
+        // which an hour of an HD channel passes. A channel with a high bitrate, or a fuller device, keeps
+        // less than it asks for, and the window shows what it holds.
+        rewindsLive = options.isLive && liveRewindMinutes > 0
+        if rewindsLive {
+            options.dvrWindowSeconds = liveRewindMinutes * 60
+            // The native route's history is the session's disk budget; the software player's, its ring's.
+            options.sessionCacheByteBudget = Self.liveRewindByteBudget
+            options.liveDVRByteBudget = Self.liveRewindByteBudget
+        }
         // A remote HLS stream's subtitles are AVPlayer's own, which arrive after the load and which
         // the engine leaves unpicked: the first in the user's languages is picked once they do.
         nativePickLanguages = mode == "always" ? JSON.strings(message["subtitleLanguages"]) : []
@@ -652,6 +687,7 @@ final class PlayerChannel {
         subtitleURLs = [:]
         thumbnails.clear()
         wantedThumbnail = nil
+        clearLiveRange()
         overlay.clear()
         showVideo(true)
         mediaChanged()
@@ -739,6 +775,36 @@ final class PlayerChannel {
         })
     }
 
+    /**
+     * A live channel's rewind window, for the page's seek bar over it, in whole seconds on the position's
+     * axis. Sent as it changes; none while it's empty, which is also when AVPlayer reads a playlist with
+     * no window of its own, nor for a channel loaded with the page's Live TV rewind Off (`rewindsLive`).
+     */
+    private func liveRangeChanged(_ range: ClosedRange<Double>?) {
+        guard loadedURL != nil, !ended, engine.isLive else { return }
+        let next = range.flatMap { r -> (start: Int, end: Int)? in
+            guard rewindsLive, r.lowerBound.isFinite, r.upperBound.isFinite else { return nil }
+            let start = Int(r.lowerBound.rounded(.up)), end = Int(r.upperBound.rounded(.down))
+            // A second is enough, so the seek bar is there as soon as the channel is (as on the Apple TV).
+            return end - start >= 1 ? (start, end) : nil
+        }
+        guard next?.start != lastLiveRange?.start || next?.end != lastLiveRange?.end else { return }
+        let had = lastLiveRange != nil
+        lastLiveRange = next
+        if let next {
+            state(["liveRange": ["startMs": Double(next.start) * 1000, "endMs": Double(next.end) * 1000]])
+        } else if had {
+            state(["liveRange": NSNull()])
+        }
+    }
+
+    /// The page's seek bar runs over a channel's window, which goes with it.
+    private func clearLiveRange() {
+        guard lastLiveRange != nil else { return }
+        lastLiveRange = nil
+        state(["liveRange": NSNull()])
+    }
+
     private func dropFrames() {
         let old = frames
         frames = nil
@@ -760,6 +826,7 @@ final class PlayerChannel {
         engine.stop()
         overlay.clear()
         thumbnails.clear()
+        clearLiveRange()
         showVideo(false)
         mediaChanged()
         state(["idle": true])
