@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/live-tv/_components/guide.tsx b/packages/web/src/app/live-tv/_components/guide.tsx
-index 9b72db66..409d5563 100644
+index 9b72db6..409d556 100644
 --- a/packages/web/src/app/live-tv/_components/guide.tsx
 +++ b/packages/web/src/app/live-tv/_components/guide.tsx
 @@ -14,7 +14,10 @@ import { useOpenItemMenu } from '@/components/media/item-menu';
@@ -40,7 +40,7 @@ index 9b72db66..409d5563 100644
              </span>
            </>
 diff --git a/packages/web/src/app/live-tv/page.tsx b/packages/web/src/app/live-tv/page.tsx
-index 037dfb69..75d04cb0 100644
+index 037dfb6..75d04cb 100644
 --- a/packages/web/src/app/live-tv/page.tsx
 +++ b/packages/web/src/app/live-tv/page.tsx
 @@ -36,6 +36,7 @@ import { lastVersions } from '@/lib/playback/sources';
@@ -187,7 +187,7 @@ index 037dfb69..75d04cb0 100644
 +  );
 +}
 diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
-index 0e7b0eac..bc6db8e6 100644
+index 0e7b0ea..bc6db8e 100644
 --- a/packages/web/src/app/settings/about.tsx
 +++ b/packages/web/src/app/settings/about.tsx
 @@ -59,7 +59,11 @@ export function AboutSection() {
@@ -204,7 +204,7 @@ index 0e7b0eac..bc6db8e6 100644
            ],
            ...(shell.player && !shell.mpv
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index 21efbfa6..f8e270c6 100644
+index 21efbfa..f8e270c 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
 @@ -136,7 +136,9 @@ function OutputCard() {
@@ -276,7 +276,7 @@ index 21efbfa6..f8e270c6 100644
          label={t`Delay: ${delayLabel}`}
          help={t`Below zero plays the sound earlier, as for wireless headphones that lag behind the picture.`}
 diff --git a/packages/web/src/app/settings/downloads.tsx b/packages/web/src/app/settings/downloads.tsx
-index 15b81ad2..78a73050 100644
+index 15b81ad..78a7305 100644
 --- a/packages/web/src/app/settings/downloads.tsx
 +++ b/packages/web/src/app/settings/downloads.tsx
 @@ -100,7 +100,8 @@ export function DownloadsSection() {
@@ -290,7 +290,7 @@ index 15b81ad2..78a73050 100644
            side="right"
            label={t`Only on Wi-Fi`}
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index a094579e..b5b32460 100644
+index a094579..b5b3246 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
 @@ -286,7 +286,8 @@ function PlayerCard() {
@@ -330,7 +330,7 @@ index a094579e..b5b32460 100644
          <Switch
            side="right"
 diff --git a/packages/web/src/app/settings/theme.tsx b/packages/web/src/app/settings/theme.tsx
-index ef07f67d..98f163eb 100644
+index ef07f67..98f163e 100644
 --- a/packages/web/src/app/settings/theme.tsx
 +++ b/packages/web/src/app/settings/theme.tsx
 @@ -22,7 +22,7 @@ import {
@@ -357,7 +357,7 @@ index ef07f67d..98f163eb 100644
          />
          {artBackground.length > 0 && surface !== 'solid' && (
 diff --git a/packages/web/src/components/shell/glass-surface.tsx b/packages/web/src/components/shell/glass-surface.tsx
-index 577cebac..2a19a785 100644
+index 577ceba..2a19a78 100644
 --- a/packages/web/src/components/shell/glass-surface.tsx
 +++ b/packages/web/src/components/shell/glass-surface.tsx
 @@ -1,5 +1,6 @@
@@ -430,7 +430,7 @@ index 577cebac..2a19a785 100644
        {...props}
      >
 diff --git a/packages/web/src/components/shell/nav/mobile-nav.tsx b/packages/web/src/components/shell/nav/mobile-nav.tsx
-index 5c1e0beb..c9295d0d 100644
+index 5c1e0be..c9295d0 100644
 --- a/packages/web/src/components/shell/nav/mobile-nav.tsx
 +++ b/packages/web/src/components/shell/nav/mobile-nav.tsx
 @@ -6,6 +6,7 @@ import { GlassSurface } from '@/components/shell/glass-surface';
@@ -458,7 +458,7 @@ index 5c1e0beb..c9295d0d 100644
          'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(0.25rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-out will-change-transform data-[away]:translate-y-full',
 diff --git a/packages/web/src/components/shell/nav/native-bar.ts b/packages/web/src/components/shell/nav/native-bar.ts
 new file mode 100644
-index 00000000..4b65fbcd
+index 0000000..4b65fbc
 --- /dev/null
 +++ b/packages/web/src/components/shell/nav/native-bar.ts
 @@ -0,0 +1,169 @@
@@ -632,7 +632,7 @@ index 00000000..4b65fbcd
 +  return on;
 +}
 diff --git a/packages/web/src/components/shell/page-stack.tsx b/packages/web/src/components/shell/page-stack.tsx
-index 9c95cb32..1c7414c5 100644
+index 9c95cb3..1c7414c 100644
 --- a/packages/web/src/components/shell/page-stack.tsx
 +++ b/packages/web/src/components/shell/page-stack.tsx
 @@ -42,6 +42,10 @@ let made = 0;
@@ -657,7 +657,7 @@ index 9c95cb32..1c7414c5 100644
      <StackPage
        key={entry.id}
 diff --git a/packages/web/src/features/player/gestures.ts b/packages/web/src/features/player/gestures.ts
-index ff9c6fb1..5f17f39e 100644
+index ff9c6fb..5f17f39 100644
 --- a/packages/web/src/features/player/gestures.ts
 +++ b/packages/web/src/features/player/gestures.ts
 @@ -20,6 +20,10 @@ const EDGE_PX = 24;
@@ -709,7 +709,7 @@ index ff9c6fb1..5f17f39e 100644
          p.kind = p.swipe ? 'levels' : 'none';
        } else {
 diff --git a/packages/web/src/features/versions/version-picker.tsx b/packages/web/src/features/versions/version-picker.tsx
-index 6c161cca..d5c8fc95 100644
+index 6c161cc..d5c8fc9 100644
 --- a/packages/web/src/features/versions/version-picker.tsx
 +++ b/packages/web/src/features/versions/version-picker.tsx
 @@ -30,6 +30,7 @@ import { currentHost } from '@/lib/hosts';
@@ -733,7 +733,7 @@ index 6c161cca..d5c8fc95 100644
    return null;
  }
 diff --git a/packages/web/src/lib/artwork/shrink.ts b/packages/web/src/lib/artwork/shrink.ts
-index e16a28a3..8e724dc9 100644
+index e16a28a..8e724dc 100644
 --- a/packages/web/src/lib/artwork/shrink.ts
 +++ b/packages/web/src/lib/artwork/shrink.ts
 @@ -16,7 +16,17 @@ export type Shrunk =
@@ -755,7 +755,7 @@ index e16a28a3..8e724dc9 100644
    typeof OffscreenCanvas === 'function' &&
    typeof createImageBitmap === 'function';
 diff --git a/packages/web/src/lib/cache/store.ts b/packages/web/src/lib/cache/store.ts
-index 623fec50..42ee5b49 100644
+index 623fec5..42ee5b4 100644
 --- a/packages/web/src/lib/cache/store.ts
 +++ b/packages/web/src/lib/cache/store.ts
 @@ -37,6 +37,7 @@ type Body =
@@ -830,7 +830,7 @@ index 623fec50..42ee5b49 100644
    if (!db) return null;
    const tx = db.transaction([ENTRIES, BODIES]);
 diff --git a/packages/web/src/lib/downloads/index.ts b/packages/web/src/lib/downloads/index.ts
-index 025e8660..6397e93b 100644
+index 025e866..6397e93 100644
 --- a/packages/web/src/lib/downloads/index.ts
 +++ b/packages/web/src/lib/downloads/index.ts
 @@ -1,7 +1,11 @@
@@ -901,7 +901,7 @@ index 025e8660..6397e93b 100644
          {
            id: download.id,
 diff --git a/packages/web/src/lib/hosts/shell/bridge.ts b/packages/web/src/lib/hosts/shell/bridge.ts
-index d5d6f40d..2f098fcf 100644
+index d5d6f40..2f098fc 100644
 --- a/packages/web/src/lib/hosts/shell/bridge.ts
 +++ b/packages/web/src/lib/hosts/shell/bridge.ts
 @@ -219,7 +219,7 @@ export type MediaKey =
@@ -927,7 +927,7 @@ index d5d6f40d..2f098fcf 100644
    gamepadButtons?: boolean;
    /** The system's 12- or 24-hour clock, where the app can tell. */
 diff --git a/packages/web/src/lib/hosts/shell/index.ts b/packages/web/src/lib/hosts/shell/index.ts
-index 6910077b..3fe54d0a 100644
+index 6910077..3fe54d0 100644
 --- a/packages/web/src/lib/hosts/shell/index.ts
 +++ b/packages/web/src/lib/hosts/shell/index.ts
 @@ -10,6 +10,7 @@ import type { Host } from '..';
@@ -961,7 +961,7 @@ index 6910077b..3fe54d0a 100644
  }
 diff --git a/packages/web/src/lib/hosts/shell/ios.ts b/packages/web/src/lib/hosts/shell/ios.ts
 new file mode 100644
-index 00000000..b0b0e92a
+index 0000000..b0b0e92
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/ios.ts
 @@ -0,0 +1,61 @@
@@ -1027,7 +1027,7 @@ index 00000000..b0b0e92a
 +  },
 +};
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e961c7d5..c7f68b0c 100644
+index e961c7d..c7f68b0 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
 @@ -33,6 +33,7 @@ import {
@@ -1072,7 +1072,7 @@ index e961c7d5..c7f68b0c 100644
        ? {
            frameRate: video.frameRate.read(),
 diff --git a/packages/web/src/lib/jellyfin/client.ts b/packages/web/src/lib/jellyfin/client.ts
-index 03c7dded..030e75e5 100644
+index 03c7dde..030e75e 100644
 --- a/packages/web/src/lib/jellyfin/client.ts
 +++ b/packages/web/src/lib/jellyfin/client.ts
 @@ -28,6 +28,7 @@ function clientName(): string {
@@ -1084,7 +1084,7 @@ index 03c7dded..030e75e5 100644
    return shell.tv ? 'AIOStreams Android TV' : 'AIOStreams Android';
  }
 diff --git a/packages/web/src/lib/party/playback.ts b/packages/web/src/lib/party/playback.ts
-index a44eb510..6cfe8d10 100644
+index a44eb51..6cfe8d1 100644
 --- a/packages/web/src/lib/party/playback.ts
 +++ b/packages/web/src/lib/party/playback.ts
 @@ -1,6 +1,7 @@
@@ -1135,7 +1135,7 @@ index a44eb510..6cfe8d10 100644
        this.seekStartedAt = null;
      }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15dbe..abf4e224 100644
+index c5c15db..abf4e22 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
 @@ -823,6 +823,11 @@ export const settings = {
@@ -1162,7 +1162,7 @@ index c5c15dbe..abf4e224 100644
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299fb..c9a32cab 100644
+index 094299f..c9a32ca 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
 @@ -6507,3 +6507,31 @@ msgstr "سجل مشاهدتك وإجمالياتها."
@@ -1198,7 +1198,7 @@ index 094299fb..c9a32cab 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "يدمج طبقة التحسين الكاملة لمقاطع الملف 7 (بعض نسخ UHD Blu-ray) في منحنيات سطوع الصورة، فتظهر تفاصيل أكثر من القرص. يستغرق البدء والتقديم وقتًا أطول قليلًا."
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b92..88a78c21 100644
+index 82a98b9..88a78c2 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
 @@ -6490,3 +6490,31 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
@@ -1234,7 +1234,7 @@ index 82a98b92..88a78c21 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Fügt die volle Erweiterungsebene von Profil-7-Videos (manche UHD-Blu-ray-Remuxe) in die Helligkeitskurven des Bildes ein, sodass mehr Details der Disc zu sehen sind. Start und Spulen dauern etwas länger."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d3..e5f42922 100644
+index f1e1b4d..e5f4292 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
 @@ -6417,3 +6417,31 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
@@ -1270,7 +1270,7 @@ index f1e1b4d3..e5f42922 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Ενσωματώνει το πλήρες στρώμα βελτίωσης των βίντεο προφίλ 7 (ορισμένα remux UHD Blu-ray) στις καμπύλες φωτεινότητας της εικόνας, ώστε να φαίνεται περισσότερη λεπτομέρεια του δίσκου. Η έναρξη και η μετακίνηση αργούν λίγο περισσότερο."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f1..e9eb723b 100644
+index 99f411f..e9eb723 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
 @@ -6648,3 +6648,31 @@ msgstr "Your watch history and totals."
@@ -1306,7 +1306,7 @@ index 99f411f1..e9eb723b 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae8..18a156f0 100644
+index ad0d3ae..18a156f 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
 @@ -6511,3 +6511,31 @@ msgstr "Tu historial de visualizaciones y totales."
@@ -1342,7 +1342,7 @@ index ad0d3ae8..18a156f0 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora la capa de mejora completa de los vídeos de perfil 7 (algunos remux de UHD Blu-ray) a las curvas de brillo de la imagen, para que se vea más detalle del disco. Empezar y avanzar tarda un poco más."
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e8..3c51be17 100644
+index 669cd7e..3c51be1 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
 @@ -6563,3 +6563,31 @@ msgstr "Votre historique de visionnage et totaux."
@@ -1378,7 +1378,7 @@ index 669cd7e8..3c51be17 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Intègre la couche d'amélioration complète des vidéos de profil 7 (certains remux UHD Blu-ray) aux courbes de luminosité de l'image, pour montrer davantage de détails du disque. Le démarrage et les déplacements prennent un peu plus de temps."
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be36..18e72488 100644
+index 1ee6be3..18e7248 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
 @@ -6530,3 +6530,31 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
@@ -1414,7 +1414,7 @@ index 1ee6be36..18e72488 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Menggabungkan lapisan peningkatan penuh dari video profil 7 (beberapa remux UHD Blu-ray) ke kurva kecerahan gambar, sehingga lebih banyak detail disk yang terlihat. Memulai dan menggeser sedikit lebih lama."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7da..72e6f0fc 100644
+index 6832d7d..72e6f0f 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
 @@ -6412,3 +6412,31 @@ msgstr "Cronologia di visione e totali."
@@ -1450,7 +1450,7 @@ index 6832d7da..72e6f0fc 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Integra il livello di miglioramento completo dei video di profilo 7 (alcuni remux UHD Blu-ray) nelle curve di luminosità dell'immagine, così si vede più dettaglio del disco. Avvio e spostamenti richiedono un po' più di tempo."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e7..3022c7e6 100644
+index 6d5004e..3022c7e 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
 @@ -6412,3 +6412,31 @@ msgstr "Sejarah tontonan dan jumlah anda."
@@ -1486,7 +1486,7 @@ index 6d5004e7..3022c7e6 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Menggabungkan lapisan peningkatan penuh video profil 7 (sesetengah remux UHD Blu-ray) ke dalam lengkung kecerahan gambar, supaya lebih banyak perincian cakera kelihatan. Bermula dan menganjak mengambil masa sedikit lebih lama."
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658a..3399f106 100644
+index 7aa5658..3399f10 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
 @@ -6417,3 +6417,31 @@ msgstr "Twoja historia oglądania i podsumowania."
@@ -1522,7 +1522,7 @@ index 7aa5658a..3399f106 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Włącza pełną warstwę rozszerzającą filmów w profilu 7 (niektóre remuksy UHD Blu-ray) do krzywych jasności obrazu, dzięki czemu widać więcej szczegółów z płyty. Start i przewijanie trwają nieco dłużej."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 313ef476..735516ba 100644
+index 313ef47..735516b 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
 @@ -6417,3 +6417,31 @@ msgstr "Seu histórico de exibição e totais."
@@ -1558,7 +1558,7 @@ index 313ef476..735516ba 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora a camada de aprimoramento completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) às curvas de brilho da imagem, para mostrar mais detalhes do disco. Iniciar e avançar demora um pouco mais."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda3..f9a177da 100644
+index 5379dda..f9a177d 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
 @@ -6549,3 +6549,31 @@ msgstr "O seu histórico e totais."
@@ -1594,7 +1594,7 @@ index 5379dda3..f9a177da 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora a camada de melhoria completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) nas curvas de brilho da imagem, para mostrar mais detalhe do disco. Iniciar e avançar demora um pouco mais."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362e..aabcbf04 100644
+index bf57362..aabcbf0 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
 @@ -6507,3 +6507,31 @@ msgstr "Istoricul tău de vizionare și totalurile."
@@ -1630,7 +1630,7 @@ index bf57362e..aabcbf04 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Integrează stratul complet de îmbunătățire al videoclipurilor cu profil 7 (unele remuxuri UHD Blu-ray) în curbele de luminozitate ale imaginii, ca să se vadă mai multe detalii de pe disc. Pornirea și derularea durează puțin mai mult."
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694f..3a5af2fa 100644
+index b8b8694..3a5af2f 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
 @@ -6559,3 +6559,31 @@ msgstr "İzleme geçmişin ve toplamların."
@@ -1666,7 +1666,7 @@ index b8b8694f..3a5af2fa 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Profil 7 videoların (bazı UHD Blu-ray remux'ları) tam geliştirme katmanını görüntünün parlaklık eğrilerine katar, böylece diskin daha fazla ayrıntısı görünür. Başlatma ve atlama biraz daha uzun sürer."
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2e..c5ca94ea 100644
+index f881ae2..c5ca94e 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
 @@ -6568,3 +6568,31 @@ msgstr "你的观看历史和统计数据。"
@@ -1702,10 +1702,10 @@ index f881ae2e..c5ca94ea 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "将配置文件 7 视频（部分 UHD Blu-ray 原盘）的完整增强层融入画面的亮度曲线，呈现更多光盘细节。开始播放和跳转会稍慢一些。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 44d50a36..3fcd67c4 100644
+index 44d50a3..e2196b6 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -509,6 +509,86 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -509,6 +509,104 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }
@@ -1788,6 +1788,24 @@ index 44d50a36..3fcd67c4 100644
 +}
 +[data-ui='mobile-nav'][data-native] .glass-surface * {
 +  opacity: 0 !important;
++}
++/*
++ * The iOS app draws the page under the status bar and the home indicator
++ * (viewport-fit=cover), so a dialog's scrolling box keeps clear of them: with no
++ * padding on a phone, a dialog taller than the screen started under the clock.
++ * On a wider screen, at least the box's own 1rem.
++ */
++html[data-host='ios-app'] .UI-Modal__overlay > div {
++  padding: env(safe-area-inset-top) env(safe-area-inset-right)
++    env(safe-area-inset-bottom) env(safe-area-inset-left);
++}
++@media (min-width: 768px) {
++  html[data-host='ios-app'] .UI-Modal__overlay > div {
++    padding: max(1rem, env(safe-area-inset-top))
++      max(1rem, env(safe-area-inset-right))
++      max(1rem, env(safe-area-inset-bottom))
++      max(1rem, env(safe-area-inset-left));
++  }
 +}
  /* Fields sit recessed in the glass rather than being glass themselves. */
  html[data-art-wash][data-art-glass]:not(.playing) .UI-Input__root {
