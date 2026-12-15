@@ -1825,10 +1825,10 @@ index f881ae2..c5ca94e 100644
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "将配置文件 7 视频（部分 UHD Blu-ray 原盘）的完整增强层融入画面的亮度曲线，呈现更多光盘细节。开始播放和跳转会稍慢一些。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 44d50a3..c4272f5 100644
+index 44d50a3..b557004 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -509,6 +509,119 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -509,6 +509,123 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }
@@ -1916,18 +1916,22 @@ index 44d50a3..c4272f5 100644
 + * The iOS app draws the page under the status bar and the home indicator
 + * (viewport-fit=cover), so a dialog's scrolling box keeps clear of them: with no
 + * padding on a phone, a dialog taller than the screen started under the clock.
-+ * On a wider screen, at least the box's own 1rem.
++ * On a wider screen, at least the box's own 1rem. Not the versions dialog, which
++ * fills a phone's screen and keeps clear of both itself.
 + */
-+html[data-host='ios-app'] .UI-Modal__overlay > div {
-+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-+    env(safe-area-inset-bottom) env(safe-area-inset-left);
++@media (max-width: 767px) {
++  html[data-host='ios-app'] .UI-Modal__overlay > div:not(:has(> [data-name='versions'])) {
++    padding: env(safe-area-inset-top) env(safe-area-inset-right)
++      env(safe-area-inset-bottom) env(safe-area-inset-left);
++  }
 +}
 +/*
 + * A side panel from the right (the player's episodes, chapters and channels;
-+ * not the versions, which keep their own layout) runs to the screen's edge, and its close button sat 8px from it and
-+ * 12px from the top: in the screen's rounded corner, where part of it is off the
-+ * glass, so taps on it missed. Its contents keep clear of the edge and the
-+ * corner, and the close button moves in with them.
++ * not the versions, which keep their own layout) runs to the screen's edge, and
++ * its close button sat 8px from it and 12px from the top: in the screen's
++ * rounded corner, where part of it is off the glass, so taps on it missed. Its
++ * contents keep clear of the edge and the corner, and the close button moves in
++ * with them.
 + */
 +html[data-host='ios-app'] .UI-Drawer__content[data-side='right']:not([data-name='versions']) {
 +  padding-top: 0.5rem;
