@@ -1313,6 +1313,20 @@ index 29010aa..93d9233 100644
    >
  >;
  
+diff --git a/packages/web/src/lib/playback/external-return.ts b/packages/web/src/lib/playback/external-return.ts
+index 87b072f..7914712 100644
+--- a/packages/web/src/lib/playback/external-return.ts
++++ b/packages/web/src/lib/playback/external-return.ts
+@@ -20,7 +20,8 @@ export function externalReturnUrl(
+   template: string
+ ): string | undefined {
+   const host = currentHost().name;
+-  const app = host === 'desktop' || host === 'android-app';
++  // The iOS app too (AIOStreams for iOS): it opens `aiostreams://` links and hands them to the page.
++  const app = host === 'desktop' || host === 'android-app' || host === 'ios-app';
+   if (!app && host !== 'browser') return undefined;
+   // A player an intent link opens answers only the Android app that opened it.
+   if (!app && template.startsWith('intent:')) return undefined;
 diff --git a/packages/web/src/lib/playback/player-choice.ts b/packages/web/src/lib/playback/player-choice.ts
 index 686c574..59de9bc 100644
 --- a/packages/web/src/lib/playback/player-choice.ts
