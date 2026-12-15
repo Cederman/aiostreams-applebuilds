@@ -441,6 +441,59 @@ index 2720463..55518de 100644
      const state = party.state();
      const more = !!state && state.queue.length > state.playingIndex + 1;
      party.request(
+diff --git a/packages/web/src/app/settings/_components/gesture-settings.tsx b/packages/web/src/app/settings/_components/gesture-settings.tsx
+index fa350e3..6fcfca1 100644
+--- a/packages/web/src/app/settings/_components/gesture-settings.tsx
++++ b/packages/web/src/app/settings/_components/gesture-settings.tsx
+@@ -40,6 +40,9 @@ function gesturesHere(): Gesture[] {
+ 
+ export function GestureSettings() {
+   const [gestures, setGestures] = useSetting(settings.controls.gestures);
++  const [rememberBrightness, setRememberBrightness] = useSetting(
++    settings.controls.rememberBrightness
++  );
+   const [open, setOpen] = React.useState(false);
+   const restoreFocus = useRestoreFocus(open);
+   const here = gesturesHere();
+@@ -59,6 +62,20 @@ export function GestureSettings() {
+       />
+     );
+   };
++  // The brightness swiped to, kept for the next playback, under its gesture (iOS app).
++  const remember = here.includes('brightness') && gestures.brightness && (
++    <Switch
++      key="remember-brightness"
++      side="right"
++      label={t`Remember brightness`}
++      help={t`The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back.`}
++      value={rememberBrightness}
++      onValueChange={(value) => {
++        setRememberBrightness(value);
++        if (!value) settings.controls.brightness.write(-1);
++      }}
++    />
++  );
+   if (here.length === 1) return toggle(here[0]);
+   return (
+     <>
+@@ -84,7 +101,16 @@ export function GestureSettings() {
+         title={t`Gestures`}
+         contentClass="max-w-md"
+       >
+-        {here.map(toggle)}
++        {here.map((gesture) =>
++          gesture === 'brightness' ? (
++            <React.Fragment key={gesture}>
++              {toggle(gesture)}
++              {remember}
++            </React.Fragment>
++          ) : (
++            toggle(gesture)
++          )
++        )}
+         <div className="flex justify-end">
+           <Button
+             intent="white"
 diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
 index 0e7b0ea..bc6db8e 100644
 --- a/packages/web/src/app/settings/about.tsx
@@ -2269,6 +2322,49 @@ index a44eb51..6cfe8d1 100644
          this.seekLead = Math.round(this.seekLead * 0.7 + took * 0.3);
        this.seekStartedAt = null;
      }
+diff --git a/packages/web/src/lib/playback/brightness.ts b/packages/web/src/lib/playback/brightness.ts
+index 9771af2..f25ed5d 100644
+--- a/packages/web/src/lib/playback/brightness.ts
++++ b/packages/web/src/lib/playback/brightness.ts
+@@ -1,18 +1,38 @@
+ import React from 'react';
+ import { currentHost } from '@/lib/hosts';
++import { settings } from '@/lib/settings';
+ import { playbackNow } from './session';
+ 
+ /** Swiped to on the player, it outlasts the titles the playback moves on to. */
+ let held: number | null = null;
+ 
++/** Kept once the swipe settles, rather than at each percent it passes. */
++const KEEP_AFTER_MS = 500;
++let keeping: ReturnType<typeof setTimeout> | undefined;
++
+ export function holdBrightness(value: number): void {
+   held = value;
+   currentHost().levels?.set('brightness', value);
++  // Remembered for the next playback, where the setting asks for it (iOS app).
++  clearTimeout(keeping);
++  keeping = setTimeout(() => {
++    if (settings.controls.rememberBrightness.read())
++      settings.controls.brightness.write(value);
++  }, KEEP_AFTER_MS);
++}
++
++/** The brightness last swiped to, where it's remembered; null where it isn't (iOS app). */
++function remembered(): number | null {
++  if (!settings.controls.rememberBrightness.read()) return null;
++  const value = settings.controls.brightness.read();
++  return value >= 0 ? value : null;
+ }
+ 
+ /** The system's brightness comes back while the player is small, and for good once the playback closes. */
+ export function usePlaybackBrightness(full: boolean): void {
+   React.useEffect(() => {
++    // A playback opens at the brightness last swiped to, where it's remembered (iOS app).
++    if (held === null && full && currentHost().levels) held = remembered();
+     if (held === null) return;
+     const levels = currentHost().levels;
+     if (full) levels?.set('brightness', held);
 diff --git a/packages/web/src/lib/playback/controller.ts b/packages/web/src/lib/playback/controller.ts
 index 88821a9..cb75584 100644
 --- a/packages/web/src/lib/playback/controller.ts
@@ -2464,7 +2560,7 @@ index 1cc1a4c..6a5b018 100644
    };
  }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15db..3af3b55 100644
+index c5c15db..df45282 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
 @@ -276,6 +276,10 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
@@ -2487,7 +2583,30 @@ index c5c15db..3af3b55 100644
      /** A catalog's locale, or `auto` for the system's language. */
      language: synced<string>(
        'language',
-@@ -823,6 +829,23 @@ export const settings = {
+@@ -703,6 +709,22 @@ export const settings = {
+     shortcuts: deviceLists('aiostreams-web-controls-shortcuts', [
+       'aiostreams-web-shortcuts',
+     ]),
++    /**
++     * The brightness swiped to on the player is kept for the next playback, not only this one, and put
++     * back as the player opens (iOS app).
++     */
++    rememberBrightness: device<boolean>(
++      'aiostreams-web-controls-remember-brightness',
++      false
++    ),
++    /** The brightness last swiped to, 0 to 1, or -1 for none, for `rememberBrightness`; this device's own. */
++    brightness: local(
++      device<number>(
++        'aiostreams-web-controls-brightness',
++        -1,
++        (value) => value === -1 || (value >= 0 && value <= 1)
++      )
++    ),
+     thumbnails: device<boolean>('aiostreams-web-controls-thumbnails', true),
+     timeLeft: device<boolean>('aiostreams-web-controls-time-left', false),
+     clock: device<boolean>('aiostreams-web-controls-clock', true),
+@@ -823,6 +845,23 @@ export const settings = {
        false
      ),
      hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
@@ -2511,7 +2630,7 @@ index c5c15db..3af3b55 100644
    },
    audio: {
      channels: device<AudioChannels>(
-@@ -864,6 +887,10 @@ export const settings = {
+@@ -864,6 +903,10 @@ export const settings = {
        undefined,
        ['aiostreams-app-night-mode']
      ),
@@ -2523,10 +2642,10 @@ index c5c15db..3af3b55 100644
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299f..b7b3e2c 100644
+index 094299f..5cdc210 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6507,3 +6507,59 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6507,3 +6507,67 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2586,11 +2705,19 @@ index 094299f..b7b3e2c 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "مشاهدة مباشرة"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "تذكر السطوع"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "يفتح المشغّل على السطوع الذي اخترته آخر مرة بالسحب، بدلًا من سطوع الشاشة نفسه. ولا يزال الخروج من المشغّل يعيد سطوع الشاشة كما كان."
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b9..f79452c 100644
+index 82a98b9..7daad63 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6490,3 +6490,59 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6490,3 +6490,67 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2650,11 +2777,19 @@ index 82a98b9..f79452c 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Live ansehen"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Helligkeit merken"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Der Player öffnet mit der Helligkeit, die du zuletzt per Wischen eingestellt hast, statt mit der des Bildschirms. Beim Verlassen des Players kehrt die Helligkeit des Bildschirms weiterhin zurück."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d..be84c8b 100644
+index f1e1b4d..003cb8b 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6417,3 +6417,59 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6417,3 +6417,67 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -2714,11 +2849,19 @@ index f1e1b4d..be84c8b 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Ζωντανή παρακολούθηση"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Απομνημόνευση φωτεινότητας"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Η αναπαραγωγή ανοίγει με τη φωτεινότητα που όρισες τελευταία με σάρωση, αντί για αυτή της οθόνης. Όταν φεύγεις από την αναπαραγωγή, η φωτεινότητα της οθόνης επανέρχεται όπως πριν."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f..82016f6 100644
+index 99f411f..d83af4f 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6648,3 +6648,59 @@ msgstr "Your watch history and totals."
+@@ -6648,3 +6648,67 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -2778,11 +2921,19 @@ index 99f411f..82016f6 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Watch live"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Remember brightness"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae..29ecc86 100644
+index ad0d3ae..e23fd20 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6511,3 +6511,59 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6511,3 +6511,67 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2842,11 +2993,19 @@ index ad0d3ae..29ecc86 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Ver en directo"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Recordar el brillo"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "El reproductor se abre con el brillo que elegiste la última vez deslizando, en lugar del de la pantalla. Al salir del reproductor, la pantalla sigue recuperando su brillo."
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e..f4e89d4 100644
+index 669cd7e..9f9377e 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6563,3 +6563,59 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6563,3 +6563,67 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2906,11 +3065,19 @@ index 669cd7e..f4e89d4 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Regarder en direct"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Mémoriser la luminosité"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Le lecteur s’ouvre à la luminosité que vous avez choisie en dernier en balayant, plutôt qu’à celle de l’écran. En quittant le lecteur, l’écran retrouve toujours sa luminosité."
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be3..09e1b7a 100644
+index 1ee6be3..56738c1 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6530,3 +6530,59 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6530,3 +6530,67 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2970,11 +3137,19 @@ index 1ee6be3..09e1b7a 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Tonton langsung"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Ingat kecerahan"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Pemutar terbuka dengan kecerahan yang terakhir Anda atur dengan menggeser, bukan kecerahan layar. Keluar dari pemutar tetap mengembalikan kecerahan layar."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7d..0fbd339 100644
+index 6832d7d..5aa1e0a 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6412,3 +6412,59 @@ msgstr "Cronologia di visione e totali."
+@@ -6412,3 +6412,67 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3034,11 +3209,19 @@ index 6832d7d..0fbd339 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Guarda in diretta"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Ricorda la luminosità"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Il player si apre con la luminosità impostata l’ultima volta scorrendo, invece di quella dello schermo. Uscendo dal player, lo schermo torna comunque alla sua luminosità."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e..4201b4a 100644
+index 6d5004e..8263c92 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6412,3 +6412,59 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6412,3 +6412,67 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3098,11 +3281,19 @@ index 6d5004e..4201b4a 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Tonton secara langsung"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Ingat kecerahan"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Pemain dibuka pada kecerahan yang terakhir anda tetapkan dengan meleret, bukan kecerahan skrin. Keluar daripada pemain tetap mengembalikan kecerahan skrin."
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658..8188b90 100644
+index 7aa5658..8401d11 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6417,3 +6417,59 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6417,3 +6417,67 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -3162,11 +3353,19 @@ index 7aa5658..8188b90 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Oglądaj na żywo"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Zapamiętaj jasność"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Odtwarzacz otwiera się z jasnością ustawioną ostatnio przesunięciem palca, a nie z jasnością ekranu. Wyjście z odtwarzacza nadal przywraca jasność ekranu."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 313ef47..764ee51 100644
+index 313ef47..d4a9435 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6417,3 +6417,59 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6417,3 +6417,67 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -3226,11 +3425,19 @@ index 313ef47..764ee51 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Assistir ao vivo"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Lembrar o brilho"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "O player abre com o brilho que você definiu por último ao deslizar, em vez do brilho da tela. Sair do player continua devolvendo o brilho da tela."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda..9e515ad 100644
+index 5379dda..c3edc62 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6549,3 +6549,59 @@ msgstr "O seu histórico e totais."
+@@ -6549,3 +6549,67 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3290,11 +3497,19 @@ index 5379dda..9e515ad 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Ver em direto"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Lembrar o brilho"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "O leitor abre com o brilho que definiu por último ao deslizar, em vez do brilho do ecrã. Sair do leitor continua a repor o brilho do ecrã."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362..8d4e2ea 100644
+index bf57362..3da42f3 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6507,3 +6507,59 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6507,3 +6507,67 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3354,11 +3569,19 @@ index bf57362..8d4e2ea 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Urmărește în direct"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Ține minte luminozitatea"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Playerul se deschide la luminozitatea setată ultima dată prin glisare, nu la cea a ecranului. La ieșirea din player, ecranul își recapătă în continuare luminozitatea."
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694..d6c6c68 100644
+index b8b8694..39314ad 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6559,3 +6559,59 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6559,3 +6559,67 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3418,11 +3641,19 @@ index b8b8694..d6c6c68 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "Canlı izle"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "Parlaklığı hatırla"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "Oynatıcı, ekranın kendi parlaklığı yerine en son kaydırarak ayarladığınız parlaklıkla açılır. Oynatıcıdan çıkınca ekranın parlaklığı yine geri gelir."
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2..8fd1529 100644
+index f881ae2..64f4cee 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6568,3 +6568,59 @@ msgstr "你的观看历史和统计数据。"
+@@ -6568,3 +6568,67 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3482,6 +3713,14 @@ index f881ae2..8fd1529 100644
 +#: src/components/media/item-menu.tsx
 +msgid "Watch live"
 +msgstr "观看直播"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "Remember brightness"
++msgstr "记住亮度"
++
++#: src/app/settings/_components/gesture-settings.tsx
++msgid "The player opens at the brightness you last swiped to, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++msgstr "播放器以你上次滑动设置的亮度打开，而不是屏幕本身的亮度。离开播放器时，屏幕亮度仍会恢复。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 44d50a3..2558214 100644
 --- a/packages/web/src/styles.css
