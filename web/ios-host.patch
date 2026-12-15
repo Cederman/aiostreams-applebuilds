@@ -1314,7 +1314,7 @@ index 29010aa..93d9233 100644
  >;
  
 diff --git a/packages/web/src/lib/playback/player-choice.ts b/packages/web/src/lib/playback/player-choice.ts
-index 686c574..eac4b4a 100644
+index 686c574..59de9bc 100644
 --- a/packages/web/src/lib/playback/player-choice.ts
 +++ b/packages/web/src/lib/playback/player-choice.ts
 @@ -68,8 +68,10 @@ export const LINK_PLAYERS: readonly {
@@ -1355,6 +1355,19 @@ index 686c574..eac4b4a 100644
    {
      id: 'iina',
      name: 'IINA',
+@@ -238,7 +259,11 @@ function fillParam(
+       )
+       .join('');
+   });
+-  return values.length ? filled : filled.replace(/^([^?]*)&/, '$1?');
++  // The first parameter gone, the one after it starts the query: the first `&`, where no `?` comes
++  // before it. Matching up to any `&` caught the last one instead, which mangled a link that starts
++  // with a parameter left empty (`x-success={returnUrl}` where there's no link back, as in the iOS
++  // app): `play&url=…?filename=…?position=0`.
++  return values.length ? filled : filled.replace(/^([^?&]*)&/, '$1?');
+ }
+ 
+ /**
 diff --git a/packages/web/src/lib/playback/thumbnails.ts b/packages/web/src/lib/playback/thumbnails.ts
 index 7327aaa..27aa262 100644
 --- a/packages/web/src/lib/playback/thumbnails.ts
