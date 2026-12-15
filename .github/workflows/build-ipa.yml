@@ -301,8 +301,8 @@ jobs:
           fi
           for file in altstore.json altstore-tvos.json; do
             current=$(gh api "repos/$GITHUB_REPOSITORY/contents/$file?ref=altstore" --jq .sha 2>/dev/null || true)
-            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$file" \
-              -f branch=altstore -f message="$file for $GITHUB_REF_NAME" \
-              -f content="$(base64 < "build/$file" | tr -d '\n')" \
-              ${current:+-f sha="$current"} >/dev/null
+            # The body goes in a file: the source is past the 128 KB a single argument can be.
+            python3 -c 'import base64, json, sys; b = {"branch": "altstore", "message": sys.argv[2], "content": base64.b64encode(open(sys.argv[1], "rb").read()).decode()}; b.update({"sha": sys.argv[3]} if sys.argv[3] else {}); json.dump(b, open("build/put.json", "w"))' \
+              "build/$file" "$file for $GITHUB_REF_NAME" "$current"
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$file" --input build/put.json >/dev/null
           done
