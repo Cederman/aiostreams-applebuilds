@@ -214,6 +214,8 @@ final class PlayerChannel {
     /// How far into the programme this load's read got, the playhead or the buffer, whichever is further:
     /// kept as it goes (`noteReached`), as the engine's clock may be reset by the time a failure is reported.
     private var attemptReached: Double = 0
+    /// A catch-up read straight through: a minute ahead (`LoadOptions.forwardBufferSegments`), as on the Apple TV.
+    private static let catchUpWindowSegments = 15
     /// Tries at one place the panel answered with an error status before the minute is skipped.
     private static let catchUpStatusTries = 2
     /// Tries at one place the panel refused (401, 403, a metered 429) before the failure goes to the page: a
@@ -660,13 +662,21 @@ final class PlayerChannel {
     private static let archiveEndSeconds: Double = 90
 
     /// Once per title: a source the engine found fabricating byte ranges, loaded again to read
-    /// straight through. True when it did.
+    /// straight through. Mid-video, as on the Apple TV, it's the same video going on (`reopenedLoad`), its
+    /// picks and added subtitles kept, and a catch-up's archive picks up where it was, or where the page
+    /// asked it to start, from that minute. True when it did.
     private func loadSequentially() -> Bool {
         guard engine.errorInfo?.kind == .sourceFabricatesRanges, !ended, var message = lastLoad,
               JSON.flag(message["sequential"]) != true, JSON.flag(message["live"]) != true else { return false }
         AppLog.warn("player", "origin fabricates ranges; loading again as sequential")
         message["sequential"] = true
-        load(message)
+        lastLoad = message
+        let resume = max(shownSeconds, (JSON.number(message["startMs"]) ?? 0) / 1000)
+        if archive != nil, resume > 1 {
+            reopenArchive(at: resume)
+        } else {
+            load(message, reopen: pageHeardLoaded)
+        }
         return true
     }
 
@@ -1091,6 +1101,12 @@ final class PlayerChannel {
         }
         if sequential {
             options.sequentialOrigin = true
+            // A catch-up read straight through keeps a minute ahead: the engine reports a break as the read fails,
+            // up to what it holds ahead of the playhead, and each time the archive is asked for again it reads
+            // its minute from the start, so a short read-ahead keeps both the re-read and a skip past a damaged
+            // stretch small. An IPTV archive is a few Mbit/s, so a minute still rides out an ordinary hiccup.
+            // As on the Apple TV.
+            if archive != nil { options.forwardBufferSegments = Self.catchUpWindowSegments }
             // What this address sends: a catch-up's minutes from where it starts, else the page's length.
             options.declaredDurationSeconds = (archive?.length ?? length).map { max($0 - archiveOffset, 1) }
         }
