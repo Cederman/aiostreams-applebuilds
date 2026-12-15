@@ -214,6 +214,8 @@ final class PlayerChannel {
         case .seeking:
             break
         case .ended:
+            // A catch-up of a programme still on air reads on in its archive rather than ending.
+            if readOnInArchive() { return }
             end("eof", error: nil)
         case .error(let message):
             if loadSequentially() { return }
@@ -316,6 +318,41 @@ final class PlayerChannel {
         message["startMs"] = 0
         load(message)
     }
+
+    /**
+     * A catch-up from an archive whose read ended short of the programme's length: the panel held the
+     * programme only up to when it was asked for, as it was still on air, and it has recorded more since.
+     * It's asked for again from the start of the minute it got to, as a seek past what was read is, and
+     * the page, which isn't told it ended, plays on, as far behind the channel as before. Up to a minute
+     * is seen again; panels send an archive at about real time, so landing on the second stood still.
+     * Only after a read of `archiveReadOnSeconds` or more: about as much more has been recorded in that
+     * time, so a short one means it has nearly caught the channel up, and it ends as before, where the
+     * page goes on to the live channel. Within `archiveEndSeconds` of the programme's length, it ended
+     * where the programme did, and ends too. Needs no clock: the address's start is in the panel's own
+     * time zone. As on the Apple TV. Returns whether it read on.
+     */
+    private func readOnInArchive() -> Bool {
+        guard let archive, var message = lastLoad, !ended, !engine.isLive, let began = readBegan else { return false }
+        let reached = engine.currentTime + archiveOffset
+        let readFor = ProcessInfo.processInfo.systemUptime - began
+        guard reached > 0, reached < archive.length - Self.archiveEndSeconds, readFor >= Self.archiveReadOnSeconds
+        else { return false }
+        let offset = archive.offset(for: reached)
+        AppLog.info("player", "catch-up: its archive ended at \(Int(reached))s of \(Int(archive.length))s after "
+            + "\(Int(readFor))s, still being recorded; asked for again from \(Int(offset))s")
+        message["url"] = archive.address(from: offset)
+        message["archiveOffsetS"] = offset
+        message["sequential"] = true
+        message["startMs"] = 0
+        load(message)
+        return true
+    }
+    /// When this load asked for its video: a catch-up's archive held what had been recorded by then.
+    private var readBegan: TimeInterval?
+    /// A read shorter than this ends at the channel's edge, near enough to go on to it live.
+    private static let archiveReadOnSeconds: TimeInterval = 120
+    /// An end this near the programme's length is the programme's own.
+    private static let archiveEndSeconds: Double = 90
 
     /// Once per title: a source the engine found fabricating byte ranges, loaded again to read
     /// straight through. True when it did.
@@ -688,6 +725,7 @@ final class PlayerChannel {
         thumbnails.clear()
         wantedThumbnail = nil
         clearLiveRange()
+        readBegan = ProcessInfo.processInfo.systemUptime
         overlay.clear()
         showVideo(true)
         mediaChanged()
