@@ -155,8 +155,11 @@ final class PlayerChannel {
         engine.$activeSubtitleTrackIndex.removeDuplicates()
             .sink { [weak self] index in self?.state(["subtitle": JSON.id(index)]) }
             .store(in: &bag)
+        // The list it's about to hold: `@Published` tells before it stores the value, so reading
+        // `engine.mediaChapters` here gave the old list, which for a new file was the empty one, and the
+        // page never got the file's chapters (no Chapters button, no marks on the seek bar).
         engine.$mediaChapters
-            .sink { [weak self] _ in self?.sendChapters() }
+            .sink { [weak self] chapters in self?.sendChapters(chapters) }
             .store(in: &bag)
         engine.$subtitleCues
             .sink { [weak self] cues in self?.overlay.setCues(cues) }
@@ -394,8 +397,8 @@ final class PlayerChannel {
         send(["type": "player-tracks", "tracks": tracks])
     }
 
-    private func sendChapters() {
-        let chapters: [[String: Any]] = engine.mediaChapters.map { chapter in
+    private func sendChapters(_ list: [ChapterInfo]? = nil) {
+        let chapters: [[String: Any]] = (list ?? engine.mediaChapters).map { chapter in
             var json: [String: Any] = ["startMs": JSON.finite(chapter.startSeconds * 1000)]
             if !chapter.name.isEmpty { json["title"] = chapter.name }
             return json
