@@ -74,6 +74,9 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
         configuration.userContentController.addUserScript(
             WKUserScript(source: FullBleedWebView.columnStyle, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         )
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Haptics.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
         if let seed = DemoMode.storageScript {
             configuration.userContentController.addUserScript(
                 WKUserScript(source: seed, injectionTime: .atDocumentStart, forMainFrameOnly: true)
@@ -95,6 +98,7 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
         webView.uiDelegate = self
         self.webView = webView
         bridge.webView = webView
+        Haptics.shared.attach(to: webView)
 
         for view in [webView] as [UIView] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -338,6 +342,10 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
         if player.handle(type, message) { return }
         if DownloadQueue.shared.handle(type, message) { return }
         switch type {
+        case "haptic":
+            if let kind = message["kind"] as? String { Haptics.shared.play(kind) }
+        case "haptics":
+            if let on = JSON.flag(message["on"]) { Haptics.shared.enabled = on }
         case "app-info":
             bridge.send([
                 "type": "app-info",

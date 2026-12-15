@@ -289,6 +289,41 @@ index 15b81ad..78a7305 100644
          <Switch
            side="right"
            label={t`Only on Wi-Fi`}
+diff --git a/packages/web/src/app/settings/interface.tsx b/packages/web/src/app/settings/interface.tsx
+index f538848..2c86a25 100644
+--- a/packages/web/src/app/settings/interface.tsx
++++ b/packages/web/src/app/settings/interface.tsx
+@@ -1,5 +1,6 @@
+ import { t } from '@lingui/core/macro';
+ import { Select } from '@aiostreams/ui/select';
++import { Switch } from '@aiostreams/ui/switch';
+ import { dateFormat } from '@/lib/format';
+ import { currentHost } from '@/lib/hosts';
+ import { HIDDEN_LOCALES, LOCALES, localeName, systemLocale } from '@/lib/i18n';
+@@ -56,6 +57,7 @@ function NavigationCard() {
+   const [railShape, setRailShape] = useSetting(settings.interface.railShape);
+   const [railNames, setRailNames] = useSetting(settings.interface.railNames);
+   const [startPage, setStartPage] = useSetting(settings.interface.startPage);
++  const [haptics, setHaptics] = useSetting(settings.interface.haptics);
+   const rail = tv
+     ? tvNavigation === 'rail'
+     : touch && touchNavigation === 'rail';
+@@ -180,6 +182,15 @@ function NavigationCard() {
+           onValueChange={(value) => setTabNames(value as TabNames)}
+         />
+       )}
++      {currentHost().name === 'ios-app' && (
++        <Switch
++          side="right"
++          label={t`Haptic feedback`}
++          help={t`A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too.`}
++          value={haptics}
++          onValueChange={setHaptics}
++        />
++      )}
+     </SettingsCard>
+   );
+ }
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
 index a094579..b5b3246 100644
 --- a/packages/web/src/app/settings/player.tsx
@@ -1006,10 +1041,10 @@ index 6910077..3fe54d0 100644
  }
 diff --git a/packages/web/src/lib/hosts/shell/ios.ts b/packages/web/src/lib/hosts/shell/ios.ts
 new file mode 100644
-index 0000000..259b4e2
+index 0000000..7b72526
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/ios.ts
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,81 @@
 +import type { Host } from '..';
 +import { appBridge, ask } from './bridge';
 +import { appEngine } from './player';
@@ -1017,12 +1052,24 @@ index 0000000..259b4e2
 +import { resolveYouTube } from './youtube';
 +import { shellDownloads } from './downloads';
 +import { shellStreams } from './streams';
++import { onSettingsChange, settings } from '@/lib/settings';
 +
 +let fullscreen = false;
 +let rotation: 'landscape' | 'free' | null = null;
 +
 +/** Follows the iOS app's full screen, which hides the status bar and turns to landscape, and takes its back swipes. */
 +export function setupIos(): () => void {
++  // The Haptic feedback switch, to the app, which plays the haptics and keeps the choice for the
++  // next launch.
++  let haptics: boolean | undefined;
++  const sendHaptics = () => {
++    const on = settings.interface.haptics.read();
++    if (on === haptics) return;
++    haptics = on;
++    appBridge()?.send({ type: 'haptics', on });
++  };
++  sendHaptics();
++  const stopHaptics = onSettingsChange(sendHaptics);
 +  const unsubscribe = appBridge()?.subscribe((m) => {
 +    if (m.type === 'fullscreen') {
 +      fullscreen = m.value;
@@ -1032,7 +1079,10 @@ index 0000000..259b4e2
 +    else if (m.type === 'back') backPressed();
 +    else if (m.type === 'back-gesture') backGesture(m);
 +  });
-+  return () => unsubscribe?.();
++  return () => {
++    unsubscribe?.();
++    stopHaptics();
++  };
 +}
 +
 +/** The iOS app: the page over AetherEngine, which draws the video beneath it. */
@@ -1295,10 +1345,19 @@ index 7327aaa..27aa262 100644
        addresses.push(address);
        kept = new Map(kept).set(ms, { ...thumbnail, src: address.src });
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15db..abf4e22 100644
+index c5c15db..61c9366 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -823,6 +823,11 @@ export const settings = {
+@@ -446,6 +446,8 @@ const discord = record(DISCORD_EVENTS, (event) =>
+  */
+ export const settings = {
+   interface: {
++    /** The iOS app's haptic feedback, as a choice changes or a press lands. */
++    haptics: device<boolean>('aiostreams-web-interface-haptics', true),
+     /** A catalog's locale, or `auto` for the system's language. */
+     language: synced<string>(
+       'language',
+@@ -823,6 +825,11 @@ export const settings = {
        false
      ),
      hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
@@ -1310,7 +1369,7 @@ index c5c15db..abf4e22 100644
    },
    audio: {
      channels: device<AudioChannels>(
-@@ -864,6 +869,10 @@ export const settings = {
+@@ -864,6 +871,10 @@ export const settings = {
        undefined,
        ['aiostreams-app-night-mode']
      ),
@@ -1322,10 +1381,10 @@ index c5c15db..abf4e22 100644
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299f..c9a32ca 100644
+index 094299f..5900213 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6507,3 +6507,31 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6507,3 +6507,39 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1357,11 +1416,19 @@ index 094299f..c9a32ca 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "يدمج طبقة التحسين الكاملة لمقاطع الملف 7 (بعض نسخ UHD Blu-ray) في منحنيات سطوع الصورة، فتظهر تفاصيل أكثر من القرص. يستغرق البدء والتقديم وقتًا أطول قليلًا."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "الاستجابة اللمسية"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "نقرة خفيفة عند اختيار علامة تبويب أو تبديل مفتاح أو الضغط مطولًا، كما في تطبيقات iOS نفسها. تتبع أيضًا إعداد اللمسات في النظام على iPhone."
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b9..88a78c2 100644
+index 82a98b9..f6402b5 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6490,3 +6490,31 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6490,3 +6490,39 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1393,11 +1460,19 @@ index 82a98b9..88a78c2 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Fügt die volle Erweiterungsebene von Profil-7-Videos (manche UHD-Blu-ray-Remuxe) in die Helligkeitskurven des Bildes ein, sodass mehr Details der Disc zu sehen sind. Start und Spulen dauern etwas länger."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Haptisches Feedback"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Ein leichtes Tippen, wenn du einen Tab wählst, einen Schalter umlegst oder lange drückst, wie in den Apps von iOS selbst. Folgt auch der System-Haptik in den Einstellungen des iPhone."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d..e5f4292 100644
+index f1e1b4d..660c7ec 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6417,3 +6417,31 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6417,3 +6417,39 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -1429,11 +1504,19 @@ index f1e1b4d..e5f4292 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Ενσωματώνει το πλήρες στρώμα βελτίωσης των βίντεο προφίλ 7 (ορισμένα remux UHD Blu-ray) στις καμπύλες φωτεινότητας της εικόνας, ώστε να φαίνεται περισσότερη λεπτομέρεια του δίσκου. Η έναρξη και η μετακίνηση αργούν λίγο περισσότερο."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Απτική απόκριση"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Ένα ελαφρύ χτύπημα όταν επιλέγεις καρτέλα, αλλάζεις διακόπτη ή πατάς παρατεταμένα, όπως στις εφαρμογές του ίδιου του iOS. Ακολουθεί και την Απτική συστήματος στις ρυθμίσεις του iPhone."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f..e9eb723 100644
+index 99f411f..a8c5f43 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6648,3 +6648,31 @@ msgstr "Your watch history and totals."
+@@ -6648,3 +6648,39 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -1465,11 +1548,19 @@ index 99f411f..e9eb723 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Haptic feedback"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae..18a156f 100644
+index ad0d3ae..cd89fa5 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6511,3 +6511,31 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6511,3 +6511,39 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1501,11 +1592,19 @@ index ad0d3ae..18a156f 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora la capa de mejora completa de los vídeos de perfil 7 (algunos remux de UHD Blu-ray) a las curvas de brillo de la imagen, para que se vea más detalle del disco. Empezar y avanzar tarda un poco más."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Respuesta háptica"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Un toque suave al elegir una pestaña, cambiar un interruptor o mantener pulsado, como en las apps del propio iOS. También sigue la háptica del sistema en los ajustes del iPhone."
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e..3c51be1 100644
+index 669cd7e..e0f61b4 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6563,3 +6563,31 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6563,3 +6563,39 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1537,11 +1636,19 @@ index 669cd7e..3c51be1 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Intègre la couche d'amélioration complète des vidéos de profil 7 (certains remux UHD Blu-ray) aux courbes de luminosité de l'image, pour montrer davantage de détails du disque. Le démarrage et les déplacements prennent un peu plus de temps."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Retour haptique"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Une légère vibration quand vous choisissez un onglet, basculez un interrupteur ou maintenez le doigt appuyé, comme dans les apps d'iOS. Suit aussi les retours haptiques du système dans les réglages de l'iPhone."
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be3..18e7248 100644
+index 1ee6be3..67aa4d3 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6530,3 +6530,31 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6530,3 +6530,39 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1573,11 +1680,19 @@ index 1ee6be3..18e7248 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Menggabungkan lapisan peningkatan penuh dari video profil 7 (beberapa remux UHD Blu-ray) ke kurva kecerahan gambar, sehingga lebih banyak detail disk yang terlihat. Memulai dan menggeser sedikit lebih lama."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Umpan balik haptik"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Ketukan ringan saat Anda memilih tab, mengubah sakelar, atau menekan lama, seperti di aplikasi bawaan iOS. Juga mengikuti Haptik Sistem di pengaturan iPhone."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7d..72e6f0f 100644
+index 6832d7d..d91497a 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6412,3 +6412,31 @@ msgstr "Cronologia di visione e totali."
+@@ -6412,3 +6412,39 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -1609,11 +1724,19 @@ index 6832d7d..72e6f0f 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Integra il livello di miglioramento completo dei video di profilo 7 (alcuni remux UHD Blu-ray) nelle curve di luminosità dell'immagine, così si vede più dettaglio del disco. Avvio e spostamenti richiedono un po' più di tempo."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Feedback aptico"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Un leggero tocco quando scegli una scheda, attivi un interruttore o tieni premuto, come nelle app di iOS. Segue anche il feedback aptico di sistema nelle impostazioni dell'iPhone."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e..3022c7e 100644
+index 6d5004e..3c5bc4f 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6412,3 +6412,31 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6412,3 +6412,39 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -1645,11 +1768,19 @@ index 6d5004e..3022c7e 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Menggabungkan lapisan peningkatan penuh video profil 7 (sesetengah remux UHD Blu-ray) ke dalam lengkung kecerahan gambar, supaya lebih banyak perincian cakera kelihatan. Bermula dan menganjak mengambil masa sedikit lebih lama."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Maklum balas haptik"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Ketukan ringan apabila anda memilih tab, menukar suis atau tekan lama, seperti dalam apl iOS sendiri. Turut mengikut Haptik Sistem dalam tetapan iPhone."
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658..3399f10 100644
+index 7aa5658..ea9d580 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6417,3 +6417,31 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6417,3 +6417,39 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -1681,11 +1812,19 @@ index 7aa5658..3399f10 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Włącza pełną warstwę rozszerzającą filmów w profilu 7 (niektóre remuksy UHD Blu-ray) do krzywych jasności obrazu, dzięki czemu widać więcej szczegółów z płyty. Start i przewijanie trwają nieco dłużej."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Reakcje haptyczne"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Lekkie stuknięcie przy wyborze karty, przełączaniu przełącznika lub przytrzymaniu, jak w aplikacjach samego iOS. Uwzględnia też ustawienie haptyki systemu w ustawieniach iPhone'a."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 313ef47..735516b 100644
+index 313ef47..96c4b95 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6417,3 +6417,31 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6417,3 +6417,39 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -1717,11 +1856,19 @@ index 313ef47..735516b 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora a camada de aprimoramento completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) às curvas de brilho da imagem, para mostrar mais detalhes do disco. Iniciar e avançar demora um pouco mais."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Resposta tátil"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Um toque leve ao escolher uma aba, alternar um botão ou manter pressionado, como nos próprios apps do iOS. Também segue a opção Tátil do Sistema nos ajustes do iPhone."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda..f9a177d 100644
+index 5379dda..27b5ed4 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6549,3 +6549,31 @@ msgstr "O seu histórico e totais."
+@@ -6549,3 +6549,39 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1753,11 +1900,19 @@ index 5379dda..f9a177d 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Incorpora a camada de melhoria completa dos vídeos de perfil 7 (alguns remux de UHD Blu-ray) nas curvas de brilho da imagem, para mostrar mais detalhe do disco. Iniciar e avançar demora um pouco mais."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Resposta tátil"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Um toque leve ao escolher um separador, alternar um interruptor ou manter premido, como nas apps do próprio iOS. Segue também a opção Tátil do sistema nas definições do iPhone."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362..aabcbf0 100644
+index bf57362..a5f67cc 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6507,3 +6507,31 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6507,3 +6507,39 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1789,11 +1944,19 @@ index bf57362..aabcbf0 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Integrează stratul complet de îmbunătățire al videoclipurilor cu profil 7 (unele remuxuri UHD Blu-ray) în curbele de luminozitate ale imaginii, ca să se vadă mai multe detalii de pe disc. Pornirea și derularea durează puțin mai mult."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Feedback haptic"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "O atingere ușoară când alegi o filă, comuți un buton sau ții apăsat, ca în aplicațiile iOS. Urmează și setarea Haptic sistem din configurările iPhone-ului."
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694..3a5af2f 100644
+index b8b8694..32985ab 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6559,3 +6559,31 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6559,3 +6559,39 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1825,11 +1988,19 @@ index b8b8694..3a5af2f 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "Profil 7 videoların (bazı UHD Blu-ray remux'ları) tam geliştirme katmanını görüntünün parlaklık eğrilerine katar, böylece diskin daha fazla ayrıntısı görünür. Başlatma ve atlama biraz daha uzun sürer."
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "Dokunsal geri bildirim"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "Bir sekme seçtiğinizde, bir anahtarı değiştirdiğinizde veya basılı tuttuğunuzda, iOS'un kendi uygulamalarındaki gibi hafif bir dokunuş. iPhone ayarlarındaki Sistem Dokunuşları'nı da izler."
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2..c5ca94e 100644
+index f881ae2..04aa0cb 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6568,3 +6568,31 @@ msgstr "你的观看历史和统计数据。"
+@@ -6568,3 +6568,39 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -1861,6 +2032,14 @@ index f881ae2..c5ca94e 100644
 +#: src/app/settings/player.tsx
 +msgid "Folds the full enhancement layer of profile 7 videos (some UHD Blu-ray remuxes) into the picture's brightness curves, so more of the disc's detail shows. Starts and seeks take a little longer."
 +msgstr "将配置文件 7 视频（部分 UHD Blu-ray 原盘）的完整增强层融入画面的亮度曲线，呈现更多光盘细节。开始播放和跳转会稍慢一些。"
++
++#: src/app/settings/interface.tsx
++msgid "Haptic feedback"
++msgstr "触感反馈"
++
++#: src/app/settings/interface.tsx
++msgid "A light tap as you pick a tab, flip a switch or press and hold, as in iOS's own apps. Follows System Haptics in the iPhone's settings too."
++msgstr "选择标签、切换开关或长按时轻触一下，与 iOS 自带的 App 一致。也会遵循 iPhone 设置中的系统触感。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 44d50a3..2558214 100644
 --- a/packages/web/src/styles.css
