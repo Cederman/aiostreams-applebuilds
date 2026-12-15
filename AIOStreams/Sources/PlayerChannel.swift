@@ -155,7 +155,26 @@ final class PlayerChannel {
     /// A catch-up read straight through from its archive, which the engine can't reload partway or switch
     /// the audio of: the app asks its archive again from a minute instead.
     private var catchUpReadsStraight: Bool {
-        archive != nil && loadedURL != nil && !ended && !engine.isLive
+        archive != nil && readsStraight && loadedURL != nil && !ended && !engine.isLive
+    }
+
+    /// The video is read straight through from its start: the page or a reload asked for it so, or the engine
+    /// found it can only be (a forward-only source it promotes itself).
+    private var readsStraight: Bool {
+        JSON.flag(lastLoad?["sequential"]) == true || foundStraight || engine.isSequentialOrigin
+    }
+    /// The engine found the video playing can only be read straight through, kept for the video: the engine
+    /// forgets it as its session goes, a break's included.
+    private var foundStraight = false
+
+    /// The page's length for the video, which a catch-up's seek bar runs over whichever minute its address
+    /// now starts at.
+    private var pageLength: Double?
+
+    /// The length the page is told: a catch-up's whole programme, wherever its address now starts.
+    private func shownDuration(_ duration: Double) -> Double {
+        guard let archive else { return duration }
+        return pageLength ?? archive.length
     }
 
     // MARK: A catch-up's breaks
@@ -257,7 +276,7 @@ final class PlayerChannel {
         engine.$duration.removeDuplicates()
             .sink { [weak self] duration in
                 guard let self, duration > 0 else { return }
-                self.state(["durationMs": JSON.finite((self.archive?.length ?? duration) * 1000)])
+                self.state(["durationMs": JSON.finite(self.shownDuration(duration) * 1000)])
             }
             .store(in: &bag)
         engine.clock.$currentTime
@@ -326,6 +345,12 @@ final class PlayerChannel {
             .store(in: &bag)
         engine.seekEvents
             .sink { [weak self] event in self?.archiveSeekEvent(event) }
+            .store(in: &bag)
+        engine.$isSequentialOrigin.removeDuplicates()
+            .sink { [weak self] straight in
+                guard let self, straight, self.loadedURL != nil else { return }
+                self.foundStraight = true
+            }
             .store(in: &bag)
         engine.clock.$seekableLiveRange
             .sink { [weak self] range in self?.liveRangeChanged(range) }
@@ -479,7 +504,7 @@ final class PlayerChannel {
         // A landing under way gives way to the page's seek.
         landing += 1
         archiveSeek = nil
-        guard archive != nil, lastLoad != nil, !engine.isLive else {
+        guard archive != nil, lastLoad != nil, !engine.isLive, readsStraight else {
             Task { await engine.seek(to: seconds, exact: exact) }
             return
         }
@@ -662,7 +687,7 @@ final class PlayerChannel {
      * Returns whether it took the failure on.
      */
     private func recoverCatchUp(_ error: String) -> Bool {
-        guard let archive, catchUpPlayed, loadedURL != nil, !ended, !engine.isLive,
+        guard let archive, catchUpPlayed, loadedURL != nil, !ended, !engine.isLive, readsStraight,
               JSON.flag(lastLoad?["live"]) != true else { return false }
         let info = engine.errorInfo
         if let kind = info?.kind, kind == .sourceCertificateRejected || kind == .storageExhausted { return false }
@@ -880,7 +905,7 @@ final class PlayerChannel {
         if holding { full["buffering"] = true }
         if loadedURL != nil {
             full["positionMs"] = JSON.finite((holding ? shownSeconds : engine.currentTime + archiveOffset) * 1000)
-            if engine.duration > 0 { full["durationMs"] = JSON.finite((archive?.length ?? engine.duration) * 1000) }
+            if engine.duration > 0 { full["durationMs"] = JSON.finite(shownDuration(engine.duration) * 1000) }
             if let range = lastLiveRange {
                 full["liveRange"] = ["startMs": Double(range.start) * 1000, "endMs": Double(range.end) * 1000]
             }
@@ -990,7 +1015,8 @@ final class PlayerChannel {
     ///   title again by itself, from where it was first started. It starts where it was instead.
     func pageLoading(reopens: Bool = false) {
         resumeAt = nil
-        if reopens, hasMedia, JSON.flag(lastLoad?["live"]) != true, archive == nil {
+        // A catch-up read straight through is reopened by its archive, which this can't resume.
+        if reopens, hasMedia, JSON.flag(lastLoad?["live"]) != true, !catchUpReadsStraight {
             // Coming back may have just loaded it again, which hasn't reached its place yet.
             let seconds = max(engine.currentTime, reopenedFrom ?? 0)
             if seconds >= 1 {
@@ -1045,13 +1071,15 @@ final class PlayerChannel {
             // A reopen of the same archive from a later minute.
             archiveOffset = shifted
         } else {
-            archive = sequential ? CatchUpArchive(text, length: length) : nil
+            // Known by its address alone, as on the Apple TV: what's done for it as a catch-up waits for it to be
+            // read straight through (`readsStraight`), which the page, a reload or the engine itself can decide.
+            archive = options.isLive ? nil : CatchUpArchive(text, length: length)
             archiveOffset = 0
-            if sequential {
+            if sequential || archive != nil {
                 AppLog.info("player", "catch-up address \(CatchUpArchive.describe(text)): \(archive == nil ? "not seekable" : "seekable by minute")")
             }
-            // A place to start from is reached by asking for the archive from that minute.
-            if let archive, startMs > 0 {
+            // Read straight through, a place to start from is reached by asking for the archive from that minute.
+            if let archive, sequential, startMs > 0 {
                 archiveOffset = archive.offset(for: startMs / 1000)
                 if archiveOffset > 0, let shifted = Self.playable(archive.address(from: archiveOffset)) {
                     text = archive.address(from: archiveOffset)
@@ -1063,7 +1091,8 @@ final class PlayerChannel {
         }
         if sequential {
             options.sequentialOrigin = true
-            options.declaredDurationSeconds = length.map { max($0 - archiveOffset, 1) }
+            // What this address sends: a catch-up's minutes from where it starts, else the page's length.
+            options.declaredDurationSeconds = (archive?.length ?? length).map { max($0 - archiveOffset, 1) }
         }
         if !reopen {
             // A video the page loads: what the last one kept goes.
@@ -1079,10 +1108,12 @@ final class PlayerChannel {
             catchUpBreaks = 0
             catchUpSkippedMinutes = 0
             catchUpBreakLog = []
+            pageLength = length
+            foundStraight = false
             shownSeconds = startMs / 1000
             // A catch-up started partway lands on its place too, its archive asked for from that minute.
             let within = startMs / 1000 - archiveOffset
-            landWithin = archive != nil && within > 1 ? within : nil
+            landWithin = archive != nil && sequential && within > 1 ? within : nil
         }
         options.preferredAudioLanguages = JSON.strings(message["audioLanguages"])
         options.audioShaping = shaping
@@ -1138,7 +1169,9 @@ final class PlayerChannel {
 
         if JSON.number(message["archiveOffsetS"]) == nil { lastLoad = message }
         dropFrames()
-        framesAllowed = !options.isLive && !sequential
+        // Not a catch-up's archive either: a second connection, which a panel allowing one may refuse or use to
+        // break playback.
+        framesAllowed = !options.isLive && !sequential && archive == nil
         generation += 1
         let current = generation
         loadTask?.cancel()
@@ -1193,6 +1226,14 @@ final class PlayerChannel {
                 guard current == self.generation else { return }
                 self.applyTransport()
                 self.loadedThisLoad = true
+                // A catch-up the engine found it can only read straight through, which can't start partway:
+                // its archive from the minute the page asked to start at, landing on it.
+                if !reopen, !sequential, self.foundStraight, self.archive != nil, startMs / 1000 > 1,
+                   self.engine.currentTime + 1 < startMs / 1000 {
+                    AppLog.info("player", "catch-up: read straight through from its start; its archive from \(Int(startMs / 1000))s instead")
+                    self.reopenArchive(at: startMs / 1000)
+                    return
+                }
                 if reopen { self.restorePicks() }
                 if !reopen || !self.pageHeardLoaded {
                     self.pageHeardLoaded = true
