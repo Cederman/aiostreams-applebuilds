@@ -1353,6 +1353,8 @@ enum BridgeScript {
    * to the card. Not in a dialog, the player, a text field or a slider.
    */
   const NAV_SIDE = '[data-ui="tv-rail"], [data-ui="sidebar"], [data-ui="corner-menu"]';
+  /** The navigation WebKit can draw from a stale layer when it's `position: fixed` (`resetNav`). */
+  const NAV_FIXED = NAV_SIDE + ', [data-ui="top-tabs"]';
   const OWN_KEYS =
     '[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=slider], [role=combobox], ' +
     'input, textarea, select, [contenteditable=""], [contenteditable=true], [data-ui="player-controls"]';
@@ -1615,9 +1617,12 @@ enum BridgeScript {
         navRedraws.last = 'skipped: at the top';
         return;
       }
-      // The outermost of each: the rail inside the sidebar goes with it.
-      const navs = [...document.querySelectorAll(NAV_SIDE)].filter(
-        (el) => !el.parentElement?.closest(NAV_SIDE) && getComputedStyle(el).position === 'fixed'
+      // The outermost of each: the rail inside the sidebar goes with it. The top tabs too, which
+      // upstream doesn't fix but custom CSS can (the community's Netflix theme, `position: fixed` on
+      // `top-tabs`): left out, a title page scrolled while its trailer played drew the top bar partway
+      // down the screen, and it stayed there until the app restarted.
+      const navs = [...document.querySelectorAll(NAV_FIXED)].filter(
+        (el) => !el.parentElement?.closest(NAV_FIXED) && getComputedStyle(el).position === 'fixed'
       );
       if (!navs.length) {
         navRedraws.last = 'skipped: no fixed navigation';
