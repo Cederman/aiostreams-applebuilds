@@ -415,6 +415,12 @@ enum BridgeScript {
       // A theme's picture or gradient there is drawn by the app beneath (patches/web/0143, PageArtStage),
       // which the page reads with `data-tvos-reading` set on the body for the moment it reads.
       'html[data-app-color][data-app-color][data-app-color] body:not([data-tvos-reading]){background:transparent!important}',
+      // And the boxes between the body and the page, which a theme can paint as well: one with
+      // `html, body, #root, main { background-color: … !important }` covered the app's backdrop over
+      // the whole screen, with only the body cleared. `:is()` takes the id's weight, so with the
+      // repeated attribute this outweighs a theme's `#root` with `!important`. The theme's colour on
+      // the body is still read and drawn by the app beneath.
+      'html[data-app-color][data-app-color][data-app-color] :is(#root,main):not([data-tvos-reading]){background:transparent!important}',
       // The background's own, the same, once the app draws it: shown over the app's while a trailer
       // cuts its hole, or before the app draws the page's colour, it would be drawn twice.
       "html[data-app-page-art] [data-ui='page-background']:not([data-tvos-reading]){background-image:none!important}",
