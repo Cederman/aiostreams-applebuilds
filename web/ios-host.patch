@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/live-tv/_components/guide.tsx b/packages/web/src/app/live-tv/_components/guide.tsx
-index 9b72db6..ab02254 100644
+index 9b72db6..48de8a9 100644
 --- a/packages/web/src/app/live-tv/_components/guide.tsx
 +++ b/packages/web/src/app/live-tv/_components/guide.tsx
-@@ -6,7 +6,12 @@ import { useSession } from '@/lib/jellyfin/session';
+@@ -6,15 +6,24 @@ import { useSession } from '@/lib/jellyfin/session';
  import { posterUrl } from '@/lib/artwork/urls';
  import { airTime, clockTime } from '@/lib/format';
  import { move, runAction } from '@/lib/input';
@@ -16,7 +16,8 @@ index 9b72db6..ab02254 100644
  import type { BaseItemDto } from '@/lib/jellyfin/types';
  import { CachedImage } from '@/components/cached-image';
  import { OVERSCAN, useKeyFocus } from '@/features/live-tv/channel-list';
-@@ -14,7 +19,10 @@ import { useOpenItemMenu } from '@/components/media/item-menu';
++import { useTouchPress, type PressPoint } from '@/hooks/use-touch-press';
+ import { useOpenItemMenu } from '@/components/media/item-menu';
  
  const ROW = 64;
  const RULER = 32;
@@ -28,7 +29,7 @@ index 9b72db6..ab02254 100644
  const PX_PER_MINUTE = 5;
  const MINUTE = 60_000;
  const DAY = 24 * 60 * MINUTE;
-@@ -59,7 +67,9 @@ export function GuidePlaceholder({ className }: { className?: string }) {
+@@ -59,7 +68,9 @@ export function GuidePlaceholder({ className }: { className?: string }) {
            >
              <span className="w-8 flex-none" />
              <div className="h-10 w-16 flex-none rounded-md bg-white/5" />
@@ -39,7 +40,7 @@ index 9b72db6..ab02254 100644
            </div>
            {PLACEHOLDER_ROWS[i % PLACEHOLDER_ROWS.length].map((length, j) => (
              <div
-@@ -98,6 +108,8 @@ export function Guide({
+@@ -98,6 +109,8 @@ export function Guide({
    playingId,
    onFocus,
    onPlay,
@@ -48,7 +49,7 @@ index 9b72db6..ab02254 100644
    onRange,
    onLeaveUp,
    reminded,
-@@ -112,6 +124,10 @@ export function Guide({
+@@ -112,6 +125,10 @@ export function Guide({
    playingId?: string;
    onFocus(focus: GuideFocus): void;
    onPlay(channel: BaseItemDto, programme?: BaseItemDto): void;
@@ -59,37 +60,73 @@ index 9b72db6..ab02254 100644
    onRange(first: number, last: number): void;
    /** Up from the first row, which the page sends on to what is above. */
    onLeaveUp(): void;
-@@ -321,7 +337,28 @@ export function Guide({
-         const channel = channels[at?.row ?? focus.row];
-         if (!channel || !openMenu) return;
-         e.preventDefault();
--        openMenu({ item: channel }, e);
-+        // The programme pointed at, or the one the keys are on, from its start where it's on now
-+        // and its channel keeps it (iOS app).
-+        const programme = at
-+          ? programmeAt(schedules.get(channel.Id!), at.at)
-+          : focused;
-+        const again =
-+          onFromStart && startsOver(programme, now) ? programme : undefined;
-+        // A long press's menu opens below the cell the keys are on, rather than mid-grid (iOS app).
-+        const cell = at
-+          ? null
-+          : scroller.current?.querySelector(
-+              '[data-ui=guide-cell][data-active]'
-+            );
-+        const box = cell?.getBoundingClientRect();
-+        openMenu(
-+          {
-+            item: channel,
-+            ...(onWatchLive && { watchLive: () => onWatchLive(channel) }),
-+            ...(again && { fromStart: () => onFromStart!(again) }),
-+          },
-+          box ? { clientX: box.left + 24, clientY: box.bottom } : e
-+        );
+@@ -291,6 +308,36 @@ export function Guide({
+     );
+   }
+ 
++  /** The channel's menu, from a right click, a key or a long press; false where there's none to open. */
++  const menuAt = (target: EventTarget, point: PressPoint) => {
++    const at = pointed(target);
++    const channel = channels[at?.row ?? focus.row];
++    if (!channel || !openMenu) return false;
++    // The programme pointed at, or the one the keys are on, from its start where it's on now
++    // and its channel keeps it (iOS app).
++    const programme = at
++      ? programmeAt(schedules.get(channel.Id!), at.at)
++      : focused;
++    const again =
++      onFromStart && startsOver(programme, now) ? programme : undefined;
++    // A key's menu opens below the cell the keys are on, rather than mid-grid (iOS app).
++    const cell = at
++      ? null
++      : scroller.current?.querySelector('[data-ui=guide-cell][data-active]');
++    const box = cell?.getBoundingClientRect();
++    openMenu(
++      {
++        item: channel,
++        ...(onWatchLive && { watchLive: () => onWatchLive(channel) }),
++        ...(again && { fromStart: () => onFromStart!(again) }),
++      },
++      box ? { clientX: box.left + 24, clientY: box.bottom } : point
++    );
++    return true;
++  };
++  // iOS never sends a long press as a right click (iOS app).
++  const press = useTouchPress(menuAt);
++
+   const nowX = now >= dayStart && now < dayEnd ? xOf(now, dayStart) : null;
+   return (
+     <div
+@@ -305,9 +352,11 @@ export function Guide({
+       aria-rowcount={total}
+       // One surface with the sticky channels and times that hide what scrolls under them.
+       className={cn(
+-        'relative overflow-auto overscroll-contain rounded-xl bg-[--background] [scrollbar-width:thin]',
++        'relative select-none overflow-auto overscroll-contain rounded-xl bg-[--background] [scrollbar-width:thin]',
+         className
+       )}
++      // A long press opens the menu, not iOS's text selection and callout.
++      style={{ WebkitTouchCallout: 'none' }}
+       onKeyDown={onKeyDown}
+       onClick={(e) => {
+         const at = pointed(e.target);
+@@ -317,12 +366,10 @@ export function Guide({
+         onPlay(channel, programmeAt(schedules.get(channel.Id!), at.at));
        }}
+       onContextMenu={(e) => {
+-        const at = pointed(e.target);
+-        const channel = channels[at?.row ?? focus.row];
+-        if (!channel || !openMenu) return;
+-        e.preventDefault();
+-        openMenu({ item: channel }, e);
++        press.cancel();
++        if (menuAt(e.target, e)) e.preventDefault();
+       }}
++      {...press.handlers}
      >
        <div className="relative" style={{ width, height: RULER + total * ROW }}>
-@@ -500,7 +537,12 @@ const GuideRow = React.memo(function GuideRow({
+         <Ruler dayStart={dayStart} left={left} right={right} />
+@@ -500,7 +547,12 @@ const GuideRow = React.memo(function GuideRow({
                  <span className="absolute end-1 top-1 size-2 rounded-full bg-brand-500" />
                )}
              </div>
@@ -1032,10 +1069,10 @@ index 9c95cb3..1c7414c 100644
      <StackPage
        key={entry.id}
 diff --git a/packages/web/src/features/live-tv/channel-list.tsx b/packages/web/src/features/live-tv/channel-list.tsx
-index e200de1..fffd804 100644
+index e200de1..3c4cbf1 100644
 --- a/packages/web/src/features/live-tv/channel-list.tsx
 +++ b/packages/web/src/features/live-tv/channel-list.tsx
-@@ -6,7 +6,13 @@ import { useSession } from '@/lib/jellyfin/session';
+@@ -6,10 +6,17 @@ import { useSession } from '@/lib/jellyfin/session';
  import { posterUrl } from '@/lib/artwork/urls';
  import { airTime } from '@/lib/format';
  import { move, runAction } from '@/lib/input';
@@ -1050,7 +1087,11 @@ index e200de1..fffd804 100644
  import type { BaseItemDto } from '@/lib/jellyfin/types';
  import { CachedImage } from '@/components/cached-image';
  import { useOpenItemMenu } from '@/components/media/item-menu';
-@@ -102,6 +108,8 @@ export function ChannelList({
++import { useTouchPress, type PressPoint } from '@/hooks/use-touch-press';
+ 
+ export const ROW_HEIGHT = 76;
+ /** Rows drawn past each edge, so a quick scroll shows no gap. */
+@@ -102,6 +109,8 @@ export function ChannelList({
    playingId,
    onActive,
    onPlay,
@@ -1059,7 +1100,7 @@ index e200de1..fffd804 100644
    onRange,
    onLeaveUp = () => void move('up'),
    className,
-@@ -115,6 +123,10 @@ export function ChannelList({
+@@ -115,6 +124,10 @@ export function ChannelList({
    playingId?: string;
    onActive?(index: number): void;
    onPlay(channel: BaseItemDto): void;
@@ -1070,36 +1111,85 @@ index e200de1..fffd804 100644
    onRange(first: number, last: number): void;
    /** Up from the first row, which goes to what is above where not given. */
    onLeaveUp?: () => void;
-@@ -271,11 +283,27 @@ export function ChannelList({
-         // A key's menu opens beside the active row.
-         const row = scroller.current?.querySelector(`[data-index="${index}"]`);
-         const box = row?.getBoundingClientRect();
-+        // A long press's comes as a click mid-list, so any not on a row opens there (iOS app).
-         const at =
--          e.clientX || e.clientY || !box
-+          pointed >= 0 || !box
-             ? e
-             : { clientX: box.left + 24, clientY: box.bottom };
--        openMenu({ item: channel }, at);
-+        // The programme on now, from its start where its channel keeps it (iOS app).
-+        const programmes = schedules.get(channel.Id!);
-+        const airing =
-+          (programmes && airingAt(programmes, now)) ?? channel.CurrentProgram;
-+        const again =
-+          onFromStart && startsOver(airing ?? undefined, now)
-+            ? airing
-+            : undefined;
-+        openMenu(
-+          {
-+            item: channel,
-+            ...(onWatchLive && { watchLive: () => onWatchLive(channel) }),
-+            ...(again && { fromStart: () => onFromStart!(again) }),
-+          },
-+          at
-+        );
+@@ -238,6 +251,40 @@ export function ChannelList({
+     );
+   }
+ 
++  /** The channel's menu, from a right click, a key or a long press; false where there's none to open. */
++  const menuAt = (target: EventTarget, point: PressPoint) => {
++    const pointed = rowAt(target);
++    const index = pointed < 0 ? active : pointed;
++    const channel = channels[index];
++    if (!channel || !openMenu) return false;
++    go(index);
++    // A key's menu opens beside the active row.
++    const row = scroller.current?.querySelector(`[data-index="${index}"]`);
++    const box = row?.getBoundingClientRect();
++    // A long press's comes as a click mid-list, so any not on a row opens there (iOS app).
++    const at =
++      pointed >= 0 || !box
++        ? point
++        : { clientX: box.left + 24, clientY: box.bottom };
++    // The programme on now, from its start where its channel keeps it (iOS app).
++    const programmes = schedules.get(channel.Id!);
++    const airing =
++      (programmes && airingAt(programmes, now)) ?? channel.CurrentProgram;
++    const again =
++      onFromStart && startsOver(airing ?? undefined, now) ? airing : undefined;
++    openMenu(
++      {
++        item: channel,
++        ...(onWatchLive && { watchLive: () => onWatchLive(channel) }),
++        ...(again && { fromStart: () => onFromStart!(again) }),
++      },
++      at
++    );
++    return true;
++  };
++  // iOS never sends a long press as a right click (iOS app).
++  const press = useTouchPress(menuAt);
++
+   return (
+     <div
+       ref={scroller}
+@@ -250,9 +297,11 @@ export function ChannelList({
+         channels[active] ? `channel-${channels[active].Id}` : undefined
+       }
+       className={cn(
+-        'relative overflow-y-auto overscroll-contain [scrollbar-width:thin]',
++        'relative select-none overflow-y-auto overscroll-contain [scrollbar-width:thin]',
+         className
+       )}
++      // A long press opens the menu, not iOS's text selection and callout.
++      style={{ WebkitTouchCallout: 'none' }}
+       onKeyDown={onKeyDown}
+       onClick={(e) => {
+         const index = rowAt(e.target);
+@@ -262,21 +311,10 @@ export function ChannelList({
+         onPlay(channel);
        }}
+       onContextMenu={(e) => {
+-        const pointed = rowAt(e.target);
+-        const index = pointed < 0 ? active : pointed;
+-        const channel = channels[index];
+-        if (!channel || !openMenu) return;
+-        e.preventDefault();
+-        go(index);
+-        // A key's menu opens beside the active row.
+-        const row = scroller.current?.querySelector(`[data-index="${index}"]`);
+-        const box = row?.getBoundingClientRect();
+-        const at =
+-          e.clientX || e.clientY || !box
+-            ? e
+-            : { clientX: box.left + 24, clientY: box.bottom };
+-        openMenu({ item: channel }, at);
++        press.cancel();
++        if (menuAt(e.target, e)) e.preventDefault();
+       }}
++      {...press.handlers}
      >
        <div className="relative" style={{ height: total * ROW_HEIGHT }}>
+         {rows}
 diff --git a/packages/web/src/features/live-tv/live-tv.ts b/packages/web/src/features/live-tv/live-tv.ts
 index d2c708f..aa635b0 100644
 --- a/packages/web/src/features/live-tv/live-tv.ts
@@ -1565,6 +1655,80 @@ index 6c161cc..d5c8fc9 100644
    }, [item.data, picker, playlist]);
    return null;
  }
+diff --git a/packages/web/src/hooks/use-touch-press.ts b/packages/web/src/hooks/use-touch-press.ts
+new file mode 100644
+index 0000000..69686f1
+--- /dev/null
++++ b/packages/web/src/hooks/use-touch-press.ts
+@@ -0,0 +1,68 @@
++import React from 'react';
++
++/** How long a finger rests before a press opens the menu, as on a card (`card-preview.tsx`). */
++const PRESS_MS = 700;
++/** A finger that moves further than this scrolls rather than presses. */
++const SLOP_PX = 10;
++
++export interface PressPoint {
++  clientX: number;
++  clientY: number;
++}
++
++/**
++ * A long press on a touch screen, for a list that opens its menu on a right
++ * click: iOS never sends a long press as one (iOS app). Runs `onPress` with
++ * what was pressed and where, and swallows the click the lifted finger may
++ * send after it. `cancel` drops a press under way, for a right click that does
++ * come, so the menu opens once.
++ */
++export function useTouchPress(
++  onPress: (target: Element, at: PressPoint) => void
++) {
++  const timer = React.useRef<number | undefined>(undefined);
++  const from = React.useRef<{ x: number; y: number } | null>(null);
++  const pressed = React.useRef(false);
++  const latest = React.useRef(onPress);
++  latest.current = onPress;
++  React.useEffect(() => () => window.clearTimeout(timer.current), []);
++  const cancel = () => {
++    window.clearTimeout(timer.current);
++    from.current = null;
++  };
++  return {
++    cancel,
++    handlers: {
++      onPointerDown: (e: React.PointerEvent) => {
++        pressed.current = false;
++        if (e.pointerType === 'mouse') return;
++        cancel();
++        const target = e.target;
++        const at = { clientX: e.clientX, clientY: e.clientY };
++        from.current = { x: e.clientX, y: e.clientY };
++        timer.current = window.setTimeout(() => {
++          from.current = null;
++          if (!(target instanceof Element) || !target.isConnected) return;
++          pressed.current = true;
++          latest.current(target, at);
++        }, PRESS_MS);
++      },
++      onPointerMove: (e: React.PointerEvent) => {
++        const start = from.current;
++        if (
++          start &&
++          Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP_PX
++        )
++          cancel();
++      },
++      onPointerUp: cancel,
++      onPointerCancel: cancel,
++      onClickCapture: (e: React.MouseEvent) => {
++        if (!pressed.current) return;
++        pressed.current = false;
++        e.preventDefault();
++        e.stopPropagation();
++      },
++    },
++  };
++}
 diff --git a/packages/web/src/lib/artwork/shrink.ts b/packages/web/src/lib/artwork/shrink.ts
 index e16a28a..8e724dc 100644
 --- a/packages/web/src/lib/artwork/shrink.ts
