@@ -77,6 +77,9 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
         configuration.userContentController.addUserScript(
             WKUserScript(source: Haptics.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         )
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: FullBleedWebView.noZoom, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        )
         if let seed = DemoMode.storageScript {
             configuration.userContentController.addUserScript(
                 WKUserScript(source: seed, injectionTime: .atDocumentStart, forMainFrameOnly: true)
