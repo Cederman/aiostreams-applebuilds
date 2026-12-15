@@ -1127,7 +1127,7 @@ index 0000000..7b72526
 +  },
 +};
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e961c7d..c0d4efe 100644
+index e961c7d..8376f58 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
 @@ -33,6 +33,7 @@ import {
@@ -1147,7 +1147,7 @@ index e961c7d..c0d4efe 100644
    let unsubscribe = () => {};
  
    const load = (played: PlayedFile, append: boolean) => {
-@@ -141,10 +144,16 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -141,12 +144,22 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
        url: played.url,
        headers: live ? liveHeaders(played.headers) : played.headers,
        startMs: played.startMs,
@@ -1163,8 +1163,14 @@ index e961c7d..c0d4efe 100644
 +      subtitleTypes: subtitleTypes(prefs),
        // eslint-disable-next-line lingui/no-unlocalized-strings -- Jellyfin's name
        subtitleMode: SUBTITLE_MODES[prefs.SubtitleMode ?? 'Default'],
++      // A trailer (lib/playback/trailers.ts's `trailerSource`): the app plays it on AVPlayer
++      // directly, which reads the captions a trailer file carries (iOS app, as AIOStreamsTVOS).
++      // eslint-disable-next-line lingui/no-unlocalized-strings -- an id prefix
++      ...(played.source.Id?.startsWith('trailer:') && { trailer: true }),
      });
-@@ -282,7 +291,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+   };
+ 
+@@ -282,7 +295,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
              });
            }
            case 'fullscreen':
@@ -1175,7 +1181,7 @@ index e961c7d..c0d4efe 100644
              return;
            case 'error':
              return console.warn(m.message);
-@@ -308,8 +319,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -308,8 +323,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
          subtitleDelayMs: next.subtitleDelayMs,
          ...next.volume,
        });
@@ -1189,7 +1195,7 @@ index e961c7d..c0d4efe 100644
        if (!adopting) load(next, false);
      },
      close() {
-@@ -378,7 +392,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -378,7 +396,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
      },
      toggleFullscreen: external
        ? () => send('player-set', { fullscreen: !fullscreen })
@@ -1200,7 +1206,7 @@ index e961c7d..c0d4efe 100644
      togglePictureInPicture:
        external || !shell.pip ? undefined : () => shell.send({ type: 'pip' }),
      ownText(id) {
-@@ -567,9 +583,15 @@ export function playerSettings() {
+@@ -567,9 +587,15 @@ export function playerSettings() {
      dolbyVision: video.dolbyVision.read(),
      dialogueBoost: audio.dialogueBoost.read(),
      nightMode: audio.nightMode.read(),

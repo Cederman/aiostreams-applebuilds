@@ -548,6 +548,15 @@ final class PlayerChannel {
         return message
     }
 
+    /// A trailer AVPlayer reads as it is: YouTube's HLS, or an address naming HLS or a container AVFoundation
+    /// opens. One in Matroska, WebM or the like stays on the engine.
+    private static func playsOnAVPlayer(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased().hasPrefix("http") == true else { return false }
+        let host = url.host?.lowercased() ?? ""
+        return host == "googlevideo.com" || host.hasSuffix(".googlevideo.com")
+            || ["m3u8", "m3u", "mp4", "m4v", "mov"].contains(url.pathExtension.lowercased())
+    }
+
     private func load(_ message: [String: Any]) {
         guard var text = message["url"] as? String, var url = Self.playable(text)
         else { return reject("only http(s) urls and downloaded files play") }
@@ -604,8 +613,10 @@ final class PlayerChannel {
         // The page's Hardware decoding switch, for video that shows artefacts or stays black: off decodes in
         // software on the engine's software player, as on the Apple TV.
         if !hardwareDecoding { options.preferredDecodePath = .software }
-        // Anime upscaling: the page asks for it on a title it knows is anime, with its setting on.
-        options.upscalesLowResolutionVideo = upscaling
+        // Anime upscaling: the page asks for it on a title it knows is anime, with its setting on. A trailer
+        // stays as it is.
+        let trailer = JSON.flag(message["trailer"]) == true
+        options.upscalesLowResolutionVideo = upscaling && !trailer
         options.upscaleScaler = .lineArt
         // AV1, VP9, VC-1 and the rest the device decodes itself reach an AirPlay TV as sound alone;
         // with this, they're re-encoded with the hardware encoder so the picture goes too.
@@ -614,6 +625,9 @@ final class PlayerChannel {
         if mode == "default" || mode == "always" || mode == "smart" {
             options.preferredSubtitleLanguages = JSON.strings(message["subtitleLanguages"])
         }
+        // A trailer AVPlayer can open plays on it as it is (`playsOnAVPlayer`), which reads the captions the
+        // file carries, as on the Apple TV. The engine's remux to a playlist of its own leaves them out.
+        if trailer && Self.playsOnAVPlayer(url) { options.nativeRemoteHLS = true }
         // A remote HLS stream's subtitles are AVPlayer's own, which arrive after the load and which
         // the engine leaves unpicked: the first in the user's languages is picked once they do.
         nativePickLanguages = mode == "always" ? JSON.strings(message["subtitleLanguages"]) : []
