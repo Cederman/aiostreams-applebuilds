@@ -1307,6 +1307,48 @@ index 29010aa..93d9233 100644
    >
  >;
  
+diff --git a/packages/web/src/lib/playback/player-choice.ts b/packages/web/src/lib/playback/player-choice.ts
+index 686c574..eac4b4a 100644
+--- a/packages/web/src/lib/playback/player-choice.ts
++++ b/packages/web/src/lib/playback/player-choice.ts
+@@ -68,8 +68,10 @@ export const LINK_PLAYERS: readonly {
+     id: 'infuse',
+     // eslint-disable-next-line lingui/no-unlocalized-strings -- an app's name
+     name: 'Infuse',
++    // Infuse shows the title, with the episode for an episode, rather than the
++    // file's name, and gets the link back first (iOS app, as AIOStreamsTVOS).
+     template:
+-      'infuse://x-callback-url/play?url={encodedUrl}&filename={filename}&sub={subtitles}&position={position}&x-success={returnUrl}',
++      'infuse://x-callback-url/play?x-success={returnUrl}&url={encodedUrl}&filename={title}&sub={subtitles}&position={position}',
+     platforms: ['ios', 'macos'],
+   },
+   {
+@@ -80,6 +82,25 @@ export const LINK_PLAYERS: readonly {
+       'outplayer://x-callback-url/play?url={encodedUrl}&position={position}&subtitle={subtitles}&x-cancel={returnUrl}&x-success={returnUrl}',
+     platforms: ['ios'],
+   },
++  // Two more players that take an x-callback link, on iPhone, iPad and Apple TV
++  // (iOS app, as AIOStreamsTVOS).
++  {
++    id: 'senplayer',
++    // eslint-disable-next-line lingui/no-unlocalized-strings -- an app's name
++    name: 'SenPlayer',
++    template:
++      // eslint-disable-next-line lingui/no-unlocalized-strings -- a link, not text
++      'SenPlayer://x-callback-url/play?x-success={returnUrl}&url={encodedUrl}&sub={subtitles}&name={title}&position={position}',
++    platforms: ['ios'],
++  },
++  {
++    id: 'vidhub',
++    // eslint-disable-next-line lingui/no-unlocalized-strings -- an app's name
++    name: 'VidHub',
++    template:
++      'open-vidhub://x-callback-url/play?x-success={returnUrl}&url={encodedUrl}&filename={title}&sub={subtitles}&position={position}',
++    platforms: ['ios'],
++  },
+   {
+     id: 'iina',
+     name: 'IINA',
 diff --git a/packages/web/src/lib/playback/thumbnails.ts b/packages/web/src/lib/playback/thumbnails.ts
 index 7327aaa..27aa262 100644
 --- a/packages/web/src/lib/playback/thumbnails.ts
