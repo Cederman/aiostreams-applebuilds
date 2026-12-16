@@ -22,7 +22,18 @@ final class PictureInPicture: NSObject {
     private var wasActive = false
     private var backgrounded = false
     private var manualRequest = false
-    var automaticEnabled = true { didSet { refresh() } }
+    /// An automatic start refused (off under Leaving the app), whose started and stopped callbacks are
+    /// AVKit's alone: no window for the page, no pause as from the window's own close button.
+    private var refusing = false
+    /// Settings > Player > Leaving the app > Picture in Picture: whether the window opens by itself as
+    /// the app leaves. The player's button opens it either way.
+    var automaticEnabled = true {
+        didSet {
+            guard automaticEnabled != oldValue else { return }
+            AppLog.info("pip", "opening by itself on leaving: \(automaticEnabled ? "on" : "off")")
+            refresh()
+        }
+    }
     var changed: (Bool) -> Void = { _ in }
     var restore: () -> Void = {}
     var failed: () -> Void = {}
@@ -101,6 +112,7 @@ final class PictureInPicture: NSObject {
         refresh()
         guard policy.prepares, let controller, controller.isPictureInPicturePossible else { failed(); return }
         manualRequest = true
+        refusing = false
         starting = true
         controller.startPictureInPicture()
     }
@@ -125,6 +137,7 @@ final class PictureInPicture: NSObject {
         restoring = false
         wasActive = false
         manualRequest = false
+        refusing = false
         setActive(false)
     }
 
@@ -142,6 +155,14 @@ final class PictureInPicture: NSObject {
 extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
         guard controller === self.controller else { controller.stopPictureInPicture(); return }
+        // Off under Leaving the app, the window doesn't open by itself, whatever AVKit decided: a user
+        // with it off saw it open on every swipe home (iOS 27.3), the flag below false or not.
+        if !manualRequest && !automaticEnabled {
+            AppLog.warn("pip", "an automatic start with it off under Leaving the app (flag \(controller.canStartPictureInPictureAutomaticallyFromInline)); stopped")
+            refusing = true
+            controller.stopPictureInPicture()
+            return
+        }
         AppLog.info("pip", "starting (\(manualRequest ? "button" : "automatic"))")
         starting = true
         restoring = false
@@ -151,6 +172,7 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
 
     func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
         guard controller === self.controller else { controller.stopPictureInPicture(); return }
+        guard !refusing else { controller.stopPictureInPicture(); return }
         AppLog.info("pip", "started")
         let fromButton = manualRequest
         starting = false
@@ -180,6 +202,7 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
 
     func pictureInPictureController(_ controller: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
         guard controller === self.controller else { retired.removeValue(forKey: ObjectIdentifier(controller)); return }
+        if refusing { refusing = false; return }
         AppLog.warn("pip", "could not start: \(error.localizedDescription)")
         let report = manualRequest
         starting = false
@@ -191,6 +214,11 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
 
     func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
         guard controller === self.controller else { retired.removeValue(forKey: ObjectIdentifier(controller)); return }
+        if refusing {
+            refusing = false
+            AppLog.info("pip", "the refused start closed")
+            return
+        }
         let pause = PictureInPicturePolicy.pausesWhenStopped(wasActive: wasActive, restoring: restoring)
         AppLog.info("pip", restoring ? "closed to return to the app" : "closed")
         starting = false
