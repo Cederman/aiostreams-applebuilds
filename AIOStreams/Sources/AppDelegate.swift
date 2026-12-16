@@ -13,6 +13,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Sound plays with the ringer switch on silent, and on in the background.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         AppLog.info("app", "started \(AppInfo.version) on \(AppInfo.deviceModel) iOS \(UIDevice.current.systemVersion)")
+        // The subtitle font file kept at an earlier launch, which iOS forgot as the app quit.
+        SubtitleFont.shared.restore()
         return true
     }
 

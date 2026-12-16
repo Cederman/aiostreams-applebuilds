@@ -411,6 +411,15 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
             present(share, animated: true)
         case "crash-report":
             bridge.send(["type": "crash-report"])
+        case "subtitle-font":
+            // Settings > Subtitles > Font file: kept and registered for the player's subtitles, or dropped.
+            do {
+                try SubtitleFont.shared.keep(name: message["name"] as? String, base64: message["data"] as? String)
+                bridge.send(["type": "subtitle-font"])
+            } catch {
+                AppLog.warn("subtitle-font", error.localizedDescription)
+                bridge.send(["type": "error", "message": "subtitle font: \(error.localizedDescription)"])
+            }
         case "links-ready":
             linksReady = true
             for link in pendingLinks { bridge.send(["type": "link", "url": link]) }
