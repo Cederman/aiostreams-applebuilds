@@ -6,9 +6,10 @@ import UIKit
  * WebKit on iOS has no `navigator.vibrate`. `script` watches the page and sends `haptic` messages with a
  * kind; the app plays them here. An iPad has no haptic engine, and nothing plays there.
  *
- * What gets what follows Apple's own apps:
- * - `selection`, a light tick as a choice changes: a tab, a season, a filter, a switch, a sort order, a
- *   rating, a theme preset, the seek bar crossing a chapter, the volume reaching an end.
+ * What gets what follows Apple's own apps, a step firmer:
+ * - `selection`, as a choice changes: a tab, a season, a filter, a switch, a sort order, a rating, a
+ *   theme preset, the seek bar crossing a chapter, the volume reaching an end. Played as a light impact
+ *   rather than iOS's selection tick, which was too faint to notice.
  * - `light`, `soft` and `medium` impacts as something physical happens: a favourite or watched mark, a
  *   double-tap seek, a watch party reaction (light); a long press opening a menu, firm as iOS's own
  *   context menus, held 2× speed, and the player locking and unlocking (medium).
@@ -29,7 +30,6 @@ final class Haptics {
         didSet { UserDefaults.standard.set(enabled, forKey: Haptics.enabledKey) }
     }
 
-    private var selection: UISelectionFeedbackGenerator?
     private var light: UIImpactFeedbackGenerator?
     private var soft: UIImpactFeedbackGenerator?
     private var medium: UIImpactFeedbackGenerator?
@@ -40,7 +40,6 @@ final class Haptics {
 
     /// The generators, made for the view the page is in, as iOS 17.5 has them made.
     func attach(to view: UIView) {
-        selection = UISelectionFeedbackGenerator(view: view)
         light = UIImpactFeedbackGenerator(style: .light, view: view)
         soft = UIImpactFeedbackGenerator(style: .soft, view: view)
         medium = UIImpactFeedbackGenerator(style: .medium, view: view)
@@ -50,7 +49,6 @@ final class Haptics {
     /// Readies the engine as a touch starts, so what the touch leads to plays without a lag.
     func prepare() {
         guard enabled else { return }
-        selection?.prepare()
         light?.prepare()
         // A touch can turn into a long press, whose menu plays this one.
         medium?.prepare()
@@ -69,10 +67,8 @@ final class Haptics {
         if let last = played[kind], now - last < gap { return }
         if now - lastAny < 0.04 { return }
         switch kind {
-        case "selection":
-            selection?.selectionChanged()
-            selection?.prepare()
-        case "light":
+        // A selection plays the light impact: firmer than iOS's selection tick, which was too faint.
+        case "selection", "light":
             light?.impactOccurred()
             light?.prepare()
         case "soft":
