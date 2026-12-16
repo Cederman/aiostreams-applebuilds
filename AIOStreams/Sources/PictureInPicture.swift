@@ -25,15 +25,23 @@ final class PictureInPicture: NSObject {
     /// An automatic start refused (off under Leaving the app), whose started and stopped callbacks are
     /// AVKit's alone: no window for the page, no pause as from the window's own close button.
     private var refusing = false
+    /// A controller kept for the player's button while Picture in Picture is off under Leaving the app:
+    /// from the press until its window closes.
+    private var forButton = false
+    /// The button's wait for a controller just made to become possible, which a newer press or a stop drops.
+    private var buttonWait: Task<Void, Never>?
     /// Settings > Player > Leaving the app > Picture in Picture: whether the window opens by itself as
     /// the app leaves. The player's button opens it either way.
-    var automaticEnabled = true {
+    /// Kept for the next launch, so it holds before the page has sent it with the first video.
+    var automaticEnabled = UserDefaults.standard.object(forKey: PictureInPicture.automaticKey) as? Bool ?? true {
         didSet {
             guard automaticEnabled != oldValue else { return }
+            UserDefaults.standard.set(automaticEnabled, forKey: Self.automaticKey)
             AppLog.info("pip", "opening by itself on leaving: \(automaticEnabled ? "on" : "off")")
             refresh()
         }
     }
+    private static let automaticKey = "pip.automatic"
     var changed: (Bool) -> Void = { _ in }
     var restore: () -> Void = {}
     var failed: () -> Void = {}
@@ -85,7 +93,22 @@ final class PictureInPicture: NSObject {
                 let p = policy
                 AppLog.warn("pip", "no longer eligible (media \(p.hasMedia), source \(p.sourceAvailable)); closing it")
             }
+            // The video went, and with it whatever the button asked for.
+            forButton = false
+            buttonWait?.cancel()
+            buttonWait = nil
             clear(); return
+        }
+        // Off under Leaving the app, no controller is kept: iOS 27.3 started one by itself on every
+        // swipe home with canStartPictureInPictureAutomaticallyFromInline false, and a stop asked of it
+        // took only once the app came back, so the window stayed up meanwhile. With no controller there's
+        // nothing to start. The player's button makes one as it's pressed (`toggle`).
+        guard automaticEnabled || forButton || active || starting else {
+            if controller != nil {
+                AppLog.info("pip", "no controller kept: off under Leaving the app")
+                clear()
+            }
+            return
         }
         let native = engine.nativePlayerLayer
         let software = native == nil ? engine.softwarePiPSource : nil
@@ -109,12 +132,54 @@ final class PictureInPicture: NSObject {
     func toggle() {
         guard !starting else { return }
         if active { stopForRestore(); return }
+        buttonWait?.cancel()
+        forButton = !automaticEnabled
         refresh()
-        guard policy.prepares, let controller, controller.isPictureInPicturePossible else { failed(); return }
+        guard policy.prepares, let controller else { return buttonFailed() }
+        if controller.isPictureInPicturePossible { return start(controller) }
+        // A controller just made for the button (off under Leaving the app): AVKit finds the window
+        // possible a moment later. Waited for, up to `possibleWait`.
+        AppLog.info("pip", "waiting for the window to be possible")
+        buttonWait = Task { [weak self] in
+            let until = ProcessInfo.processInfo.systemUptime + Self.possibleWait
+            while ProcessInfo.processInfo.systemUptime < until {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard let self, !Task.isCancelled, controller === self.controller else { return }
+                if controller.isPictureInPicturePossible { return self.start(controller) }
+            }
+            guard let self, !Task.isCancelled else { return }
+            AppLog.warn("pip", "the window never became possible")
+            self.buttonFailed()
+        }
+    }
+
+    /// The longest the button waits for a controller just made to become possible.
+    private static let possibleWait: TimeInterval = 3
+
+    private func start(_ controller: AVPictureInPictureController) {
+        buttonWait = nil
         manualRequest = true
         refusing = false
         starting = true
         controller.startPictureInPicture()
+    }
+
+    /// The button's window didn't open: told to the page, and a controller made for it alone dropped.
+    private func buttonFailed() {
+        buttonWait = nil
+        forButton = false
+        refresh()
+        failed()
+    }
+
+    /// The button's window has closed, or never opened: a controller made for it alone goes, once AVKit
+    /// is done with this callback.
+    private func buttonDone() {
+        guard forButton else { return }
+        forButton = false
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
     }
 
     func stopForRestore() {
@@ -209,6 +274,7 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
         manualRequest = false
         wasActive = false
         setActive(false)
+        buttonDone()
         if report { failed() }
     }
 
@@ -225,6 +291,7 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
         wasActive = false
         restoring = false
         setActive(false)
+        buttonDone()
         if pause { channel.pauseFromPictureInPicture() }
     }
 
