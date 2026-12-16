@@ -590,7 +590,7 @@ index f538848..2c86a25 100644
    );
  }
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index a094579..6549450 100644
+index a094579..8b6f85f 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
 @@ -45,7 +45,9 @@ import {
@@ -603,15 +603,20 @@ index a094579..6549450 100644
    type PlayerBack,
    type PlayerEngine,
    type PipWindow,
-@@ -76,6 +78,7 @@ export function PlayerSection() {
-       {android && <LeavingCard />}
+@@ -73,9 +75,11 @@ export function PlayerSection() {
+       {!host.play && <PlayerCard />}
+       {!host.play && <StartingCard />}
+       {!host.play && <StreamingCard />}
+-      {android && <LeavingCard />}
++      {/* The iOS app follows both, as the Android app does. */}
++      {(android || host.name === 'ios-app') && <LeavingCard />}
        <ControlsCard />
        <VideoCard />
 +      {host.name === 'ios-app' && <LiveRewindCard />}
        {host.name === 'desktop' && (
          <SettingsCard name="mpv" title="mpv">
            <SettingsRow
-@@ -286,7 +289,8 @@ function PlayerCard() {
+@@ -286,7 +290,8 @@ function PlayerCard() {
            onValueChange={(v) => setQuality(Number(v))}
          />
        )}
@@ -621,7 +626,7 @@ index a094579..6549450 100644
          <Select
            label={t`Cache size`}
            help={t`How much of the video the player holds in memory: ahead, to ride out a slow connection, and behind, to seek back at once. Automatic sizes it from this device's memory.`}
-@@ -354,6 +358,31 @@ function LeavingCard() {
+@@ -354,6 +359,31 @@ function LeavingCard() {
    );
  }
  
@@ -653,7 +658,7 @@ index a094579..6549450 100644
  function ControlsCard() {
    const [seekStep, setSeekStep] = useSetting(settings.controls.seekStep);
    const [volumeStep, setVolumeStep] = useSetting(settings.controls.volumeStep);
-@@ -395,6 +424,7 @@ function ControlsCard() {
+@@ -395,6 +425,7 @@ function ControlsCard() {
          onValueChange={(v) => setHoldRate(Number(v))}
        />
        {!currentHost().tv && <GestureSettings />}
@@ -661,7 +666,7 @@ index a094579..6549450 100644
        <Switch
          side="right"
          label={t`Show the time`}
-@@ -413,6 +443,36 @@ function ControlsCard() {
+@@ -413,6 +444,36 @@ function ControlsCard() {
    );
  }
  
@@ -698,7 +703,7 @@ index a094579..6549450 100644
  function VideoCard() {
    const host = currentHost();
    const shell = !!shellHost();
-@@ -424,6 +484,9 @@ function VideoCard() {
+@@ -424,6 +485,9 @@ function VideoCard() {
      settings.video.hardwareDecoding
    );
    const [dolbyVision, setDolbyVision] = useSetting(settings.video.dolbyVision);
@@ -708,7 +713,7 @@ index a094579..6549450 100644
    const [upscaling, setUpscaling] = useSetting(settings.video.upscaling);
    const [superResolution, setSuperResolution] = useSetting(
      settings.video.superResolution
-@@ -463,6 +526,15 @@ function VideoCard() {
+@@ -463,6 +527,15 @@ function VideoCard() {
            onValueChange={setDolbyVision}
          />
        )}

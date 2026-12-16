@@ -24,6 +24,13 @@ final class PlayerChannel {
     /// The style the page chose, which the Picture in Picture window's captions follow.
     var subtitleLook: SubtitleLook { overlay.look }
 
+    /// The page's Picture in Picture switch for leaving the app: whether the window opens by itself.
+    var leavingChanged: (_ pictureInPicture: Bool) -> Void = { _ in }
+    /// Whether the Picture in Picture window has the video, or is taking it.
+    var inPictureInPicture: () -> Bool = { false }
+    /// The page's Play in the background: the sound goes on with the app away or the screen off.
+    private var playsInBackground = false
+
     /// The window's own close button pauses, as other apps' do.
     func pauseFromPictureInPicture() { change(["paused": true]) }
 
@@ -422,6 +429,16 @@ final class PlayerChannel {
 
     private func wentAway() {
         away = hasMedia ? (Date(), engine.currentTime) : nil
+        // Leaving pauses, as in the Android app, unless the Picture in Picture window takes the
+        // video or Play in the background is on. The window starts as the app leaves, so it's
+        // looked for a moment later.
+        guard hasMedia, !playsInBackground else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.hasMedia, !self.playsInBackground, !self.inPictureInPicture(),
+                  UIApplication.shared.applicationState != .active, self.engine.state == .playing else { return }
+            AppLog.info("player", "left the app: paused, as Play in the background is off")
+            self.change(["paused": true])
+        }
     }
 
     /// Back in the app. A paused title, or a playing one the engine doesn't keep for its sound, is
@@ -990,7 +1007,13 @@ final class PlayerChannel {
             if let on = JSON.flag(message["upscaling"]) { setUpscaling(on) }
             if let minutes = JSON.number(message["liveRewindMinutes"]) { liveRewindMinutes = max(minutes, 0) }
         case "now-playing":
-            nowPlaying.setItem(message["item"] as? [String: Any])
+            let item = message["item"] as? [String: Any]
+            nowPlaying.setItem(item)
+            // Settings > Player > Leaving the app, as the Android app reads them.
+            if let item {
+                playsInBackground = JSON.flag(item["background"]) == true
+                leavingChanged(JSON.flag(item["pip"]) != false)
+            }
         default:
             return false
         }
