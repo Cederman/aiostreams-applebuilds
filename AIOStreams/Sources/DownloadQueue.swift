@@ -75,7 +75,12 @@ final class DownloadQueue: NSObject {
     private nonisolated let failures = Failures()
     private var speeds: [String: (since: TimeInterval, from: Int64, value: Int64)] = [:]
     private var expensive = false
+    /// The network is mobile data or a hotspot, not just Wi-Fi in Low Data Mode: a held download waits for Wi-Fi.
+    private var metered = false
     private var restored = false
+    /// The first network report has come: until then nothing starts, as a Wi-Fi-only download started on
+    /// mobile data before it would sit at 0 B.
+    private var networkKnown = false
     private let monitor = NWPathMonitor()
     private var timer: Timer?
     private let small: URLSession = {
@@ -115,8 +120,16 @@ final class DownloadQueue: NSObject {
         }
         for i in saved.jobs.indices where saved.jobs[i].state == .downloading { saved.jobs[i].state = .queued }
         monitor.pathUpdateHandler = { [weak self] path in
-            let costly = path.isExpensive || path.isConstrained
-            Task { @MainActor in self?.networkChanged(expensive: costly) }
+            // Mobile data with no Wi-Fi counts too: behind some VPNs the path reads as the tunnel, not
+            // expensive, and a Wi-Fi-only download started there sat at 0 B, as iOS kept it off cellular.
+            let kinds = path.availableInterfaces.map(\.type)
+            let cellularOnly = kinds.contains(.cellular) && !kinds.contains(.wifi) && !kinds.contains(.wiredEthernet)
+            let metered = path.isExpensive || cellularOnly
+            let costly = metered || path.isConstrained
+            let names = kinds.map { "\($0)" }.joined(separator: ", ")
+            AppLog.info("downloads", "network: \(path.status), interfaces [\(names)], expensive \(path.isExpensive), "
+                + "Low Data Mode \(path.isConstrained); Only on Wi-Fi holds downloads: \(costly)")
+            Task { @MainActor in self?.networkChanged(expensive: costly, metered: metered) }
         }
         monitor.start(queue: DispatchQueue(label: "downloads.network"))
         // Transfers a previous launch started may still be running in the background.
@@ -242,9 +255,12 @@ final class DownloadQueue: NSObject {
         !saved.wifiOnly || saved.cellular.contains(id)
     }
 
-    private func networkChanged(expensive costly: Bool) {
-        guard costly != expensive else { return }
+    private func networkChanged(expensive costly: Bool, metered: Bool) {
+        let first = !networkKnown
+        networkKnown = true
+        guard first || costly != expensive || metered != self.metered else { return }
         expensive = costly
+        self.metered = metered
         changed()
     }
 
@@ -261,7 +277,7 @@ final class DownloadQueue: NSObject {
 
     /// Starts what may run, holds what may not, saves the queue and tells the page.
     private func changed() {
-        if restored {
+        if restored && networkKnown {
             for (id, _) in running where !mayRun(id) {
                 stop(id, keepingResume: true)
                 if let i = index(id) { saved.jobs[i].state = .queued }
@@ -449,6 +465,11 @@ final class DownloadQueue: NSObject {
                 "total": job.total.map { $0 as Any } ?? NSNull(),
                 "error": JSON.orNull(job.error),
             ]
+            // Held by Only on Wi-Fi while the phone is on mobile data: the page says "Waiting for Wi-Fi"
+            // rather than "Waiting", or a transfer's bare progress with no speed.
+            if job.state == .queued || job.state == .downloading, metered, !mayRun(job.spec.id) {
+                entry["waitingFor"] = "wifi"
+            }
             if job.state == .done {
                 let placed = job.spec.files.compactMap { file -> (String, URL)? in
                     guard file.kind != "image", let url = try? DownloadPlaces.place(folder, file.path) else { return nil }

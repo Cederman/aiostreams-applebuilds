@@ -1,3 +1,26 @@
+diff --git a/packages/web/src/app/downloads/page.tsx b/packages/web/src/app/downloads/page.tsx
+index c8dd0ea..e214710 100644
+--- a/packages/web/src/app/downloads/page.tsx
++++ b/packages/web/src/app/downloads/page.tsx
+@@ -53,6 +53,8 @@ function status(download: Download, speed: number | undefined): string {
+     case 'needs-version':
+       return t`No version was found to match. Pick one.`;
+     case 'queued':
++      if (download.waitingFor === 'wifi')
++        return bytes ? t`Waiting for Wi-Fi · ${of}` : t`Waiting for Wi-Fi`;
+       return bytes ? t`Waiting · ${of}` : t`Waiting`;
+     case 'paused':
+       return t`Paused · ${of}`;
+@@ -63,6 +65,9 @@ function status(download: Download, speed: number | undefined): string {
+     case 'sent':
+       return t`In the app's downloads`;
+     case 'downloading':
++      // A transfer the app holds for Wi-Fi says so, rather than 0 B with no speed.
++      if (download.waitingFor === 'wifi')
++        return bytes ? t`Waiting for Wi-Fi · ${of}` : t`Waiting for Wi-Fi`;
+       return speed ? `${of} · ${formatSpeed(speed)}` : of;
+   }
+ }
 diff --git a/packages/web/src/app/live-tv/_components/guide.tsx b/packages/web/src/app/live-tv/_components/guide.tsx
 index 9b72db6..48de8a9 100644
 --- a/packages/web/src/app/live-tv/_components/guide.tsx
@@ -1882,7 +1905,7 @@ index 623fec5..42ee5b4 100644
    if (!db) return null;
    const tx = db.transaction([ENTRIES, BODIES]);
 diff --git a/packages/web/src/lib/downloads/index.ts b/packages/web/src/lib/downloads/index.ts
-index 025e866..6397e93 100644
+index 025e866..2804de6 100644
 --- a/packages/web/src/lib/downloads/index.ts
 +++ b/packages/web/src/lib/downloads/index.ts
 @@ -1,7 +1,11 @@
@@ -1931,7 +1954,20 @@ index 025e866..6397e93 100644
  export type { Download, DownloadState, DownloadsHost } from './types';
  export { useDownloadFolder, useDownloadList, useDownloadSpeeds } from './store';
  
-@@ -445,6 +475,7 @@ export function useDownloadRunner(paused: boolean): void {
+@@ -371,10 +401,12 @@ function onHostEvent(event: HostEvent, readded: Set<string>, paused: boolean) {
+         total: job.total ?? undefined,
+         error: job.error ?? undefined,
+         local,
++        waitingFor: job.waitingFor ?? undefined,
+       };
+       if (
+         patch.state !== d.state ||
+         patch.error !== d.error ||
++        patch.waitingFor !== d.waitingFor ||
+         local?.video !== d.local?.video ||
+         (patch.state !== 'downloading' && patch.bytes !== d.bytes)
+       )
+@@ -445,6 +477,7 @@ export function useDownloadRunner(paused: boolean): void {
    }, [paused, ready, host]);
  
    const resolve = useLatest(async (download: Download) => {
@@ -1939,7 +1975,7 @@ index 025e866..6397e93 100644
      try {
        const info = await requestPlaybackInfo(
          client,
-@@ -479,6 +510,12 @@ export function useDownloadRunner(paused: boolean): void {
+@@ -479,6 +512,12 @@ export function useDownloadRunner(paused: boolean): void {
          );
          return;
        }
@@ -1952,6 +1988,27 @@ index 025e866..6397e93 100644
        updateDownloads([
          {
            id: download.id,
+diff --git a/packages/web/src/lib/downloads/types.ts b/packages/web/src/lib/downloads/types.ts
+index 6b73df9..a15b1ce 100644
+--- a/packages/web/src/lib/downloads/types.ts
++++ b/packages/web/src/lib/downloads/types.ts
+@@ -60,6 +60,8 @@ export interface Download {
+   subtitleStreams?: number[];
+   /** Where the host saved the video and subtitles, once done. */
+   local?: { video: string; subtitles: string[] };
++  /** The host holds it until there's Wi-Fi: Only on Wi-Fi is on and the device is on mobile data. */
++  waitingFor?: 'wifi';
+   addedAt: number;
+ }
+ 
+@@ -75,6 +77,7 @@ export type HostEvent =
+         error: string | null;
+         video?: string | null;
+         subtitles?: string[];
++        waitingFor?: 'wifi' | null;
+       }[];
+     }
+   | {
 diff --git a/packages/web/src/lib/hosts/index.ts b/packages/web/src/lib/hosts/index.ts
 index d489b66..126c813 100644
 --- a/packages/web/src/lib/hosts/index.ts
@@ -2650,10 +2707,10 @@ index c5c15db..5bcb4b6 100644
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299f..c142efe 100644
+index 094299f..5d1e92b 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6507,3 +6507,67 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6507,3 +6507,75 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2721,11 +2778,19 @@ index 094299f..c142efe 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "يفتح المشغّل على السطوع الذي ضبطته فيه آخر مرة، بدلًا من سطوع الشاشة نفسه. ولا يزال الخروج من المشغّل يعيد سطوع الشاشة كما كان."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "في انتظار شبكة Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "في انتظار شبكة Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b9..43f43bb 100644
+index 82a98b9..bf76898 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6490,3 +6490,67 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6490,3 +6490,75 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2793,11 +2858,19 @@ index 82a98b9..43f43bb 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Der Player öffnet mit der Helligkeit, die du zuletzt in ihm eingestellt hast, statt mit der des Bildschirms. Beim Verlassen des Players kehrt die Helligkeit des Bildschirms weiterhin zurück."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Wartet auf WLAN"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Wartet auf WLAN · {of}"
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d..4e64b95 100644
+index f1e1b4d..64cd644 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6417,3 +6417,67 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6417,3 +6417,75 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -2865,11 +2938,19 @@ index f1e1b4d..4e64b95 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Η αναπαραγωγή ανοίγει με τη φωτεινότητα που όρισες τελευταία σε αυτήν, αντί για αυτή της οθόνης. Όταν φεύγεις από την αναπαραγωγή, η φωτεινότητα της οθόνης επανέρχεται όπως πριν."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Αναμονή για Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Αναμονή για Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f..22a5546 100644
+index 99f411f..1889990 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6648,3 +6648,67 @@ msgstr "Your watch history and totals."
+@@ -6648,3 +6648,75 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -2937,11 +3018,19 @@ index 99f411f..22a5546 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Waiting for Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Waiting for Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae..72226ff 100644
+index ad0d3ae..eddb8f5 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6511,3 +6511,67 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6511,3 +6511,75 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3009,11 +3098,19 @@ index ad0d3ae..72226ff 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "El reproductor se abre con el brillo que elegiste en él la última vez, en lugar del de la pantalla. Al salir del reproductor, la pantalla sigue recuperando su brillo."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Esperando Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Esperando Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e..54c18c5 100644
+index 669cd7e..768e839 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6563,3 +6563,67 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6563,3 +6563,75 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3081,11 +3178,19 @@ index 669cd7e..54c18c5 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Le lecteur s’ouvre à la luminosité que vous y avez réglée en dernier, plutôt qu’à celle de l’écran. En quittant le lecteur, l’écran retrouve toujours sa luminosité."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "En attente du Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "En attente du Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be3..3dd52a7 100644
+index 1ee6be3..c6010b1 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6530,3 +6530,67 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6530,3 +6530,75 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3153,11 +3258,19 @@ index 1ee6be3..3dd52a7 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Pemutar terbuka dengan kecerahan yang terakhir Anda atur di dalamnya, bukan kecerahan layar. Keluar dari pemutar tetap mengembalikan kecerahan layar."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Menunggu Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Menunggu Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7d..da360a0 100644
+index 6832d7d..f60b8c2 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6412,3 +6412,67 @@ msgstr "Cronologia di visione e totali."
+@@ -6412,3 +6412,75 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3225,11 +3338,19 @@ index 6832d7d..da360a0 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Il player si apre con la luminosità impostata l’ultima volta al suo interno, invece di quella dello schermo. Uscendo dal player, lo schermo torna comunque alla sua luminosità."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "In attesa del Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "In attesa del Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e..5582912 100644
+index 6d5004e..197484b 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6412,3 +6412,67 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6412,3 +6412,75 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3297,11 +3418,19 @@ index 6d5004e..5582912 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Pemain dibuka pada kecerahan yang terakhir anda tetapkan di dalamnya, bukan kecerahan skrin. Keluar daripada pemain tetap mengembalikan kecerahan skrin."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Menunggu Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Menunggu Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658..f888b69 100644
+index 7aa5658..1db7bec 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6417,3 +6417,67 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6417,3 +6417,75 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -3369,11 +3498,19 @@ index 7aa5658..f888b69 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Odtwarzacz otwiera się z jasnością ostatnio w nim ustawioną, a nie z jasnością ekranu. Wyjście z odtwarzacza nadal przywraca jasność ekranu."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Oczekiwanie na Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Oczekiwanie na Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index c610f06..b2cbe99 100644
+index c610f06..762578c 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6412,3 +6412,67 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6412,3 +6412,75 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -3441,11 +3578,19 @@ index c610f06..b2cbe99 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "O player abre com o brilho que você definiu nele por último, em vez do brilho da tela. Sair do player continua devolvendo o brilho da tela."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Aguardando Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Aguardando Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda..e178601 100644
+index 5379dda..cd69d42 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6549,3 +6549,67 @@ msgstr "O seu histórico e totais."
+@@ -6549,3 +6549,75 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3513,11 +3658,19 @@ index 5379dda..e178601 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "O leitor abre com o brilho que definiu nele por último, em vez do brilho do ecrã. Sair do leitor continua a repor o brilho do ecrã."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "À espera de Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "À espera de Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362..2636ae4 100644
+index bf57362..51cd4d5 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6507,3 +6507,67 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6507,3 +6507,75 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3585,11 +3738,19 @@ index bf57362..2636ae4 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Playerul se deschide la luminozitatea setată ultima dată în el, nu la cea a ecranului. La ieșirea din player, ecranul își recapătă în continuare luminozitatea."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Se așteaptă Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Se așteaptă Wi-Fi · {of}"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694..d1e70cc 100644
+index b8b8694..cd7c751 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6559,3 +6559,67 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6559,3 +6559,75 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3657,11 +3818,19 @@ index b8b8694..d1e70cc 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "Oynatıcı, ekranın kendi parlaklığı yerine en son onun içinde ayarladığınız parlaklıkla açılır. Oynatıcıdan çıkınca ekranın parlaklığı yine geri gelir."
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "Wi-Fi bekleniyor"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "Wi-Fi bekleniyor · {of}"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2..a287337 100644
+index f881ae2..9bcca75 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6568,3 +6568,67 @@ msgstr "你的观看历史和统计数据。"
+@@ -6568,3 +6568,75 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3729,6 +3898,14 @@ index f881ae2..a287337 100644
 +#: src/app/settings/player.tsx
 +msgid "The player opens at the brightness you last set in it, rather than the screen's own. Leaving the player still puts the screen's brightness back."
 +msgstr "播放器以你上次在其中设置的亮度打开，而不是屏幕本身的亮度。离开播放器时，屏幕亮度仍会恢复。"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi"
++msgstr "等待 Wi-Fi"
++
++#: src/app/downloads/page.tsx
++msgid "Waiting for Wi-Fi · {of}"
++msgstr "等待 Wi-Fi · {of}"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 44d50a3..2558214 100644
 --- a/packages/web/src/styles.css
