@@ -114,6 +114,17 @@ final class DownloadStatus: NSObject {
     /// The downloads the card has shown, by ID: it ends as done only if all of them finished, not when the
     /// last was paused or cancelled, which iOS would show as complete.
     private var covered: Set<String> = []
+    /// When the card's bytes last went up, and how many there were then.
+    private var lastMoved: Date?
+    private var lastBytes: Int64 = 0
+    /**
+     * Stop on the card cancels these downloads (DownloadQueue). iOS calls the same handler for Stop and
+     * for ending a card itself, but in practice ends one itself for showing no progress (Apple DTS,
+     * developer forums thread 818623), so a card that ends while bytes are moving was stopped.
+     */
+    var onStop: (([String]) -> Void)?
+    /// Bytes moved this recently means the downloads were running when the card ended.
+    private static let movingWithin: TimeInterval = 10
 
     /**
      * Downloads started from a tap: the card is asked for now, as iOS only grants it for work the
@@ -170,8 +181,18 @@ final class DownloadStatus: NSObject {
         // session, only the card stops. (iOS doesn't say which of the two ended it.)
         task.expirationHandler = { [weak self] in
             Task { @MainActor in
-                AppLog.info("downloads", "progress card ended by iOS or cancelled; downloads go on")
-                self?.endTask(success: false)
+                guard let self else { return }
+                let moving = self.lastMoved.map { Date().timeIntervalSince($0) < Self.movingWithin } ?? false
+                if moving, !self.covered.isEmpty {
+                    let ids = Array(self.covered)
+                    AppLog.info("downloads", "progress card stopped while downloading; cancelling \(ids.count)")
+                    // Ended as done, as Apple suggests for a cancel, so iOS shows no failure.
+                    self.endTask(success: true)
+                    self.onStop?(ids)
+                } else {
+                    AppLog.info("downloads", "progress card ended with nothing moving (iOS, or Stop while paused); downloads stay")
+                    self.endTask(success: false)
+                }
             }
         }
         AppLog.info("downloads", "progress card shown")
@@ -184,6 +205,8 @@ final class DownloadStatus: NSObject {
     func update(ids: [String], titles: [String], bytes: Int64, total: Int64) {
         guard #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask else { return }
         covered.formUnion(ids)
+        if bytes > lastBytes { lastMoved = Date() }
+        lastBytes = bytes
         task.progress.totalUnitCount = max(total, bytes, 1)
         task.progress.completedUnitCount = bytes
         guard !titles.isEmpty else { return }
@@ -237,6 +260,8 @@ final class DownloadStatus: NSObject {
         task = nil
         taskID = nil
         covered = []
+        lastMoved = nil
+        lastBytes = 0
     }
 
     /**

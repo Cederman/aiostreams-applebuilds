@@ -1905,7 +1905,7 @@ index 623fec5..42ee5b4 100644
    if (!db) return null;
    const tx = db.transaction([ENTRIES, BODIES]);
 diff --git a/packages/web/src/lib/downloads/index.ts b/packages/web/src/lib/downloads/index.ts
-index 025e866..2804de6 100644
+index 025e866..e2136c6 100644
 --- a/packages/web/src/lib/downloads/index.ts
 +++ b/packages/web/src/lib/downloads/index.ts
 @@ -1,7 +1,11 @@
@@ -1954,7 +1954,25 @@ index 025e866..2804de6 100644
  export type { Download, DownloadState, DownloadsHost } from './types';
  export { useDownloadFolder, useDownloadList, useDownloadSpeeds } from './store';
  
-@@ -371,10 +401,12 @@ function onHostEvent(event: HostEvent, readded: Set<string>, paused: boolean) {
+@@ -355,6 +385,17 @@ function onHostEvent(event: HostEvent, readded: Set<string>, paused: boolean) {
+     setProgress(event.id, event.bytes, event.total ?? undefined, event.speed);
+     return;
+   }
++  if (event.type === 'removed') {
++    // Cancelled by the app (Stop on iOS's progress card): gone here too, files included, and not
++    // added back as lost when its next state leaves them out.
++    event.ids.forEach((id) => readded.add(id));
++    const ids = new Set(event.ids);
++    removeDownloads(
++      allDownloads().filter((d) => ids.has(d.id)),
++      true
++    );
++    return;
++  }
+   setFolder(event.folder);
+   const reported = new Map(event.jobs.map((j) => [j.id, j]));
+   const changes: { id: string; patch: Partial<Download> }[] = [];
+@@ -371,10 +412,12 @@ function onHostEvent(event: HostEvent, readded: Set<string>, paused: boolean) {
          total: job.total ?? undefined,
          error: job.error ?? undefined,
          local,
@@ -1967,7 +1985,7 @@ index 025e866..2804de6 100644
          local?.video !== d.local?.video ||
          (patch.state !== 'downloading' && patch.bytes !== d.bytes)
        )
-@@ -445,6 +477,7 @@ export function useDownloadRunner(paused: boolean): void {
+@@ -445,6 +488,7 @@ export function useDownloadRunner(paused: boolean): void {
    }, [paused, ready, host]);
  
    const resolve = useLatest(async (download: Download) => {
@@ -1975,7 +1993,7 @@ index 025e866..2804de6 100644
      try {
        const info = await requestPlaybackInfo(
          client,
-@@ -479,6 +512,12 @@ export function useDownloadRunner(paused: boolean): void {
+@@ -479,6 +523,12 @@ export function useDownloadRunner(paused: boolean): void {
          );
          return;
        }
@@ -1989,7 +2007,7 @@ index 025e866..2804de6 100644
          {
            id: download.id,
 diff --git a/packages/web/src/lib/downloads/types.ts b/packages/web/src/lib/downloads/types.ts
-index 6b73df9..a15b1ce 100644
+index 6b73df9..6655f6d 100644
 --- a/packages/web/src/lib/downloads/types.ts
 +++ b/packages/web/src/lib/downloads/types.ts
 @@ -60,6 +60,8 @@ export interface Download {
@@ -2009,6 +2027,17 @@ index 6b73df9..a15b1ce 100644
        }[];
      }
    | {
+@@ -83,7 +86,9 @@ export type HostEvent =
+       bytes: number;
+       total: number | null;
+       speed: number;
+-    };
++    }
++  /** The host cancelled these itself, as when they were stopped from iOS's progress card. */
++  | { type: 'removed'; ids: string[] };
+ 
+ /** An app that fetches files for the page and keeps them on the device. */
+ export interface DownloadsHost {
 diff --git a/packages/web/src/lib/hosts/index.ts b/packages/web/src/lib/hosts/index.ts
 index d489b66..126c813 100644
 --- a/packages/web/src/lib/hosts/index.ts
@@ -2028,7 +2057,7 @@ index d489b66..126c813 100644
    levels?: {
      read(): Promise<{ volume: number; brightness: number }>;
 diff --git a/packages/web/src/lib/hosts/shell/bridge.ts b/packages/web/src/lib/hosts/shell/bridge.ts
-index d5d6f40..d1e821b 100644
+index d5d6f40..31b767a 100644
 --- a/packages/web/src/lib/hosts/shell/bridge.ts
 +++ b/packages/web/src/lib/hosts/shell/bridge.ts
 @@ -54,6 +54,8 @@ export type ShellMessage =
@@ -2053,7 +2082,15 @@ index d5d6f40..d1e821b 100644
    | { type: 'pip'; value: boolean }
    /** A tap on the small video, a drag of it starting, where it is as it drags, or where it let go, in the page's pixels. */
    | { type: 'player-frame'; event: 'tap' | 'grabbed' }
-@@ -219,7 +225,7 @@ export type MediaKey =
+@@ -188,6 +194,7 @@ export type ShellMessage =
+       total: number | null;
+       speed: number;
+     }
++  | { type: 'download-removed'; ids: string[] }
+   | { type: 'stream-ready'; id: string; url: string }
+   | { type: 'stream-files'; id: string; files: FileChoice[] }
+   | { type: 'stream-problem'; id: string; problem: string }
+@@ -219,7 +226,7 @@ export type MediaKey =
  interface ShellBridge {
    protocol: number;
    version: string;
@@ -2062,7 +2099,7 @@ index d5d6f40..d1e821b 100644
    platform: string;
    /** The Android app on a TV. */
    tv?: boolean;
-@@ -235,6 +241,12 @@ interface ShellBridge {
+@@ -235,6 +242,12 @@ interface ShellBridge {
    usenet?: boolean;
    /** The app's player opens video files on the device by their path. */
    files?: boolean;
@@ -2075,6 +2112,18 @@ index d5d6f40..d1e821b 100644
    /** The app sends a controller's buttons as `gamepad` messages. */
    gamepadButtons?: boolean;
    /** The system's 12- or 24-hour clock, where the app can tell. */
+diff --git a/packages/web/src/lib/hosts/shell/downloads.ts b/packages/web/src/lib/hosts/shell/downloads.ts
+index c901441..95073b4 100644
+--- a/packages/web/src/lib/hosts/shell/downloads.ts
++++ b/packages/web/src/lib/hosts/shell/downloads.ts
+@@ -28,5 +28,7 @@ export const shellDownloads: DownloadsHost = {
+           total: m.total,
+           speed: m.speed,
+         });
++      else if (m.type === 'download-removed')
++        listener({ type: 'removed', ids: m.ids });
+     }) ?? (() => {}),
+ };
 diff --git a/packages/web/src/lib/hosts/shell/index.ts b/packages/web/src/lib/hosts/shell/index.ts
 index 6910077..3fe54d0 100644
 --- a/packages/web/src/lib/hosts/shell/index.ts

@@ -55,6 +55,9 @@ final class DownloadQueue: NSObject {
         /// Downloads that may use a cellular network while `wifiOnly` holds the rest.
         var cellular: [String] = []
         var jobs: [Job] = []
+        /// Downloads cancelled by Stop on iOS's progress card, so a page that missed being told and adds
+        /// them back as lost is told again instead. Optional, so a queue saved before it still loads.
+        var cancelledByCard: [String]? = nil
     }
 
     /// Messages for the page.
@@ -117,6 +120,7 @@ final class DownloadQueue: NSObject {
         try? FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
         stateFile = support.appendingPathComponent("downloads.json")
         super.init()
+        DownloadStatus.shared.onStop = { [weak self] ids in self?.cancelFromCard(ids) }
         if let data = try? Data(contentsOf: stateFile),
            let loaded = try? JSONDecoder().decode(Saved.self, from: data) {
             saved = loaded
@@ -201,7 +205,9 @@ final class DownloadQueue: NSObject {
         guard let raw = value, JSONSerialization.isValidJSONObject(raw),
               let data = try? JSONSerialization.data(withJSONObject: raw),
               let specs = try? JSONDecoder().decode([Spec].self, from: data) else { return }
-        for spec in specs where !saved.jobs.contains(where: { $0.spec.id == spec.id }) {
+        let cancelled = specs.map(\.id).filter { (saved.cancelledByCard ?? []).contains($0) }
+        if !cancelled.isEmpty { send?(["type": "download-removed", "ids": cancelled]) }
+        for spec in specs where !saved.jobs.contains(where: { $0.spec.id == spec.id }) && !cancelled.contains(spec.id) {
             do {
                 try check(spec)
                 saved.jobs.append(Job(spec: spec))
@@ -258,6 +264,19 @@ final class DownloadQueue: NSObject {
         stop(id, keepingResume: true)
         saved.jobs[i].state = .paused
         changed()
+    }
+
+    /**
+     * Stop on iOS's progress card: the downloads it showed that haven't finished are cancelled, files and
+     * all. The page is told first (`download-removed`, web/ios-host.patch), or the state that follows
+     * would leave them out and the page would add them back as lost.
+     */
+    private func cancelFromCard(_ ids: [String]) {
+        let open = ids.filter { id in index(id).map { saved.jobs[$0].state != .done } ?? false }
+        guard !open.isEmpty else { return }
+        saved.cancelledByCard = Array(((saved.cancelledByCard ?? []) + open).suffix(50))
+        send?(["type": "download-removed", "ids": open])
+        for id in open { remove(id, files: true) }
     }
 
     private func remove(_ id: String, files: Bool) {
