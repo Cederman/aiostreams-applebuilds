@@ -23,8 +23,8 @@ import PackageDescription
 let package = Package(
     name: "AetherEngineFeatures",
     platforms: [
-        .iOS(.v18),
-        .tvOS(.v18),
+        .iOS("17.4"),
+        .tvOS("17.4"),
     ],
     products: [
         .library(name: "AetherEngineFeatures", targets: ["AetherEngineFeatures"]),

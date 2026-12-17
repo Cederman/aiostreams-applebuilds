@@ -13,7 +13,7 @@ IPA is sideloaded.
 
 ## Installing
 
-Needs an Apple TV on tvOS 18 or later. The IPA is unsigned, so a sideloading tool that handles
+Needs an Apple TV on tvOS 17.4 or later. The IPA is unsigned, so a sideloading tool that handles
 Apple TV signs it with your own Apple ID before installing it; with a free Apple ID the signature
 lasts 7 days, with a paid developer account a year.
 
@@ -1000,11 +1000,11 @@ Each CI build's `CFBundleVersion` is the workflow's run number, for the app and 
 extension alike, so every build installs as a newer one than the last; the pack step fails if the two
 differ. The engine's prebuilt FFmpeg frameworks come with `MinimumOSVersion` 26.0 in their
 Info.plists, though their binaries are built for tvOS 16, and tvOS checks every bundle's as the app
-installs, so the pack step gives them the app's 18.0 and fails if any bundle asks for a newer tvOS
+installs, so the pack step gives them the app's minimum (17.4) and fails if any bundle asks for a newer tvOS
 than the app. 1.1.0's frameworks still said 26.0, so it didn't install below tvOS 26.
 
 On a Mac with Xcode 27 (AetherEngine supports no older one), [XcodeGen](https://github.com/yonaskolb/XcodeGen),
-Node 22+ and [rustup](https://rustup.rs), for tvOS 18 or later:
+Node 22+ and [rustup](https://rustup.rs), for tvOS 17.4 or later:
 
 ```sh
 bash scripts/fetch-web.sh       # clones AIOStreams into .build/ and builds the web app into WebBuild

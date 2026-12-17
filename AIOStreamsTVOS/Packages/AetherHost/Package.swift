@@ -53,7 +53,7 @@ import PackageDescription
  */
 let package = Package(
     name: "AetherHost",
-    platforms: [.tvOS(.v18)],
+    platforms: [.tvOS("17.4")],
     products: [
         .library(name: "AetherHost", targets: ["AetherHost"]),
     ],
