@@ -948,10 +948,10 @@ index 5c1e0be..c9295d0 100644
          'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(0.25rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-out will-change-transform data-[away]:translate-y-full',
 diff --git a/packages/web/src/components/shell/nav/native-bar.ts b/packages/web/src/components/shell/nav/native-bar.ts
 new file mode 100644
-index 0000000..4b65fbc
+index 0000000..4e3e076
 --- /dev/null
 +++ b/packages/web/src/components/shell/nav/native-bar.ts
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,175 @@
 +import React from 'react';
 +import { appBridge } from '@/lib/hosts/shell/bridge';
 +import { settings, useSetting } from '@/lib/settings';
@@ -972,15 +972,21 @@ index 0000000..4b65fbc
 +
 +const pictures = new Map<string, string | null>();
 +
++/** A web address the app can load itself, for a picture the page can't copy. */
++const remote = (src: string): string | null =>
++  /^https?:/i.test(src) ? src : null;
++
 +/**
 + * The avatar as a small image the app can draw, since it may come from the
-+ * page's own cache under an address only the page can read.
++ * page's own cache under an address only the page can read. A picture from
++ * another site, as the server's with saved artwork off, can't be copied from
++ * the page: its address goes instead, and the app loads it.
 + */
 +function picture(tab: HTMLElement): string | null {
 +  const img = tab.querySelector('img');
 +  const src = img?.currentSrc || img?.src;
 +  if (!img || !src || !img.complete || !img.naturalWidth) return null;
-+  if (pictures.has(src)) return pictures.get(src) ?? null;
++  if (pictures.has(src)) return pictures.get(src) ?? remote(src);
 +  let made: string | null = null;
 +  try {
 +    const size = 96;
@@ -998,7 +1004,7 @@ index 0000000..4b65fbc
 +    // A picture from another site without leave to read it: the initial instead.
 +  }
 +  pictures.set(src, made);
-+  return made;
++  return made ?? remote(src);
 +}
 +
 +/** Whether the bar, or anything around it, is in the middle of an animation. */
