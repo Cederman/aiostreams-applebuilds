@@ -251,15 +251,28 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
 
     /**
      * To the Home screen once the window shows, as pressing Home would (`suspendApp`), so the window
-     * floats over it rather than over the page's empty player. Asked again if the app is still in
-     * front, as the window can still be settling, three times at most. Coming back to the app, or
+     * floats over it rather than over the page's empty player. Tried again while the app is still in
+     * front or settling, five times at most, 0.8 s apart. Coming back to the app, or
      * the window's button, brings the video back (`didBecomeActive`, `restoreUserInterface…`).
      */
     private func leaveApp(attempt: Int = 1) {
-        guard active, UIApplication.shared.applicationState == .active else { return }
-        AppLog.info("pip", "to the Home screen (try \(attempt))")
-        suspendApp()
-        guard attempt < 3 else { return }
+        // The app's own record of the window, not the controller's: one made for the button a moment
+        // before could still say inactive here, and the app stayed in front (Picture in Picture off
+        // under Leaving the app, iOS 27.3).
+        guard wasActive else {
+            AppLog.info("pip", "not to the Home screen: the window closed")
+            return
+        }
+        let state = UIApplication.shared.applicationState
+        guard state != .background else { return }
+        if state == .active {
+            AppLog.info("pip", "to the Home screen (try \(attempt))")
+            suspendApp()
+        } else {
+            // Inactive while the window settles: waited out rather than given up on.
+            AppLog.info("pip", "to the Home screen: the app is still settling (try \(attempt)), waiting")
+        }
+        guard attempt < 5 else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             MainActor.assumeIsolated { self?.leaveApp(attempt: attempt + 1) }
         }
