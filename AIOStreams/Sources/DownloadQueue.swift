@@ -211,11 +211,20 @@ final class DownloadQueue: NSObject {
         startedByTap()
     }
 
-    /// The person started or resumed downloads: the notification prompt the first time, and iOS's
-    /// progress card while they run (DownloadStatus).
+    /// The person started or resumed downloads: the notification prompt the first time, whether or not
+    /// one can start yet (held for Wi-Fi, say), and iOS's progress card once one runs (DownloadStatus).
     private func startedByTap() {
-        guard let first = saved.jobs.first(where: { $0.state == .downloading }) else { return }
         DownloadStatus.shared.askForNotifications()
+        cardIfRunning()
+    }
+
+    /// iOS's progress card, for downloads running with the app on screen: as they're started, and as
+    /// held ones start (Wi-Fi back) while the person is in the app.
+    private func cardIfRunning() {
+        guard let first = saved.jobs.first(where: { $0.state == .downloading }) else {
+            AppLog.info("downloads", "progress card: not yet, nothing is downloading")
+            return
+        }
         DownloadStatus.shared.downloadsStarted(title: first.spec.title)
     }
 
@@ -296,10 +305,13 @@ final class DownloadQueue: NSObject {
                 if let i = index(id) { saved.jobs[i].state = .queued }
             }
             var free = saved.concurrent - running.count
+            var started = false
             for job in saved.jobs where free > 0 && job.state == .queued && running[job.spec.id] == nil && mayRun(job.spec.id) {
                 start(job.spec.id)
                 free -= 1
+                started = true
             }
+            if started, UIApplication.shared.applicationState == .active { cardIfRunning() }
         }
         save()
         send?(stateMessage())

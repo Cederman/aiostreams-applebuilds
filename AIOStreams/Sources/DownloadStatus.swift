@@ -24,7 +24,11 @@ final class DownloadStatus: NSObject {
     func askForNotifications() {
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { settings in
-            guard settings.authorizationStatus == .notDetermined else { return }
+            guard settings.authorizationStatus == .notDetermined else {
+                AppLog.info("downloads", "notifications: already decided (\(settings.authorizationStatus.rawValue)), not asking")
+                return
+            }
+            AppLog.info("downloads", "notifications: asking")
             center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
                 AppLog.info("downloads", "notifications \(granted ? "allowed" : "refused")")
             }
@@ -113,9 +117,19 @@ final class DownloadStatus: NSObject {
      * person just started with the app on screen. One card covers the whole queue.
      */
     func downloadsStarted(title: String) {
-        guard #available(iOS 26.0, *) else { return }
-        guard taskID == nil, UIApplication.shared.applicationState == .active,
-              let id = Self.newTaskID() else { return }
+        guard #available(iOS 26.0, *) else {
+            AppLog.info("downloads", "progress card: needs iOS 26")
+            return
+        }
+        guard taskID == nil else { return }
+        guard UIApplication.shared.applicationState == .active else {
+            AppLog.info("downloads", "progress card: not asked, the app isn't on screen")
+            return
+        }
+        guard let id = Self.newTaskID() else {
+            AppLog.warn("downloads", "progress card: no `.downloads.*` pattern in BGTaskSchedulerPermittedIdentifiers")
+            return
+        }
         // A handler for this one ID: a handler for the wildcard isn't matched to the IDs it covers
         // (Apple developer forums, thread 799126), and the same ID can't be registered twice.
         let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { task in
@@ -132,8 +146,13 @@ final class DownloadStatus: NSObject {
         do {
             try BGTaskScheduler.shared.submit(request)
             taskID = id
+            AppLog.info("downloads", "progress card: asked for \(id)")
         } catch {
-            AppLog.warn("downloads", "progress card: \(error.localizedDescription)")
+            // notPermitted (3) here usually means the ID doesn't start with the bundle ID, as after a
+            // sideloading tool renamed the bundle.
+            let code = (error as NSError).code
+            AppLog.warn("downloads", "progress card: iOS refused \(id) (code \(code), bundle "
+                + "\(Bundle.main.bundleIdentifier ?? "?")): \(error.localizedDescription)")
         }
     }
 
