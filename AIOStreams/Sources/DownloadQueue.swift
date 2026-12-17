@@ -82,6 +82,9 @@ final class DownloadQueue: NSObject {
     /// Cancels by iOS in a row with no bytes between, by download: past `systemCancelLimit` it fails, so a
     /// download iOS keeps cancelling says so instead of going back in the queue for ever.
     private var systemCancels: [String: Int] = [:]
+    /// Downloads resumed from resume data whose rule the app changed, until bytes arrive: if iOS fails one,
+    /// it starts over by itself rather than show as failed.
+    private var rewrittenResume: Set<String> = []
     private static let systemCancelLimit = 3
     /// A transfer's own failure (an HTTP error, a file that would not move), noted by the delegate
     /// before its completion arrives; locked, as the two callbacks reach the queue in either order.
@@ -433,6 +436,7 @@ final class DownloadQueue: NSObject {
             } else if let ruled = Self.resumeData(data, cellular: cellular) {
                 AppLog.info("downloads", "download \(id): resuming from \(Self.resumeOffset(data).map { "\($0)" } ?? "?") bytes in, "
                     + "mobile data \(cellular ? "allowed" : "not allowed")")
+                rewrittenResume.insert(id)
                 task = session.downloadTask(withResumeData: ruled)
             } else {
                 AppLog.warn("downloads", "download \(id): couldn't set the mobile data rule in its resume data; starting over")
@@ -479,49 +483,6 @@ final class DownloadQueue: NSObject {
         return reader.decodeObject(forKey: rootKey(data))
     }
 
-    /**
-     * A saved request in resume data. Decoded as any object first, then securely as a request: on iOS 27.3
-     * the first gave nothing back for them, for a reason `requestProblem` logs.
-     */
-    private nonisolated static func unarchiveRequest(_ data: Data) -> NSURLRequest? {
-        if let request = unarchive(data) as? NSURLRequest { return request }
-        guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
-        reader.requiresSecureCoding = true
-        reader.decodingFailurePolicy = .setErrorAndReturn
-        defer { reader.finishDecoding() }
-        return reader.decodeObject(of: [NSURLRequest.self, NSMutableURLRequest.self], forKey: rootKey(data)) as? NSURLRequest
-    }
-
-    /// Why a saved request won't decode, for the log: the decoders' errors, and the classes its archive names.
-    private nonisolated static func requestProblem(_ data: Data) -> String {
-        var errors: [String] = []
-        for secure in [false, true] {
-            guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { continue }
-            reader.requiresSecureCoding = secure
-            reader.decodingFailurePolicy = .setErrorAndReturn
-            let object = secure
-                ? reader.decodeObject(of: [NSURLRequest.self, NSMutableURLRequest.self], forKey: rootKey(data))
-                : reader.decodeObject(forKey: rootKey(data))
-            errors.append("\(secure ? "secure" : "plain"): \(object.map { "\(type(of: $0))" } ?? "nothing")"
-                + (reader.error.map { ", \(($0 as NSError).domain) \(($0 as NSError).code) \(($0 as NSError).userInfo[NSDebugDescriptionErrorKey] ?? "")" } ?? ""))
-            reader.finishDecoding()
-        }
-        let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)
-        let objects = (plist as? [String: Any])?["$objects"] as? [Any] ?? []
-        let classes = objects.compactMap { ($0 as? [String: Any])?["$classname"] as? String }
-        let fields = objects.compactMap { $0 as? [String: Any] }.filter { $0["$class"] != nil }
-            .flatMap { $0.keys }.filter { $0 != "$class" }
-        return "\(errors.joined(separator: "; ")); classes [\(classes.joined(separator: ", "))]; fields [\(Set(fields).sorted().joined(separator: ", "))]"
-    }
-
-    /// `object` as a keyed archive with its root under `key`, as the archive it came from had it.
-    private nonisolated static func archive(_ object: Any, key: String) -> Data {
-        let writer = NSKeyedArchiver(requiringSecureCoding: false)
-        writer.encode(object, forKey: key)
-        writer.finishEncoding()
-        return writer.encodedData
-    }
-
     /// Resume data's dictionary, in either form, or nil.
     private nonisolated static func readResume(_ data: Data) -> (dictionary: NSMutableDictionary, form: ResumeForm)? {
         var format = PropertyListSerialization.PropertyListFormat.binary
@@ -546,43 +507,76 @@ final class DownloadQueue: NSObject {
     }
 
     /**
-     * `data` with its saved requests set to `cellular`, or nil if it can't be read. Resume data is a
-     * dictionary (a keyed archive of one, or a plain property list: `ResumeForm`) whose current and
-     * original requests are keyed archives of `NSURLRequest`; URLSession has no other way to change a
-     * resumed task's request.
+     * `data` with its saved requests' mobile data flags set to `cellular`, or nil. Edited in place: the
+     * archives are read as property lists and only those flags change. Decoding a saved request and
+     * archiving it again did change its rule, but on iOS 27.3 the resumed transfer then failed at once
+     * with -3003 (cannot write to file), as the round trip lost something iOS keeps in it. URLSession has
+     * no other way to change a resumed task's request.
      */
     private nonisolated static func resumeData(_ data: Data, cellular: Bool) -> Data? {
-        guard let (resume, form) = readResume(data) else {
+        var format = PropertyListSerialization.PropertyListFormat.binary
+        guard let outer = try? PropertyListSerialization.propertyList(
+            from: data, options: .mutableContainersAndLeaves, format: &format) as? NSMutableDictionary
+        else {
             AppLog.warn("downloads", "resume data unread: \(describeResume(data))")
             return nil
         }
-        var changed = 0
-        for key in ["NSURLSessionResumeCurrentRequest", "NSURLSessionResumeOriginalRequest"] {
-            guard let archived = resume[key] as? Data,
-                  let request = unarchiveRequest(archived)?.mutableCopy() as? NSMutableURLRequest
-            else {
-                if let value = resume[key] {
-                    let inner = (value as? Data).map { requestProblem($0) }
-                    AppLog.warn("downloads", "resume data: \(key) unread (\(type(of: value))): \(inner ?? "not data")")
-                }
-                continue
-            }
-            request.allowsCellularAccess = cellular
-            request.allowsExpensiveNetworkAccess = cellular
-            request.allowsConstrainedNetworkAccess = cellular
-            resume[key] = archive(request, key: rootKey(archived))
-            changed += 1
+        var flags: Set<String> = []
+        var requests = 0
+        var unknown: Set<String> = []
+        /// A saved request's archive with its flags set, counting what it found.
+        func patch(_ value: Any) -> Data? {
+            guard let archived = value as? Data, let (edited, found, fields) = patchedRequest(archived, cellular: cellular)
+            else { return nil }
+            requests += 1
+            if found.isEmpty { unknown.formUnion(fields) } else { flags.formUnion(found) }
+            return found.isEmpty ? nil : edited
         }
-        guard changed > 0 else {
-            AppLog.warn("downloads", "resume data has no request to change: \(describeResume(data))")
+        if let objects = outer["$objects"] as? NSMutableArray {
+            // A keyed archive: the saved requests are data among its objects.
+            for i in 0..<objects.count { if let edited = patch(objects[i]) { objects[i] = edited } }
+        } else {
+            // A plain property list: they're under their keys.
+            for key in ["NSURLSessionResumeCurrentRequest", "NSURLSessionResumeOriginalRequest"] {
+                if let value = outer[key], let edited = patch(value) { outer[key] = edited }
+            }
+        }
+        guard !flags.isEmpty else {
+            AppLog.warn("downloads", "resume data: \(requests) saved requests, no mobile data flag found; their fields: "
+                + "[\(unknown.sorted().joined(separator: ", "))]")
             return nil
         }
-        switch form {
-        case .archive(let key):
-            return archive(resume, key: key)
-        case .plist(let format):
-            return try? PropertyListSerialization.data(fromPropertyList: resume, format: format, options: 0)
+        AppLog.info("downloads", "resume data: set \(flags.sorted().joined(separator: ", ")) in \(requests) saved requests")
+        return try? PropertyListSerialization.data(fromPropertyList: outer, format: format, options: 0)
+    }
+
+    /**
+     * A saved request's keyed archive with every stored flag named for mobile data (cellular, expensive,
+     * constrained) set to `cellular`, the names it set, and all its field names; nil if it isn't a keyed
+     * archive of a request.
+     */
+    private nonisolated static func patchedRequest(_ data: Data, cellular: Bool) -> (Data, Set<String>, Set<String>)? {
+        var format = PropertyListSerialization.PropertyListFormat.binary
+        guard let plist = try? PropertyListSerialization.propertyList(
+                  from: data, options: .mutableContainersAndLeaves, format: &format) as? NSMutableDictionary,
+              plist["$archiver"] != nil, let objects = plist["$objects"] as? NSMutableArray else { return nil }
+        let classes = objects.compactMap { ($0 as? NSDictionary)?["$classname"] as? String }
+        guard classes.contains(where: { $0.contains("URLRequest") }) else { return nil }
+        var found: Set<String> = []
+        var fields: Set<String> = []
+        for case let object as NSMutableDictionary in objects {
+            for case let key as String in object.allKeys where !key.hasPrefix("$") {
+                fields.insert(key)
+                let name = key.lowercased()
+                guard name.contains("cellular") || name.contains("expensive") || name.contains("constrained"),
+                      object[key] is NSNumber else { continue }
+                object[key] = NSNumber(value: cellular)
+                found.insert(key)
+            }
         }
+        guard let edited = try? PropertyListSerialization.data(fromPropertyList: plist, format: format, options: 0)
+        else { return nil }
+        return (edited, found, fields)
     }
 
     /// Cancels a running transfer on purpose, keeping what it fetched to resume from.
@@ -590,6 +584,7 @@ final class DownloadQueue: NSObject {
         extras.removeValue(forKey: id)?.cancel()
         guard let task = running.removeValue(forKey: id) else { return }
         stopping.insert(id)
+        rewrittenResume.remove(id)
         speeds[id] = nil
         if keepingResume {
             let file = resumeFile(id)
@@ -689,6 +684,7 @@ final class DownloadQueue: NSObject {
     private func progress(_ id: String, written: Int64, expected: Int64) {
         guard let i = index(id), saved.jobs[i].state == .downloading else { return }
         systemCancels[id] = nil
+        rewrittenResume.remove(id)
         saved.jobs[i].bytes = saved.jobs[i].finished + written
         if expected > 0 { saved.jobs[i].total = saved.jobs[i].finished + expected }
     }
@@ -856,6 +852,15 @@ extension DownloadQueue: URLSessionDownloadDelegate {
             // News of an older transfer, as one iOS cancelled before a relaunch: a newer one runs already.
             if let current = self.running[id], current.taskIdentifier != finished { return }
             if let resume { try? resume.write(to: self.resumeFile(id), options: .atomic) }
+            // iOS refused resume data whose rule the app changed (as -3003 did on iOS 27.3): it starts over.
+            if self.rewrittenResume.remove(id) != nil, message != nil, code != NSURLErrorCancelled {
+                AppLog.warn("downloads", "download \(id): iOS refused the changed resume data (\(message ?? "?")); starting over")
+                try? FileManager.default.removeItem(at: self.resumeFile(id))
+                self.running[id] = nil
+                if let i = self.index(id) { self.saved.jobs[i].state = .queued }
+                self.changed()
+                return
+            }
             // iOS cancelled it, not the app (its own cancels are in `stopping`) and not for anything wrong
             // with the download: a force quit, background refresh turned off, iOS short of resources, or a
             // reinstall, as an AltStore refresh, which may give no reason. Back in the queue, to resume from
