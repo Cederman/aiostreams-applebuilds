@@ -76,8 +76,8 @@ final class DownloadStatus: NSObject {
                 posting = .invalid
             }
         }
-        // With the app on screen the page shows it, and a finish plays its haptic.
-        guard UIApplication.shared.applicationState != .active else { return }
+        // Posted with the app on screen too, which shows it as a banner (`willPresent`): the page may be
+        // on anything but the downloads list, and Prime Video does the same.
         if !done.isEmpty {
             let title = done.count == 1
                 ? String(localized: "Downloaded")
@@ -351,6 +351,16 @@ final class DownloadStatus: NSObject {
 // MARK: - Taps on a download notification
 
 extension DownloadStatus: UNUserNotificationCenterDelegate {
+    /// A download notification shows as a banner with the app open too; any other keeps iOS's default.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let downloads = notification.request.content.threadIdentifier == "downloads"
+        completionHandler(downloads ? [.banner, .list, .sound] : [])
+    }
+
     /// A tap on a "Downloaded" or "Download failed" notification opens the downloads page.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
