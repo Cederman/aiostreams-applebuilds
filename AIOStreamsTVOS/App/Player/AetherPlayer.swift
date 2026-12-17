@@ -623,7 +623,8 @@ final class AetherPlayer {
             let host = URL(string: request.url)?.host ?? "no host"
             let place = request.framed ? "in a box" : "on the whole screen"
             let route = request.playsOnAVPlayer ? "on AVPlayer from its own address" : "through the engine"
-            EngineLogBook.note("[trailer] player: loading from \(host), \(place), \(route)")
+            let spot = request.trailerSpot.map { " (\($0))" } ?? ""
+            EngineLogBook.note("[trailer] player\(spot): loading from \(host), \(place), \(route)")
         }
         // TrueHD, DTS and DTS-HD can't leave an Apple TV as a bitstream, so they're decoded and reach
         // the receiver as multichannel PCM, up to 7.1, as Infuse plays them: TrueHD Atmos and DTS:X
@@ -1214,7 +1215,8 @@ final class AetherPlayer {
             let host = current.flatMap { URL(string: $0.url)?.host } ?? "no host"
             let kind = info.map { "\($0.kind.rawValue)" } ?? "no kind"
             let code = status.map { ", HTTP \($0)" } ?? ""
-            EngineLogBook.note("[trailer] player: failed from \(host): \(error.prefix(200)) (\(kind)\(code))")
+            let spot = current?.trailerSpot.map { " (\($0))" } ?? ""
+            EngineLogBook.note("[trailer] player\(spot): failed from \(host): \(error.prefix(200)) (\(kind)\(code))")
         }
         holdingForLink = false
         AudioOutput.stopPrimer(after: 0)

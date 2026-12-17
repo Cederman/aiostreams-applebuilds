@@ -375,7 +375,8 @@ start by itself. Its lines come from three places:
 | The home hero | Lines start `home hero`, or `home hero (follows focus)` where the hero shows the card with focus. Why it waits: a trailer plays only for a title you went to (left, right, a dot, or coming up into the hero), not for the one it opens on, and only while it has focus. |
 | Title pages | Lines start `title page`. Why one waits: the title lists no trailer, it already played this visit, or it starts after 4 s without a press at the top of the page. |
 | Cards | Lines start `card`. Each card's wait and start. These go to a **Card trailer log** of their own, so scrolling a row doesn't push the hero's and title pages' lines out. |
-| The app | Each YouTube lookup, client by client, with its time, and each load and failure in the player, with the host. |
+| The app | Each YouTube lookup, client by client, with its time, and each load and failure in the player, with the host and where it plays (the page sends that with the load). |
+| Stuck | A trailer that hasn't shown 8 s after it started loading: whether it opened, had a first frame, and was waiting for data. |
 
 Trailers don't all come from YouTube: a server's own trailer files and other sites' links show by their host.
 Addresses in these lines keep only their host, and keys and tokens (Jellyfin's `api_key`) are removed, as the report can be sent to a phone.
@@ -513,7 +514,7 @@ again.
   | Top Shelf list | The last list the page sent: titles, style, one row or two, whether it saved. |
   | Top Shelf pictures | Each kind's count by https or http, hosts, and how many carry a key in the address. tvOS fetches the pictures itself, so one it can't reach shows blank. Addresses aren't shown. |
   | Top Shelf picture check | After a new list saves, the app fetches the first picture the Top Shelf would draw and notes the answer (HTTP status, type, size, or the error). One that fails here fails for tvOS too; one that loads here can still be refused to tvOS, as over http. |
-  | Top Shelf log | Each list the page sent and where it was saved, timed. |
+  | Top Shelf log | Dated, and kept across launches: each list the page sent (how many to resume and next up), or why it sent none (a row that didn't load, or a page that can't send one), where the app saved it, the picture check, and a change of row-title language. |
 
   If tvOS never asks, restart the Apple TV once after installing.
 - The extension needs a profile of its own, for an App ID under the app's with the same App Group.

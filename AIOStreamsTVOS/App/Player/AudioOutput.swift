@@ -434,16 +434,30 @@ enum EngineLogBook {
         return text
     }
 
-    /// The Top Shelf's lines, timed: each list the page sent, and whether the app saved it (TopShelf.swift).
-    private static var topShelf: [String] = []
-    private static let keptTopShelf = 30
+    /**
+     * The Top Shelf's lines, dated: each list the page sent or why it sent none, whether the app saved it,
+     * and the picture check (TopShelf.swift). Kept across launches, as the report is taken after opening
+     * the app, which starts the other logs empty.
+     */
+    private static var topShelf: [String] = UserDefaults.standard.stringArray(forKey: topShelfKey) ?? []
+    private static let keptTopShelf = 40
+    private static let topShelfKey = "aiostreams.topShelfLog"
+
+    private static let dayClock: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "d MMM HH:mm:ss"
+        return format
+    }()
 
     private static func keepTopShelf(_ line: String) {
-        let stamped = "\(Self.clock.string(from: Date())) \(line.prefix(500))"
+        let stamped = "\(Self.dayClock.string(from: Date())) \(line.prefix(500))"
         lock.lock()
         topShelf.append(stamped)
         if topShelf.count > keptTopShelf { topShelf.removeFirst(topShelf.count - keptTopShelf) }
+        let kept = topShelf
         lock.unlock()
+        UserDefaults.standard.set(kept, forKey: topShelfKey)
     }
 
     static var recentTopShelf: [String] {
