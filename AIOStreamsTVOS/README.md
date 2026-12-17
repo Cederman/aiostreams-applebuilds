@@ -866,6 +866,9 @@ Back behaviour and the bundled-player path. It also means:
   position from the page's thread every frame, so any long task there, such as a row's cards
   mounting, stalled it. `NATIVE_SCROLLS` in `App/Web/BridgeScript.swift` set to `false` goes back to
   the page's easing. Rows across keep their eased layers.
+- Up and Down scroll a popover that holds only text, such as a biography's or an overview's **More**.
+  Focus stays on **More** as it opens, outside the popover, so the step scrolled nothing before
+  (`patches/web/0163-tvos-text-popover-scrolls-with-up-and-down.patch`).
 - The home page's library rows start loading a screen before they come into view, and add their
   cards only once a scroll has stopped, or after 0.7 seconds of a held key
   (`patches/web/0016-tvos-home-rows-draw-between-scrolls.patch`), rather than all twenty at once in
