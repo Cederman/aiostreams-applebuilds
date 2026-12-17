@@ -70,6 +70,9 @@ final class DownloadQueue: NSObject {
     private var extras: [String: Task<Void, Never>] = [:]
     /// Tasks cancelled on purpose (pause, a network change, removal), not failed.
     private var stopping: Set<String> = []
+    /// Stopped transfers whose resume data iOS hasn't handed over yet: they don't start again until it has,
+    /// or they'd start over from nothing and the late resume data would go stale.
+    private var awaitingResume: Set<String> = []
     /// A transfer's own failure (an HTTP error, a file that would not move), noted by the delegate
     /// before its completion arrives; locked, as the two callbacks reach the queue in either order.
     private nonisolated let failures = Failures()
@@ -260,6 +263,7 @@ final class DownloadQueue: NSObject {
     private func remove(_ id: String, files: Bool) {
         guard let i = index(id) else { return }
         let job = saved.jobs.remove(at: i)
+        awaitingResume.remove(id)
         stop(id, keepingResume: false)
         try? FileManager.default.removeItem(at: resumeFile(id))
         saved.cellular.removeAll { $0 == id }
@@ -306,7 +310,8 @@ final class DownloadQueue: NSObject {
             }
             var free = saved.concurrent - running.count
             var started = false
-            for job in saved.jobs where free > 0 && job.state == .queued && running[job.spec.id] == nil && mayRun(job.spec.id) {
+            for job in saved.jobs where free > 0 && job.state == .queued && running[job.spec.id] == nil
+                && !awaitingResume.contains(job.spec.id) && mayRun(job.spec.id) {
                 start(job.spec.id)
                 free -= 1
                 started = true
@@ -385,13 +390,54 @@ final class DownloadQueue: NSObject {
         let task: URLSessionDownloadTask
         if let data = try? Data(contentsOf: resumeFile(id)) {
             try? FileManager.default.removeItem(at: resumeFile(id))
-            task = session.downloadTask(withResumeData: data)
+            // Resume data carries the request it was made with, mobile data rule included, and a task made
+            // from it ignores `request`: a download stopped on Wi-Fi with Only on Wi-Fi on stayed off mobile
+            // data after the setting was turned off, and sat waiting. The rule is set again in it; resume
+            // data that can't be read that way starts over rather than wait.
+            if let ruled = Self.resumeData(data, cellular: cellular) {
+                task = session.downloadTask(withResumeData: ruled)
+            } else {
+                AppLog.warn("downloads", "download \(id): couldn't set the mobile data rule in its resume data; starting over")
+                task = session.downloadTask(with: request)
+            }
         } else {
             task = session.downloadTask(with: request)
         }
         task.taskDescription = "\(id)#\(position)"
         running[id] = task
         task.resume()
+    }
+
+    /**
+     * `data` with its saved requests set to `cellular`, or nil if it can't be read. Resume data is a keyed
+     * archive of a dictionary whose current and original requests are keyed archives of `NSURLRequest`
+     * themselves; URLSession has no other way to change a resumed task's request.
+     */
+    private nonisolated static func resumeData(_ data: Data, cellular: Bool) -> Data? {
+        func unarchive(_ data: Data) -> Any? {
+            guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+            // The app's own resume data, written by URLSession.
+            reader.requiresSecureCoding = false
+            defer { reader.finishDecoding() }
+            return reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
+        }
+        guard let root = unarchive(data) as? NSDictionary,
+              let resume = root.mutableCopy() as? NSMutableDictionary else { return nil }
+        var changed = 0
+        for key in ["NSURLSessionResumeCurrentRequest", "NSURLSessionResumeOriginalRequest"] {
+            guard let archived = resume[key] as? Data,
+                  let request = (unarchive(archived) as? NSURLRequest)?.mutableCopy() as? NSMutableURLRequest
+            else { continue }
+            request.allowsCellularAccess = cellular
+            request.allowsExpensiveNetworkAccess = cellular
+            request.allowsConstrainedNetworkAccess = cellular
+            guard let rewritten = try? NSKeyedArchiver.archivedData(withRootObject: request, requiringSecureCoding: false)
+            else { return nil }
+            resume[key] = rewritten
+            changed += 1
+        }
+        guard changed > 0 else { return nil }
+        return try? NSKeyedArchiver.archivedData(withRootObject: resume, requiringSecureCoding: false)
     }
 
     /// Cancels a running transfer on purpose, keeping what it fetched to resume from.
@@ -402,7 +448,15 @@ final class DownloadQueue: NSObject {
         speeds[id] = nil
         if keepingResume {
             let file = resumeFile(id)
-            task.cancel(byProducingResumeData: { data in try? data?.write(to: file, options: .atomic) })
+            awaitingResume.insert(id)
+            task.cancel(byProducingResumeData: { data in
+                Task { @MainActor in
+                    // Not for a download removed meanwhile, which would leave the file behind.
+                    guard self.awaitingResume.remove(id) != nil, self.index(id) != nil else { return }
+                    try? data?.write(to: file, options: .atomic)
+                    self.changed()
+                }
+            })
         } else {
             task.cancel()
         }
@@ -522,8 +576,9 @@ final class DownloadQueue: NSObject {
             timer = nil
         }
         if !busy {
-            let unfinished = saved.jobs.contains { $0.state == .queued || $0.state == .failed }
-            DownloadStatus.shared.downloadsStopped(allDone: !unfinished)
+            // Done only for downloads that finished: a pause or a cancel isn't, though nothing is left to run.
+            let done = Set(saved.jobs.filter { $0.state == .done }.map(\.spec.id))
+            DownloadStatus.shared.downloadsStopped(done: done)
         }
     }
 
@@ -544,8 +599,10 @@ final class DownloadQueue: NSObject {
         }
         // iOS's progress card: everything downloading or waiting to, as one bar.
         let active = saved.jobs.filter { $0.state == .downloading || $0.state == .queued }
+        let downloading = active.filter { $0.state == .downloading }
         DownloadStatus.shared.update(
-            titles: active.filter { $0.state == .downloading }.map(\.spec.title),
+            ids: downloading.map(\.spec.id),
+            titles: downloading.map(\.spec.title),
             bytes: active.reduce(0) { $0 + $1.bytes },
             total: active.reduce(0) { $0 + ($1.total ?? $1.bytes) })
     }

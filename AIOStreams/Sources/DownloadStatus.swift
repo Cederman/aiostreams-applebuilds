@@ -111,6 +111,9 @@ final class DownloadStatus: NSObject {
     private var task: AnyObject?
     /// The request's identifier while it's submitted and hasn't started, or has.
     private var taskID: String?
+    /// The downloads the card has shown, by ID: it ends as done only if all of them finished, not when the
+    /// last was paused or cancelled, which iOS would show as complete.
+    private var covered: Set<String> = []
 
     /**
      * Downloads started from a tap: the card is asked for now, as iOS only grants it for work the
@@ -178,8 +181,9 @@ final class DownloadStatus: NSObject {
      * The queue's progress: what's downloading or waiting to, as one bar. Called with the page's
      * progress reports, about twice a second while something downloads.
      */
-    func update(titles: [String], bytes: Int64, total: Int64) {
+    func update(ids: [String], titles: [String], bytes: Int64, total: Int64) {
         guard #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask else { return }
+        covered.formUnion(ids)
         task.progress.totalUnitCount = max(total, bytes, 1)
         task.progress.completedUnitCount = bytes
         guard !titles.isEmpty else { return }
@@ -194,9 +198,10 @@ final class DownloadStatus: NSObject {
     }
 
     /// Nothing is downloading any more: the card goes, or the request is withdrawn if it never started.
-    func downloadsStopped(allDone: Bool) {
+    /// It ends as done only if every download it showed is among `done`.
+    func downloadsStopped(done: Set<String>) {
         guard #available(iOS 26.0, *) else { return }
-        endTask(success: allDone)
+        endTask(success: !covered.isEmpty && covered.isSubset(of: done))
     }
 
     @available(iOS 26.0, *)
@@ -209,6 +214,7 @@ final class DownloadStatus: NSObject {
         }
         task = nil
         taskID = nil
+        covered = []
     }
 
     /**
