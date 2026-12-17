@@ -606,8 +606,18 @@ final class DownloadQueue: NSObject {
                 } else if let to = uids.first(where: { $0.index < objects.count && sameValue(objects[$0.index], target) }) {
                     object[slot.key] = to.uid
                     found.insert("allowsCellularAccess")
+                } else if target is NSNumber || target is NSString, let uid = makeReference(objects.count) {
+                    // None held here: the value is added, and the slot pointed at it.
+                    objects.add(target)
+                    object[slot.key] = uid
+                    found.insert("allowsCellularAccess")
+                } else {
+                    AppLog.warn("downloads", "resume data: \(slot.key) is \(type(of: objects[at])) \(objects[at]); "
+                        + "wanted \(type(of: target)) \(target), none to point at")
                 }
             }
+        } else {
+            AppLog.warn("downloads", "resume data: no slot for allowsCellularAccess found in a made-up request")
         }
         guard let edited = try? PropertyListSerialization.data(fromPropertyList: plist, format: format, options: 0)
         else { return nil }
@@ -647,6 +657,26 @@ final class DownloadQueue: NSObject {
         }
         return nil
     }()
+
+    /**
+     * An archive reference to object `index`. There's no public way to make one, so it's read out of a
+     * binary property list holding just it, an array of one reference, built here by the published format.
+     */
+    private nonisolated static func makeReference(_ index: Int) -> Any? {
+        guard index >= 0, index <= Int(UInt32.max) else { return nil }
+        var bytes = Array("bplist00".utf8)
+        bytes += [0xA1, 0x01]  // object 0, at 8: an array of 1, holding object 1
+        bytes += [0x83] + withUnsafeBytes(of: UInt32(index).bigEndian, Array.init)  // object 1, at 10: a 4-byte reference
+        let table = bytes.count
+        bytes += [0x08, 0x0A]  // where the two objects start
+        bytes += [UInt8](repeating: 0, count: 6) + [1, 1]  // trailer: offset and reference sizes
+        bytes += withUnsafeBytes(of: UInt64(2).bigEndian, Array.init)  // objects
+        bytes += withUnsafeBytes(of: UInt64(0).bigEndian, Array.init)  // the top object
+        bytes += withUnsafeBytes(of: UInt64(table).bigEndian, Array.init)  // where the offset table starts
+        let list = try? PropertyListSerialization.propertyList(from: Data(bytes), options: [], format: nil) as? [Any]
+        guard let reference = list?.first, uidIndex(reference) == index else { return nil }
+        return reference
+    }
 
     /// The object index an archive reference points at, or nil if `value` isn't one.
     private nonisolated static func uidIndex(_ value: Any) -> Int? {
