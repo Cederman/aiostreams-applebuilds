@@ -76,6 +76,10 @@ final class DownloadQueue: NSObject {
     /// Stopped transfers whose resume data iOS hasn't handed over yet: they don't start again until it has,
     /// or they'd start over from nothing and the late resume data would go stale.
     private var awaitingResume: Set<String> = []
+    /// Cancels by iOS in a row with no bytes between, by download: past `systemCancelLimit` it fails, so a
+    /// download iOS keeps cancelling says so instead of going back in the queue for ever.
+    private var systemCancels: [String: Int] = [:]
+    private static let systemCancelLimit = 3
     /// A transfer's own failure (an HTTP error, a file that would not move), noted by the delegate
     /// before its completion arrives; locked, as the two callbacks reach the queue in either order.
     private nonisolated let failures = Failures()
@@ -632,6 +636,7 @@ final class DownloadQueue: NSObject {
 
     private func progress(_ id: String, written: Int64, expected: Int64) {
         guard let i = index(id), saved.jobs[i].state == .downloading else { return }
+        systemCancels[id] = nil
         saved.jobs[i].bytes = saved.jobs[i].finished + written
         if expected > 0 { saved.jobs[i].total = saved.jobs[i].finished + expected }
     }
@@ -804,6 +809,13 @@ extension DownloadQueue: URLSessionDownloadDelegate {
             // reinstall, as an AltStore refresh, which may give no reason. Back in the queue, to resume from
             // its resume data, rather than failed ("cancelled") and waiting for Retry.
             if reason != nil || code == NSURLErrorCancelled {
+                let count = (self.systemCancels[id] ?? 0) + 1
+                self.systemCancels[id] = count
+                if count >= Self.systemCancelLimit {
+                    self.systemCancels[id] = nil
+                    return self.fail(id, "iOS cancelled this download \(count) times in a row with no progress"
+                        + (reason.map { " (reason \($0))" } ?? ""))
+                }
                 self.running[id] = nil
                 self.speeds[id] = nil
                 if let i = self.index(id), [.downloading, .queued].contains(self.saved.jobs[i].state) {
