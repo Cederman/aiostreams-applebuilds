@@ -38,12 +38,20 @@ final class Haptics {
     private var played: [String: CFTimeInterval] = [:]
     private var lastAny: CFTimeInterval = 0
 
-    /// The generators, made for the view the page is in, as iOS 17.5 has them made.
+    /// The generators, made for the view the page is in, as iOS 17.5 has them made; on 17.4, the
+    /// older kind, which plays the same.
     func attach(to view: UIView) {
-        light = UIImpactFeedbackGenerator(style: .light, view: view)
-        soft = UIImpactFeedbackGenerator(style: .soft, view: view)
-        medium = UIImpactFeedbackGenerator(style: .medium, view: view)
-        notification = UINotificationFeedbackGenerator(view: view)
+        if #available(iOS 17.5, *) {
+            light = UIImpactFeedbackGenerator(style: .light, view: view)
+            soft = UIImpactFeedbackGenerator(style: .soft, view: view)
+            medium = UIImpactFeedbackGenerator(style: .medium, view: view)
+            notification = UINotificationFeedbackGenerator(view: view)
+        } else {
+            light = UIImpactFeedbackGenerator(style: .light)
+            soft = UIImpactFeedbackGenerator(style: .soft)
+            medium = UIImpactFeedbackGenerator(style: .medium)
+            notification = UINotificationFeedbackGenerator()
+        }
     }
 
     /// Readies the engine as a touch starts, so what the touch leads to plays without a lag.
