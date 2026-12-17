@@ -479,6 +479,41 @@ final class DownloadQueue: NSObject {
         return reader.decodeObject(forKey: rootKey(data))
     }
 
+    /**
+     * A saved request in resume data. Decoded as any object first, then securely as a request: on iOS 27.3
+     * the first gave nothing back for them, for a reason `requestProblem` logs.
+     */
+    private nonisolated static func unarchiveRequest(_ data: Data) -> NSURLRequest? {
+        if let request = unarchive(data) as? NSURLRequest { return request }
+        guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+        reader.requiresSecureCoding = true
+        reader.decodingFailurePolicy = .setErrorAndReturn
+        defer { reader.finishDecoding() }
+        return reader.decodeObject(of: [NSURLRequest.self, NSMutableURLRequest.self], forKey: rootKey(data)) as? NSURLRequest
+    }
+
+    /// Why a saved request won't decode, for the log: the decoders' errors, and the classes its archive names.
+    private nonisolated static func requestProblem(_ data: Data) -> String {
+        var errors: [String] = []
+        for secure in [false, true] {
+            guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { continue }
+            reader.requiresSecureCoding = secure
+            reader.decodingFailurePolicy = .setErrorAndReturn
+            let object = secure
+                ? reader.decodeObject(of: [NSURLRequest.self, NSMutableURLRequest.self], forKey: rootKey(data))
+                : reader.decodeObject(forKey: rootKey(data))
+            errors.append("\(secure ? "secure" : "plain"): \(object.map { "\(type(of: $0))" } ?? "nothing")"
+                + (reader.error.map { ", \(($0 as NSError).domain) \(($0 as NSError).code) \(($0 as NSError).userInfo[NSDebugDescriptionErrorKey] ?? "")" } ?? ""))
+            reader.finishDecoding()
+        }
+        let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+        let objects = (plist as? [String: Any])?["$objects"] as? [Any] ?? []
+        let classes = objects.compactMap { ($0 as? [String: Any])?["$classname"] as? String }
+        let fields = objects.compactMap { $0 as? [String: Any] }.filter { $0["$class"] != nil }
+            .flatMap { $0.keys }.filter { $0 != "$class" }
+        return "\(errors.joined(separator: "; ")); classes [\(classes.joined(separator: ", "))]; fields [\(Set(fields).sorted().joined(separator: ", "))]"
+    }
+
     /// `object` as a keyed archive with its root under `key`, as the archive it came from had it.
     private nonisolated static func archive(_ object: Any, key: String) -> Data {
         let writer = NSKeyedArchiver(requiringSecureCoding: false)
@@ -524,10 +559,10 @@ final class DownloadQueue: NSObject {
         var changed = 0
         for key in ["NSURLSessionResumeCurrentRequest", "NSURLSessionResumeOriginalRequest"] {
             guard let archived = resume[key] as? Data,
-                  let request = (unarchive(archived) as? NSURLRequest)?.mutableCopy() as? NSMutableURLRequest
+                  let request = unarchiveRequest(archived)?.mutableCopy() as? NSMutableURLRequest
             else {
                 if let value = resume[key] {
-                    let inner = (value as? Data).map { "\(describeResume($0)); decodes as \(unarchive($0).map { "\(type(of: $0))" } ?? "nothing")" }
+                    let inner = (value as? Data).map { requestProblem($0) }
                     AppLog.warn("downloads", "resume data: \(key) unread (\(type(of: value))): \(inner ?? "not data")")
                 }
                 continue
