@@ -593,6 +593,22 @@ final class DownloadQueue: NSObject {
                 found.insert(key)
             }
         }
+        // allowsCellularAccess has no field of its own: it's a numbered slot of the request's properties
+        // (`__nsurlrequest_proto_prop_obj_9` on iOS 27.3) pointing at a stored true or false. The slot is
+        // pointed at a value of the rule asked for that the archive already holds for another property.
+        if let slot = cellularSlot {
+            let target = cellular ? slot.allowed : slot.denied
+            let uids = archiveReferences(objects)
+            for case let object as NSMutableDictionary in objects {
+                guard let current = object[slot.key], let at = uidIndex(current), at < objects.count else { continue }
+                if sameValue(objects[at], target) {
+                    found.insert("allowsCellularAccess")
+                } else if let to = uids.first(where: { $0.index < objects.count && sameValue(objects[$0.index], target) }) {
+                    object[slot.key] = to.uid
+                    found.insert("allowsCellularAccess")
+                }
+            }
+        }
         guard let edited = try? PropertyListSerialization.data(fromPropertyList: plist, format: format, options: 0)
         else { return nil }
         // iOS aborts the app if it can't decode resume data, so an edit it would refuse isn't handed over.
@@ -603,6 +619,64 @@ final class DownloadQueue: NSObject {
             return nil
         }
         return (edited, found, fields)
+    }
+
+    /**
+     * The slot of an archived request's properties that holds `allowsCellularAccess`, and the values it
+     * points at when allowed and when not, learned from two requests to a made-up address differing only
+     * in it, so a new iOS that moves it is followed.
+     */
+    private nonisolated static let cellularSlot: (key: String, allowed: Any, denied: Any)? = {
+        func archive(_ cellular: Bool) -> [Any] {
+            guard let url = URL(string: "https://example.invalid/a") else { return [] }
+            let request = NSMutableURLRequest(url: url)
+            request.allowsCellularAccess = cellular
+            guard let data = try? NSKeyedArchiver.archivedData(withRootObject: request, requiringSecureCoding: true),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
+            else { return [] }
+            return plist["$objects"] as? [Any] ?? []
+        }
+        let on = archive(true), off = archive(false)
+        for (a, b) in zip(on, off) {
+            guard let a = a as? [String: Any], let b = b as? [String: Any] else { continue }
+            for (key, value) in a where !key.hasPrefix("$") {
+                guard let x = uidIndex(value), let other = b[key], let y = uidIndex(other), x != y,
+                      x < on.count, y < off.count else { continue }
+                return (key, on[x], off[y])
+            }
+        }
+        return nil
+    }()
+
+    /// The object index an archive reference points at, or nil if `value` isn't one.
+    private nonisolated static func uidIndex(_ value: Any) -> Int? {
+        let text = "\(value)"
+        guard text.contains("CFKeyedArchiverUID"),
+              let range = text.range(of: #"value = (\d+)"#, options: .regularExpression) else { return nil }
+        return Int(text[range].filter(\.isNumber))
+    }
+
+    /// Every archive reference among `objects`, with the index it points at, to reuse one.
+    private nonisolated static func archiveReferences(_ objects: NSArray) -> [(uid: Any, index: Int)] {
+        var found: [(uid: Any, index: Int)] = []
+        func visit(_ value: Any) {
+            if let index = uidIndex(value) {
+                found.append((value, index))
+            } else if let dictionary = value as? NSDictionary {
+                dictionary.allValues.forEach(visit)
+            } else if let array = value as? NSArray {
+                array.forEach(visit)
+            }
+        }
+        objects.forEach(visit)
+        return found
+    }
+
+    /// Whether two archived values are the same, true or false not taken for 1 or 0.
+    private nonisolated static func sameValue(_ a: Any, _ b: Any) -> Bool {
+        guard let a = a as? NSNumber, let b = b as? NSNumber else { return (a as? NSObject)?.isEqual(b) ?? false }
+        let boolA = CFGetTypeID(a) == CFBooleanGetTypeID(), boolB = CFGetTypeID(b) == CFBooleanGetTypeID()
+        return boolA == boolB && a == b
     }
 
     /**
