@@ -533,8 +533,15 @@ final class DownloadQueue: NSObject {
             return found.isEmpty ? nil : edited
         }
         if let objects = outer["$objects"] as? NSMutableArray {
-            // A keyed archive: the saved requests are data among its objects.
-            for i in 0..<objects.count { if let edited = patch(objects[i]) { objects[i] = edited } }
+            // A keyed archive: the saved requests are data among its objects, as bytes, or, being mutable
+            // data (as on iOS 27.3), as a record holding the bytes under `NS.data`.
+            for i in 0..<objects.count {
+                if let record = objects[i] as? NSMutableDictionary, let bytes = record["NS.data"] {
+                    if let edited = patch(bytes) { record["NS.data"] = edited }
+                } else if let edited = patch(objects[i]) {
+                    objects[i] = edited
+                }
+            }
         } else {
             // A plain property list: they're under their keys.
             for key in ["NSURLSessionResumeCurrentRequest", "NSURLSessionResumeOriginalRequest"] {
