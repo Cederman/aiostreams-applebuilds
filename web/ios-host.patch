@@ -3962,10 +3962,10 @@ index f881ae2..9bcca75 100644
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "等待 Wi-Fi · {of}"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 44d50a3..598db41 100644
+index 44d50a3..b84668d 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -509,6 +509,127 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -509,6 +509,140 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }
@@ -4062,6 +4062,19 @@ index 44d50a3..598db41 100644
 +  html[data-host='ios-app'] .UI-Modal__overlay > div:not(:has(> [data-name='versions'])) {
 +    inset: env(safe-area-inset-top) env(safe-area-inset-right)
 +      env(safe-area-inset-bottom) env(safe-area-inset-left);
++    /*
++     * Centred by margins, not by the box: a dialog taller than the box, centred,
++     * started above where it scrolls from, so its top and close button couldn't
++     * be reached. With auto margins it's centred while it fits and starts at the
++     * top when it doesn't.
++     */
++    align-items: start;
++  }
++  html[data-host='ios-app']
++    .UI-Modal__overlay
++    > div:not(:has(> [data-name='versions']))
++    > * {
++    margin-block: auto;
 +  }
 +}
 +/*
