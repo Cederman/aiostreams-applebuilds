@@ -564,9 +564,18 @@ final class DownloadQueue: NSObject {
                 task.cancel()
             }
         }
-        restored = true
-        changed()
+        // iOS reports transfers it cancelled while the app was gone (a force quit, a reinstall) just after
+        // the session is made, with their resume data. Starting nothing until then keeps a download from
+        // starting over from nothing before its resume data arrives.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: Self.launchGrace)
+            self.restored = true
+            self.changed()
+        }
     }
+
+    /// How long after launch the queue waits for iOS's news of cancelled transfers before starting any.
+    private static let launchGrace: UInt64 = 2_000_000_000
 
     private func videoArrived(_ id: String, position: Int, staged: URL) {
         guard let i = index(id), saved.jobs[i].state == .downloading,
@@ -783,22 +792,23 @@ extension DownloadQueue: URLSessionDownloadDelegate {
         let resume = (error as NSError?)?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
         let message = error?.localizedDescription
         let reason = (error as NSError?)?.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int
+        let code = (error as NSError?).map { $0.domain == NSURLErrorDomain ? $0.code : 0 }
         let finished = task.taskIdentifier
         Task { @MainActor in
             if self.stopping.remove(id) != nil { return }
             // News of an older transfer, as one iOS cancelled before a relaunch: a newer one runs already.
             if let current = self.running[id], current.taskIdentifier != finished { return }
             if let resume { try? resume.write(to: self.resumeFile(id), options: .atomic) }
-            // iOS cancelled it for the app rather than for anything wrong with it: the app was swiped away
-            // (force quit), or background refresh was turned off. Back in the queue, to resume from its
-            // resume data, rather than failed ("cancelled") and waiting for Retry.
-            if let reason, reason == NSURLErrorCancelledReasonUserForceQuitApplication
-                || reason == NSURLErrorCancelledReasonBackgroundUpdatesDisabled {
+            // iOS cancelled it, not the app (its own cancels are in `stopping`) and not for anything wrong
+            // with the download: a force quit, background refresh turned off, iOS short of resources, or a
+            // reinstall, as an AltStore refresh, which may give no reason. Back in the queue, to resume from
+            // its resume data, rather than failed ("cancelled") and waiting for Retry.
+            if reason != nil || code == NSURLErrorCancelled {
                 self.running[id] = nil
                 self.speeds[id] = nil
                 if let i = self.index(id), [.downloading, .queued].contains(self.saved.jobs[i].state) {
                     self.saved.jobs[i].state = .queued
-                    AppLog.info("downloads", "download \(id): iOS cancelled it (reason \(reason)), back in the queue"
+                    AppLog.info("downloads", "download \(id): iOS cancelled it (reason \(reason.map { "\($0)" } ?? "none")), back in the queue"
                         + (resume == nil ? " with no resume data" : ""))
                 }
                 self.changed()
