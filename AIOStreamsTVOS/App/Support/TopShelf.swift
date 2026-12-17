@@ -42,9 +42,50 @@ enum TopShelf {
         EngineLogBook.note(line)
         if saved {
             TVTopShelfContentProvider.topShelfContentDidChange()
+            checkPicture(items, style: style)
         } else {
             NSLog("[top-shelf] no App Group container took the list; groups: %@", TopShelfStore.entitled.joined(separator: ", "))
         }
+    }
+
+    /// The first picture asked about, so the same one isn't fetched again with each list.
+    private static var checkedPicture: String?
+    /// What that fetch answered, for `report`.
+    private static var pictureCheck: String?
+
+    /**
+     * Fetches the first picture the Top Shelf would draw and logs what came back. tvOS fetches the
+     * pictures itself and says nothing of a failure, which shows as a blank tile. This fetch is the
+     * app's own, without cookies: a picture that loads here can still be refused to the system (an
+     * http address, say), but one that fails here fails there too.
+     */
+    private static func checkPicture(_ items: [TopShelfItem], style: TopShelfStyle) {
+        guard style != .off, let first = items.first else { return }
+        let address = (style == .posters ? first.poster : nil) ?? first.image
+        guard let address, address != checkedPicture else { return }
+        checkedPicture = address
+        let host = URLComponents(string: address)?.host ?? "no host"
+        guard let url = URL(string: address) else {
+            return EngineLogBook.note("[top-shelf] picture check: not an address")
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 10
+        let started = Date()
+        URLSession(configuration: config).dataTask(with: url) { data, response, error in
+            let took = String(format: "%.1f s", Date().timeIntervalSince(started))
+            var answer: String
+            if let error {
+                answer = "failed after \(took): \(error.localizedDescription)"
+            } else if let http = response as? HTTPURLResponse {
+                answer = "HTTP \(http.statusCode), \(http.mimeType ?? "no type"), \(data?.count ?? 0) bytes in \(took)"
+                if !(http.mimeType ?? "").hasPrefix("image/") { answer += " (not a picture)" }
+            } else {
+                answer = "no answer after \(took)"
+            }
+            let line = "\(first.label) from \(host): \(answer)"
+            DispatchQueue.main.async { pictureCheck = line }
+            EngineLogBook.note("[top-shelf] picture check: \(line)")
+        }.resume()
     }
 
     /// The page's language, for the Top Shelf's row titles; tvOS asks the extension again when it changes.
@@ -112,6 +153,7 @@ enum TopShelf {
             "Top Shelf asked: \(asked)",
             "Top Shelf list: \(page); saved \(saved.count), style \(TopShelfStore.style.rawValue), language \(TopShelfStore.language)",
             "Top Shelf pictures: \(pictures(saved))",
+            "Top Shelf picture check: \(pictureCheck ?? "none since the app started")",
             "App's profile: \(appProfile); last save: \(TopShelfStore.lastWrite.settings) settings, \(TopShelfStore.lastWrite.files) folders"
                 + (TopShelfStore.lastError.map { "; folder error \($0)" } ?? ""),
         ]

@@ -373,9 +373,12 @@ start by itself. Its lines come from three places:
 | --- | --- |
 | The page (`patches/web/0162-tvos-trailer-log.patch`) | For the hero, cards and title pages: what holds trailers back (the setting, Reduce Motion, data saver, a covered page, a video playing, a watch party). For each title: its trailers, which one it tries and from where (YouTube's ID or the host), and whether it played, played out, failed or was stopped. |
 | The hero | Why it waits: a trailer plays only for a title you went to (left, right, a dot, or coming up into the hero), not for the one it opens on, and only while it has focus. |
+| Title pages | Why one waits: the title lists no trailer, it already played this visit, or it starts after 4 s without a press at the top of the page. |
+| Cards | Each card's wait and start. These go to a **Card trailer log** of their own, so scrolling a row doesn't push the hero's and title pages' lines out. |
 | The app | Each YouTube lookup, client by client, with its time, and each load and failure in the player, with the host. |
 
 Trailers don't all come from YouTube: a server's own trailer files and other sites' links show by their host.
+Addresses in these lines keep only their host, and keys and tokens (Jellyfin's `api_key`) are removed, as the report can be sent to a phone.
 
 ### Seek-bar thumbnails
 
@@ -509,6 +512,7 @@ again.
   | Top Shelf asked | When tvOS last asked the extension, how many titles it showed, and why: no list, off, the list it read, its style and rows, and how many had a picture. The extension can only say so through a group it shares with the app, so "never" with none shared points at the signing. |
   | Top Shelf list | The last list the page sent: titles, style, one row or two, whether it saved. |
   | Top Shelf pictures | Each kind's count by https or http, hosts, and how many carry a key in the address. tvOS fetches the pictures itself, so one it can't reach shows blank. Addresses aren't shown. |
+  | Top Shelf picture check | After a new list saves, the app fetches the first picture the Top Shelf would draw and notes the answer (HTTP status, type, size, or the error). One that fails here fails for tvOS too; one that loads here can still be refused to tvOS, as over http. |
   | Top Shelf log | Each list the page sent and where it was saved, timed. |
 
   If tvOS never asks, restart the Apple TV once after installing.

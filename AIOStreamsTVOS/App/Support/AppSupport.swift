@@ -406,6 +406,12 @@ enum AppAnswers {
             lines.append("Trailer log, newest last:")
             lines += trailers
         }
+        let cards = EngineLogBook.recentCardTrailers
+        if !cards.isEmpty {
+            lines.append("")
+            lines.append("Card trailer log, newest last:")
+            lines += cards
+        }
         return lines
     }
 

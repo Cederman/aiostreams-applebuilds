@@ -1,8 +1,38 @@
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index e0ff668..5acfac6 100644
+index e0ff668..2237a96 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
-@@ -193,6 +193,8 @@ export function useItemTrailer(item: BaseItemDto | undefined) {
+@@ -13,6 +13,7 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
+ import {
+   TrailerPreview,
+   TrailerVeil,
++  trailerLog,
+   useTrailersOn,
+   type TrailerEnd,
+ } from '@/features/trailers/preview';
+@@ -73,6 +74,21 @@ export function useItemTrailer(item: BaseItemDto | undefined) {
+     return () => cancelAnimationFrame(frame);
+   }, [full]);
+ 
++  // Why the title page's trailer waits, for the trailer log (AIOStreamsTVOS).
++  const title = item?.Name ?? item?.Id ?? '?';
++  /* eslint-disable lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics */
++  const waitWhy =
++    !on || !item || playing
++      ? ''
++      : !has
++        ? 'its entry lists no trailer, so none starts'
++        : over
++          ? 'played once; the next one waits for another visit'
++          : `starts after ${IDLE_MS} ms without a press, at the top of the page`;
++  /* eslint-enable lingui/no-unlocalized-strings */
++  React.useEffect(() => {
++    if (waitWhy) trailerLog(`title page "${title}": ${waitWhy}`);
++  }, [waitWhy, title]);
+   React.useEffect(() => {
+     if (!on || !has || playing || over) return;
+     let timer: ReturnType<typeof setTimeout>;
+@@ -193,6 +209,8 @@ export function useItemTrailer(item: BaseItemDto | undefined) {
            spot={spot}
            full={full}
            soft
@@ -12,10 +42,62 @@ index e0ff668..5acfac6 100644
              setShown(on);
              setName(trailer.name);
 diff --git a/packages/web/src/components/media/card-preview.tsx b/packages/web/src/components/media/card-preview.tsx
-index 29df524..9b9ab22 100644
+index 29df524..5c4de28 100644
 --- a/packages/web/src/components/media/card-preview.tsx
 +++ b/packages/web/src/components/media/card-preview.tsx
-@@ -605,6 +605,7 @@ function Preview({
+@@ -29,7 +29,11 @@ import {
+ import { Artwork, ProgressBar } from './cards';
+ import { CachedImage } from '@/components/cached-image';
+ import { Scores, scoresOf } from './scores';
+-import { TrailerPreview, useTrailersOn } from '@/features/trailers/preview';
++import {
++  TrailerPreview,
++  trailerLog,
++  useTrailersOn,
++} from '@/features/trailers/preview';
+ import { useLatest } from '@/hooks/use-latest';
+ import type { BaseItemDto } from '@/lib/jellyfin/types';
+ 
+@@ -447,15 +451,23 @@ function pushAside(
+   };
+ }
+ 
+-function useCardTrailer(on: boolean) {
++function useCardTrailer(on: boolean, name: string) {
+   const allowed = useTrailersOn('cards');
+   const [started, setStarted] = React.useState(false);
+   const [playing, setPlaying] = React.useState(false);
++  const named = useLatest(name);
+   React.useEffect(() => {
+     if (!on || !allowed) return;
+-    const timer = setTimeout(() => setStarted(true), TRAILER_MS);
++    // For the trailer log (AIOStreamsTVOS): a start with no line after it never got its box.
++    // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++    trailerLog(`card "${named.current}": starts after ${TRAILER_MS} ms on it`);
++    const timer = setTimeout(() => {
++      // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++      trailerLog(`card "${named.current}": started`);
++      setStarted(true);
++    }, TRAILER_MS);
+     return () => clearTimeout(timer);
+-  }, [on, allowed]);
++  }, [on, allowed, named]);
+   return {
+     started: started && on && allowed,
+     playing,
+@@ -511,7 +523,10 @@ function Preview({
+       fill: 'forwards',
+     });
+   }, [at, opened]);
+-  const trailer = useCardTrailer(opened);
++  const trailer = useCardTrailer(
++    opened,
++    target.item.Name ?? target.item.Id ?? '?'
++  );
+   const open = () => {
+     target.card.querySelector<HTMLElement>('a[href], button')?.click();
+     onClose();
+@@ -605,6 +620,7 @@ function Preview({
            spot={spot}
            radius={PREVIEW_RADIUS}
            over
@@ -23,7 +105,16 @@ index 29df524..9b9ab22 100644
            onShown={trailer.setPlaying}
            onEnded={trailer.stop}
          />
-@@ -669,6 +670,7 @@ function OpenCard({
+@@ -634,7 +650,7 @@ function OpenCard({
+     radius: parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0,
+   }));
+   const [spot, setSpot] = React.useState<HTMLDivElement | null>(null);
+-  const trailer = useCardTrailer(open);
++  const trailer = useCardTrailer(open, item.Name ?? item.Id ?? '?');
+   React.useEffect(() => {
+     slideOf(target.card)?.toggleAttribute('data-trailer', trailer.playing);
+   }, [target.card, trailer.playing]);
+@@ -669,6 +685,7 @@ function OpenCard({
            item={item}
            spot={spot}
            radius={size.radius}
@@ -135,7 +226,7 @@ index 1bae239..9adeb5b 100644
    return (
      <FollowContext.Provider value={follow}>
 diff --git a/packages/web/src/features/trailers/preview.tsx b/packages/web/src/features/trailers/preview.tsx
-index 5853757..02c3ad6 100644
+index 5853757..820e270 100644
 --- a/packages/web/src/features/trailers/preview.tsx
 +++ b/packages/web/src/features/trailers/preview.tsx
 @@ -10,7 +10,7 @@ import {
@@ -155,7 +246,7 @@ index 5853757..02c3ad6 100644
    type Trailer,
  } from '@/lib/playback/trailers';
  import type { EngineFactory, VideoFrame } from '@/lib/playback/engine';
-@@ -115,6 +116,28 @@ function probe(): Probe {
+@@ -115,6 +116,42 @@ function probe(): Probe {
    });
  }
  
@@ -165,6 +256,20 @@ index 5853757..02c3ad6 100644
 + */
 +export function trailerLog(line: string): void {
 +  if (appleTv()) appLog('info', `[trailer] ${line}`);
++}
++
++/**
++ * An error's text for the trailer log, without what a log sent on shouldn't carry: an address keeps
++ * only its host, and a key or token in it (Jellyfin's `api_key`) goes.
++ */
++export function scrubbed(error: unknown): string {
++  return String(error)
++    .replace(/(https?:\/\/[^/\s"'()<>]+)[^\s"'()<>]*/gi, '$1/…')
++    .replace(
++      /\b(api_key|apikey|access_token|token|x-emby-token)=[^&\s"']+/gi,
++      '$1=…'
++    )
++    .slice(0, 200);
 +}
 +
 +/** The last word logged on each spot, so a change is logged once rather than once a card. */
@@ -184,7 +289,7 @@ index 5853757..02c3ad6 100644
  /** Whether trailers may start by themselves in `spot` at all, whatever is happening now. */
  export function useTrailersAllowed(spot: TrailerSpot): boolean {
    const [on] = useSetting(settings.interface.trailer[spot]);
-@@ -132,6 +155,30 @@ export function useTrailersOn(spot: TrailerSpot): boolean {
+@@ -132,6 +169,30 @@ export function useTrailersOn(spot: TrailerSpot): boolean {
      visibility.subscribe,
      visibility.get
    );
@@ -215,7 +320,7 @@ index 5853757..02c3ad6 100644
    return allowed && shown && visible && !playback && !party;
  }
  
-@@ -371,6 +418,8 @@ export interface TrailerPreviewProps {
+@@ -371,6 +432,8 @@ export interface TrailerPreviewProps {
    soft?: boolean;
    /** Whether the picture shows, so what covers it can fade. */
    onShown?: (shown: boolean, trailer: Trailer) => void;
@@ -224,7 +329,7 @@ index 5853757..02c3ad6 100644
    onEnded(end: TrailerEnd): void;
    onExitFull?: () => void;
  }
-@@ -397,9 +446,20 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+@@ -397,9 +460,20 @@ export function TrailerPreview(props: TrailerPreviewProps) {
    const prefs = usePlaybackPrefs();
    const [sound] = useSetting(settings.interface.trailerSound);
    const muted = !full && !sound;
@@ -248,7 +353,7 @@ index 5853757..02c3ad6 100644
    const [clip] = React.useState(() =>
      props.within ? boxOf(props.within) : null
    );
-@@ -415,8 +475,42 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+@@ -415,8 +489,42 @@ export function TrailerPreview(props: TrailerPreviewProps) {
    const none =
      details.isError || (!!known && !trailer) || (muted && probe().ownVolume);
    const unplayable = playback.isError || playback.data?.kind === 'external';
@@ -258,7 +363,7 @@ index 5853757..02c3ad6 100644
 +    ? `trailer ${at + 1} of ${trailers.length} (${trailerWhere(trailer.url)})`
 +    : '';
 +  const step = details.isError
-+    ? `its details didn't load (${String(details.error)})`
++    ? `its details didn't load (${scrubbed(details.error)})`
 +    : !known
 +      ? 'waiting for its details'
 +      : !trailers.length
@@ -268,7 +373,7 @@ index 5853757..02c3ad6 100644
 +          : !trailer
 +            ? `none of its ${trailers.length} trailers played`
 +            : playback.isError
-+              ? `${which}: not found (${String(playback.error)})`
++              ? `${which}: not found (${scrubbed(playback.error)})`
 +              : playback.data?.kind === 'external'
 +                ? `${which}: only opens in another app`
 +                : !playback.data
@@ -277,7 +382,8 @@ index 5853757..02c3ad6 100644
 +                    ? `${which}: waiting for playback preferences`
 +                    : `${which}: ${playback.data.kind === 'embed' ? 'starting in a YouTube embed' : 'starting in the player'}`;
 +  /* eslint-enable lingui/no-unlocalized-strings */
-+  React.useEffect(() => {
+   React.useEffect(() => {
+-    if (none) ended.current('over');
 +    trailerLog(`${named.current}: ${step}`);
 +  }, [step, named]);
 +  React.useEffect(
@@ -286,13 +392,12 @@ index 5853757..02c3ad6 100644
 +    },
 +    [named]
 +  );
-   React.useEffect(() => {
--    if (none) ended.current('over');
++  React.useEffect(() => {
 +    if (none) ended.current('over', 'ended: nothing to play');
    }, [none, ended]);
    React.useEffect(() => {
      if (unplayable) next();
-@@ -440,9 +534,12 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+@@ -440,9 +548,12 @@ export function TrailerPreview(props: TrailerPreviewProps) {
      soft,
      edged: !!props.soft,
      muted,
@@ -307,7 +412,7 @@ index 5853757..02c3ad6 100644
    };
    if (found.kind === 'embed')
      return <EmbeddedPreview key={trailer.url} id={found.id} {...common} />;
-@@ -560,9 +657,13 @@ function PlayedPreview({
+@@ -560,9 +671,13 @@ function PlayedPreview({
    const shown = started && flowing && !error;
    useShown(shown, onShown);
    const failed = useLatest(onFailed);
@@ -317,20 +422,20 @@ index 5853757..02c3ad6 100644
 -  }, [error, failed]);
 +    if (!error) return;
 +    // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
-+    trailerLog(`"${name.current}": the player failed (${String(error)})`);
++    trailerLog(`"${name.current}": the player failed (${scrubbed(error)})`);
 +    failed.current();
 +  }, [error, failed, name]);
  
    // Over the app's own wash the page's background is clear (AIOStreamsTVOS), so its hole no longer
    // bounds or softens a trailer behind the page: the app clips the video to the hole and fades it.
-@@ -735,11 +836,15 @@ function EmbeddedPreview({
+@@ -735,11 +850,15 @@ function EmbeddedPreview({
              : undefined;
        if (state === PLAYING) setPlaying(true);
        else if (state === ENDED) latest.current.onEnded();
 -      if (data.event === 'onError') latest.current.onFailed();
 +      if (data.event === 'onError') {
 +        // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
-+        trailerLog(`YouTube embed ${id}: failed (${String(data.info)})`);
++        trailerLog(`YouTube embed ${id}: failed (${scrubbed(data.info)})`);
 +        latest.current.onFailed();
 +      }
      };
