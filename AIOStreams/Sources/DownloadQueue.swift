@@ -47,6 +47,9 @@ final class DownloadQueue: NSObject {
         var error: String?
         /// Bytes of the job's earlier videos, where it has more than one.
         var finished: Int64 = 0
+        /// The mobile data rule its transfer was made with, which its resume data keeps. nil from before it
+        /// was saved, so a queue saved then still loads.
+        var startedCellular: Bool? = nil
     }
 
     private struct Saved: Codable {
@@ -418,9 +421,16 @@ final class DownloadQueue: NSObject {
             try? FileManager.default.removeItem(at: resumeFile(id))
             // Resume data carries the request it was made with, mobile data rule included, and a task made
             // from it ignores `request`: a download stopped on Wi-Fi with Only on Wi-Fi on stayed off mobile
-            // data after the setting was turned off, and sat waiting. The rule is set again in it; resume
-            // data that can't be read that way starts over rather than wait.
-            if let ruled = Self.resumeData(data, cellular: cellular) {
+            // data after the setting was turned off, and sat waiting. Under the same rule (a relaunch, a force
+            // quit, a pause) it's used as it is. Under another, the rule is set again in it; resume data that
+            // can't be read that way starts over rather than wait. A transfer from before the rule was kept
+            // resumes as it is.
+            let before = index(id).flatMap { saved.jobs[$0].startedCellular }
+            if before == nil || before == cellular {
+                AppLog.info("downloads", "download \(id): resuming from \(Self.resumeOffset(data).map { "\($0)" } ?? "?") bytes in, "
+                    + "same mobile data rule (\(before.map { $0 ? "allowed" : "not allowed" } ?? "not kept"))")
+                task = session.downloadTask(withResumeData: data)
+            } else if let ruled = Self.resumeData(data, cellular: cellular) {
                 AppLog.info("downloads", "download \(id): resuming from \(Self.resumeOffset(data).map { "\($0)" } ?? "?") bytes in, "
                     + "mobile data \(cellular ? "allowed" : "not allowed")")
                 task = session.downloadTask(withResumeData: ruled)
@@ -432,6 +442,7 @@ final class DownloadQueue: NSObject {
             AppLog.info("downloads", "download \(id): no resume data, starting from the beginning")
             task = session.downloadTask(with: request)
         }
+        if let i = index(id) { saved.jobs[i].startedCellular = cellular }
         task.taskDescription = "\(id)#\(position)"
         running[id] = task
         task.resume()
@@ -515,7 +526,10 @@ final class DownloadQueue: NSObject {
             guard let archived = resume[key] as? Data,
                   let request = (unarchive(archived) as? NSURLRequest)?.mutableCopy() as? NSMutableURLRequest
             else {
-                if let value = resume[key] { AppLog.warn("downloads", "resume data: \(key) unread (\(type(of: value)))") }
+                if let value = resume[key] {
+                    let inner = (value as? Data).map { "\(describeResume($0)); decodes as \(unarchive($0).map { "\(type(of: $0))" } ?? "nothing")" }
+                    AppLog.warn("downloads", "resume data: \(key) unread (\(type(of: value))): \(inner ?? "not data")")
+                }
                 continue
             }
             request.allowsCellularAccess = cellular
