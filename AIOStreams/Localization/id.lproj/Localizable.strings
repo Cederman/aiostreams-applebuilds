@@ -21,3 +21,4 @@
 "Starting…" = "Memulai…";
 "Downloading %lld titles" = "Mengunduh %lld judul";
 "%@ of %@" = "%@ dari %@";
+"Paused · %@" = "Dijeda · %@";

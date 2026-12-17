@@ -21,3 +21,4 @@
 "Starting…" = "Başlatılıyor…";
 "Downloading %lld titles" = "%lld başlık indiriliyor";
 "%@ of %@" = "%@ / %@";
+"Paused · %@" = "Duraklatıldı · %@";

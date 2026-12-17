@@ -21,3 +21,4 @@
 "Starting…" = "Se pornește…";
 "Downloading %lld titles" = "Se descarcă %lld titluri";
 "%@ of %@" = "%@ din %@";
+"Paused · %@" = "Întrerupt · %@";

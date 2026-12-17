@@ -578,7 +578,16 @@ final class DownloadQueue: NSObject {
         if !busy {
             // Done only for downloads that finished: a pause or a cancel isn't, though nothing is left to run.
             let done = Set(saved.jobs.filter { $0.state == .done }.map(\.spec.id))
-            DownloadStatus.shared.downloadsStopped(done: done)
+            let paused = saved.jobs.filter { $0.state == .paused }
+            if paused.isEmpty {
+                DownloadStatus.shared.downloadsStopped(done: done)
+            } else {
+                // The card stays and says Paused, as the downloads page does.
+                DownloadStatus.shared.downloadsPaused(
+                    ids: paused.map(\.spec.id), titles: paused.map(\.spec.title),
+                    bytes: paused.reduce(0) { $0 + $1.bytes },
+                    total: paused.reduce(0) { $0 + ($1.total ?? $1.bytes) }, done: done)
+            }
         }
     }
 

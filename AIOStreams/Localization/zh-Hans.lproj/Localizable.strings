@@ -21,3 +21,4 @@
 "Starting…" = "正在开始…";
 "Downloading %lld titles" = "正在下载 %lld 部作品";
 "%@ of %@" = "%@ / %@";
+"Paused · %@" = "已暂停 · %@";

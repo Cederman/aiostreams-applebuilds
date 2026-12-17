@@ -21,3 +21,4 @@
 "Starting…" = "Iniciando…";
 "Downloading %lld titles" = "Baixando %lld títulos";
 "%@ of %@" = "%@ de %@";
+"Paused · %@" = "Pausado · %@";

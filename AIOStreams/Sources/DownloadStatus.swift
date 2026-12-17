@@ -197,6 +197,28 @@ final class DownloadStatus: NSObject {
         task.updateTitle(title, subtitle: subtitle)
     }
 
+    /**
+     * Nothing downloads, but downloads the card showed are paused: it stays, frozen, and says so, and
+     * picks up again as they resume. Otherwise, as `downloadsStopped`. iOS may still end a card that
+     * shows no progress for long; resuming with the app on screen asks for a new one then.
+     */
+    func downloadsPaused(ids: [String], titles: [String], bytes: Int64, total: Int64, done: Set<String>) {
+        guard #available(iOS 26.0, *) else { return }
+        guard let task = task as? BGContinuedProcessingTask, !covered.isDisjoint(with: ids) else {
+            return downloadsStopped(done: done)
+        }
+        task.progress.totalUnitCount = max(total, bytes, 1)
+        task.progress.completedUnitCount = bytes
+        let title = titles.count == 1
+            ? titles[0]
+            : String(format: String(localized: "Downloading %lld titles"), titles.count)
+        let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        let amount = total > 0
+            ? String(format: String(localized: "%@ of %@"), size, ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
+            : size
+        task.updateTitle(title, subtitle: String(format: String(localized: "Paused · %@"), amount))
+    }
+
     /// Nothing is downloading any more: the card goes, or the request is withdrawn if it never started.
     /// It ends as done only if every download it showed is among `done`.
     func downloadsStopped(done: Set<String>) {

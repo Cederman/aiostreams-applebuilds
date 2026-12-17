@@ -21,3 +21,4 @@
 "Starting…" = "Έναρξη…";
 "Downloading %lld titles" = "Λήψη %lld τίτλων";
 "%@ of %@" = "%@ από %@";
+"Paused · %@" = "Σε παύση · %@";
