@@ -188,6 +188,9 @@ private final class TabView: UIView {
     private let initialLabel = UILabel()
     private let label = UILabel()
     private var shownPicture: String?
+    /// The last initial the page showed: once its picture loads it shows none, and the tab's name ("You")
+    /// would give a wrong letter while the app has no picture yet.
+    private var lastInitial: String?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -216,7 +219,8 @@ private final class TabView: UIView {
         icon.isHidden = isAccount
         avatar.isHidden = !isAccount
         if isAccount {
-            initialLabel.text = (initial ?? String(name.prefix(1))).uppercased()
+            if let initial, !initial.isEmpty { lastInitial = initial }
+            initialLabel.text = (lastInitial ?? String(name.prefix(1))).uppercased()
             if picture != shownPicture {
                 shownPicture = picture
                 avatar.image = picture.flatMap(Self.image)
