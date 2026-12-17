@@ -323,19 +323,28 @@ final class DownloadQueue: NSObject {
     }
 
     /// Running transfers whose requests were made under other network rules start again.
+    /**
+     * Restarts, under the rule it has now, a transfer whose request keeps it off mobile data it may use:
+     * only while the network is costly, where that holds it. On Wi-Fi the rule changes nothing, and a
+     * restart there only cost time (or everything fetched, where its resume data couldn't take the rule);
+     * should the network turn costly later, `changed` restarts it then.
+     */
     private func restartMismatched() {
-        for (id, task) in running {
-            let allowed = mayUseCellular(id)
-            if task.originalRequest?.allowsExpensiveNetworkAccess != allowed, let i = index(id) {
-                stop(id, keepingResume: true)
-                saved.jobs[i].state = .queued
-            }
+        guard expensive else { return }
+        for (id, task) in running where mayUseCellular(id) {
+            guard task.originalRequest?.allowsCellularAccess == false
+                    || task.originalRequest?.allowsExpensiveNetworkAccess == false,
+                  let i = index(id) else { continue }
+            AppLog.info("downloads", "download \(id): may use mobile data now; restarting under that rule")
+            stop(id, keepingResume: true)
+            saved.jobs[i].state = .queued
         }
     }
 
     /// Starts what may run, holds what may not, saves the queue and tells the page.
     private func changed() {
         if restored && networkKnown {
+            restartMismatched()
             for (id, _) in running where !mayRun(id) {
                 stop(id, keepingResume: true)
                 if let i = index(id) { saved.jobs[i].state = .queued }
@@ -588,11 +597,55 @@ final class DownloadQueue: NSObject {
         else { return nil }
         // iOS aborts the app if it can't decode resume data, so an edit it would refuse isn't handed over.
         if !found.isEmpty, !decodes(edited, cellular: cellular) {
-            AppLog.warn("downloads", "resume data: the edited request didn't read back right (\(found.sorted().joined(separator: ", ")))")
+            AppLog.warn("downloads", "resume data: the edited request didn't read back right (\(found.sorted().joined(separator: ", "))); "
+                + "its fields: [\(fields.sorted().joined(separator: ", "))]")
+            AppLog.warn("downloads", "resume data: where a request keeps allowsCellularAccess here: \(ruleDiff)")
             return nil
         }
         return (edited, found, fields)
     }
+
+    /**
+     * Where an archived request keeps `allowsCellularAccess`, for the log: two requests to a made-up address,
+     * differing only in it, are archived and compared object by object. On iOS 27.3 it wasn't a field named
+     * for it, unlike `allowsExpensiveNetworkAccess` and `allowsConstrainedNetworkAccess`.
+     */
+    private nonisolated static let ruleDiff: String = {
+        func objects(_ cellular: Bool) -> [Any] {
+            guard let url = URL(string: "https://example.invalid/a") else { return [] }
+            let request = NSMutableURLRequest(url: url)
+            request.allowsCellularAccess = cellular
+            guard let data = try? NSKeyedArchiver.archivedData(withRootObject: request, requiringSecureCoding: true),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
+            else { return [] }
+            return plist["$objects"] as? [Any] ?? []
+        }
+        /// A value as text, without the memory addresses that differ between any two archives.
+        func text(_ value: Any?) -> String {
+            guard let value else { return "none" }
+            return "\(value)".replacingOccurrences(of: #"0x[0-9a-fA-F]+"#, with: "", options: .regularExpression)
+        }
+        let on = objects(true), off = objects(false)
+        let className = { (objects: [Any], object: [String: Any]) -> String in
+            let uid = text(object["$class"])
+            guard let match = uid.range(of: #"value = (\d+)"#, options: .regularExpression),
+                  let index = Int(uid[match].filter(\.isNumber)), index < objects.count
+            else { return "?" }
+            return ((objects[index] as? [String: Any])?["$classname"] as? String) ?? "?"
+        }
+        var out = ["\(on.count) and \(off.count) objects"]
+        for i in 0..<max(on.count, off.count) {
+            let a = i < on.count ? on[i] : nil, b = i < off.count ? off[i] : nil
+            if let a = a as? [String: Any], let b = b as? [String: Any] {
+                for key in Set(a.keys).union(b.keys).sorted() where text(a[key]) != text(b[key]) {
+                    out.append("#\(i) \(className(on, a)).\(key): \(text(a[key])) / \(text(b[key]))")
+                }
+            } else if text(a) != text(b) {
+                out.append("#\(i): \(text(a)) / \(text(b))")
+            }
+        }
+        return out.joined(separator: "; ")
+    }()
 
     /**
      * Whether an edited saved request decodes as a request with the rule asked for. Decoded so a failure
