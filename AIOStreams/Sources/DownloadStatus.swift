@@ -1,0 +1,205 @@
+import BackgroundTasks
+import UIKit
+import UserNotifications
+
+/**
+ * Downloads outside the page: iOS's own progress card while they run (iOS 26 and later), and a
+ * notification when they finish or fail with the app away.
+ *
+ * The card is a continued processing task (`BGContinuedProcessingTask`), which iOS draws itself, so
+ * there's no widget extension and no extra App ID to sign. It also keeps the app running, so the
+ * background session's progress keeps reaching it and the card shows real numbers. The transfers
+ * themselves stay in that session: if iOS ends the task (low on resources, or the person cancels the
+ * card), the downloads carry on and only the card goes.
+ *
+ * Without the task, iOS wakes the app only when a transfer ends, which is when the notification goes.
+ */
+@MainActor
+final class DownloadStatus: NSObject {
+    static let shared = DownloadStatus()
+
+    // MARK: - Notifications
+
+    /// Asked once, as the first download starts, not at launch.
+    func askForNotifications() {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .notDetermined else { return }
+            center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                AppLog.info("downloads", "notifications \(granted ? "allowed" : "refused")")
+            }
+        }
+    }
+
+    private var finished: [String] = []
+    private var failed: [String] = []
+    private var flush: Task<Void, Never>?
+    /// Time to post before iOS suspends the app again, after it woke the app for finished transfers.
+    private var posting: UIBackgroundTaskIdentifier = .invalid
+
+    /// A download finished. iOS may wake the app once for several, so they're gathered into one notification.
+    func didFinish(_ title: String) {
+        finished.append(title)
+        schedule()
+    }
+
+    func didFail(_ title: String) {
+        failed.append(title)
+        schedule()
+    }
+
+    private func schedule() {
+        if posting == .invalid {
+            posting = UIApplication.shared.beginBackgroundTask(withName: "Post download notifications") { [weak self] in
+                self?.post()
+            }
+        }
+        flush?.cancel()
+        flush = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.post()
+        }
+    }
+
+    private func post() {
+        let done = finished, broken = failed
+        finished = []
+        failed = []
+        defer {
+            if posting != .invalid {
+                UIApplication.shared.endBackgroundTask(posting)
+                posting = .invalid
+            }
+        }
+        // With the app on screen the page shows it, and a finish plays its haptic.
+        guard UIApplication.shared.applicationState != .active else { return }
+        if !done.isEmpty {
+            let title = done.count == 1
+                ? String(localized: "Downloaded")
+                : String(format: String(localized: "%lld downloads finished"), done.count)
+            notify(id: "downloads-done", title: title, body: done.joined(separator: ", "))
+        }
+        if !broken.isEmpty {
+            let title = broken.count == 1
+                ? String(localized: "Download failed")
+                : String(format: String(localized: "%lld downloads failed"), broken.count)
+            notify(id: "downloads-failed", title: title, body: broken.joined(separator: ", "))
+        }
+    }
+
+    private func notify(id: String, title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.threadIdentifier = "downloads"
+        // Its own ID each time, so a later batch doesn't replace an earlier one unread.
+        let request = UNNotificationRequest(identifier: "\(id)-\(UUID().uuidString)", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error { AppLog.warn("downloads", "notification: \(error.localizedDescription)") }
+        }
+    }
+
+    // MARK: - The progress card (iOS 26 and later)
+
+    /// The running task, as `AnyObject` so the class needs no iOS 26 availability.
+    private var task: AnyObject?
+    /// The request's identifier while it's submitted and hasn't started, or has.
+    private var taskID: String?
+
+    /**
+     * Downloads started from a tap: the card is asked for now, as iOS only grants it for work the
+     * person just started with the app on screen. One card covers the whole queue.
+     */
+    func downloadsStarted(title: String) {
+        guard #available(iOS 26.0, *) else { return }
+        guard taskID == nil, UIApplication.shared.applicationState == .active,
+              let id = Self.newTaskID() else { return }
+        // A handler for this one ID: a handler for the wildcard isn't matched to the IDs it covers
+        // (Apple developer forums, thread 799126), and the same ID can't be registered twice.
+        let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { task in
+            MainActor.assumeIsolated { self.began(task, id: id) }
+        }
+        guard registered else {
+            AppLog.warn("downloads", "progress card: iOS refused to register \(id)")
+            return
+        }
+        let request = BGContinuedProcessingTaskRequest(identifier: id, title: title,
+                                                       subtitle: String(localized: "Starting…"))
+        // Now or not at all: a card that turns up later, for downloads already half done, would only confuse.
+        request.strategy = .fail
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            taskID = id
+        } catch {
+            AppLog.warn("downloads", "progress card: \(error.localizedDescription)")
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private func began(_ task: BGTask, id: String) {
+        guard let task = task as? BGContinuedProcessingTask, taskID == id else {
+            task.setTaskCompleted(success: false)
+            return
+        }
+        self.task = task
+        // Ended by iOS, or by the person cancelling the card: the downloads go on in the background
+        // session, only the card stops. (iOS doesn't say which of the two ended it.)
+        task.expirationHandler = { [weak self] in
+            Task { @MainActor in
+                AppLog.info("downloads", "progress card ended by iOS or cancelled; downloads go on")
+                self?.endTask(success: false)
+            }
+        }
+        AppLog.info("downloads", "progress card shown")
+    }
+
+    /**
+     * The queue's progress: what's downloading or waiting to, as one bar. Called with the page's
+     * progress reports, about twice a second while something downloads.
+     */
+    func update(titles: [String], bytes: Int64, total: Int64) {
+        guard #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask else { return }
+        task.progress.totalUnitCount = max(total, bytes, 1)
+        task.progress.completedUnitCount = bytes
+        guard !titles.isEmpty else { return }
+        let title = titles.count == 1
+            ? titles[0]
+            : String(format: String(localized: "Downloading %lld titles"), titles.count)
+        let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        let subtitle = total > 0
+            ? String(format: String(localized: "%@ of %@"), size, ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
+            : size
+        task.updateTitle(title, subtitle: subtitle)
+    }
+
+    /// Nothing is downloading any more: the card goes, or the request is withdrawn if it never started.
+    func downloadsStopped(allDone: Bool) {
+        guard #available(iOS 26.0, *) else { return }
+        endTask(success: allDone)
+    }
+
+    @available(iOS 26.0, *)
+    private func endTask(success: Bool) {
+        if let task = task as? BGContinuedProcessingTask {
+            if success { task.progress.completedUnitCount = task.progress.totalUnitCount }
+            task.setTaskCompleted(success: success)
+        } else if let taskID {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskID)
+        }
+        task = nil
+        taskID = nil
+    }
+
+    /**
+     * A new identifier under the pattern the app declares (`BGTaskSchedulerPermittedIdentifiers`), read
+     * back from the Info.plist rather than built from the bundle ID: a sideloading tool that renames the
+     * bundle leaves the declared pattern as it was.
+     */
+    private static func newTaskID() -> String? {
+        let declared = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String]
+        guard let pattern = declared?.first(where: { $0.hasSuffix(".downloads.*") }) else { return nil }
+        return String(pattern.dropLast()) + UUID().uuidString
+    }
+}

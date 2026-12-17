@@ -153,8 +153,12 @@ final class DownloadQueue: NSObject {
             guard let id = message["id"] as? String else { return true }
             switch message["action"] as? String {
             case "pause": pause(id)
-            case "resume": change(id, from: [.paused], to: .queued)
-            case "retry": change(id, from: [.failed], to: .queued)
+            case "resume":
+                change(id, from: [.paused], to: .queued)
+                startedByTap()
+            case "retry":
+                change(id, from: [.failed], to: .queued)
+                startedByTap()
             default: break
             }
         case "download-remove":
@@ -204,6 +208,15 @@ final class DownloadQueue: NSObject {
             }
         }
         changed()
+        startedByTap()
+    }
+
+    /// The person started or resumed downloads: the notification prompt the first time, and iOS's
+    /// progress card while they run (DownloadStatus).
+    private func startedByTap() {
+        guard let first = saved.jobs.first(where: { $0.state == .downloading }) else { return }
+        DownloadStatus.shared.askForNotifications()
+        DownloadStatus.shared.downloadsStarted(title: first.spec.title)
     }
 
     private func check(_ spec: Spec) throws {
@@ -431,6 +444,7 @@ final class DownloadQueue: NSObject {
             self.saved.cellular.removeAll { $0 == id }
             self.speeds[id] = nil
             AppLog.info("downloads", "download \(id) done")
+            DownloadStatus.shared.didFinish(self.saved.jobs[i].spec.title)
             // As a download finishing does in the system's apps; nothing plays with the app away.
             Haptics.shared.play("success")
             self.changed()
@@ -445,6 +459,7 @@ final class DownloadQueue: NSObject {
         AppLog.warn("downloads", "download failed id=\(id): \(message)")
         saved.jobs[i].state = .failed
         saved.jobs[i].error = message
+        DownloadStatus.shared.didFail(saved.jobs[i].spec.title)
         changed()
     }
 
@@ -494,6 +509,10 @@ final class DownloadQueue: NSObject {
             timer?.invalidate()
             timer = nil
         }
+        if !busy {
+            let unfinished = saved.jobs.contains { $0.state == .queued || $0.state == .failed }
+            DownloadStatus.shared.downloadsStopped(allDone: !unfinished)
+        }
     }
 
     private func reportProgress() {
@@ -511,6 +530,12 @@ final class DownloadQueue: NSObject {
             send?(["type": "download-progress", "id": id, "bytes": job.bytes,
                    "total": job.total.map { $0 as Any } ?? NSNull(), "speed": speed.value])
         }
+        // iOS's progress card: everything downloading or waiting to, as one bar.
+        let active = saved.jobs.filter { $0.state == .downloading || $0.state == .queued }
+        DownloadStatus.shared.update(
+            titles: active.filter { $0.state == .downloading }.map(\.spec.title),
+            bytes: active.reduce(0) { $0 + $1.bytes },
+            total: active.reduce(0) { $0 + ($1.total ?? $1.bytes) })
     }
 
     // MARK: - Files
