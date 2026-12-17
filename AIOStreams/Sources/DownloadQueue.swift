@@ -395,17 +395,29 @@ final class DownloadQueue: NSObject {
             // data after the setting was turned off, and sat waiting. The rule is set again in it; resume
             // data that can't be read that way starts over rather than wait.
             if let ruled = Self.resumeData(data, cellular: cellular) {
+                AppLog.info("downloads", "download \(id): resuming from \(Self.resumeOffset(data).map { "\($0)" } ?? "?") bytes in, "
+                    + "mobile data \(cellular ? "allowed" : "not allowed")")
                 task = session.downloadTask(withResumeData: ruled)
             } else {
                 AppLog.warn("downloads", "download \(id): couldn't set the mobile data rule in its resume data; starting over")
                 task = session.downloadTask(with: request)
             }
         } else {
+            AppLog.info("downloads", "download \(id): no resume data, starting from the beginning")
             task = session.downloadTask(with: request)
         }
         task.taskDescription = "\(id)#\(position)"
         running[id] = task
         task.resume()
+    }
+
+    /// How far in resume data says the transfer got (`NSURLSessionResumeBytesReceived`), for the log.
+    private nonisolated static func resumeOffset(_ data: Data) -> Int64? {
+        guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+        reader.requiresSecureCoding = false
+        defer { reader.finishDecoding() }
+        let root = reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey) as? NSDictionary
+        return (root?["NSURLSessionResumeBytesReceived"] as? NSNumber)?.int64Value
     }
 
     /**
@@ -453,6 +465,9 @@ final class DownloadQueue: NSObject {
                 Task { @MainActor in
                     // Not for a download removed meanwhile, which would leave the file behind.
                     guard self.awaitingResume.remove(id) != nil, self.index(id) != nil else { return }
+                    AppLog.info("downloads", "download \(id) stopped: "
+                        + (data.map { "resume data \($0.count) bytes, from \(Self.resumeOffset($0).map { "\($0)" } ?? "?") bytes in" }
+                            ?? "no resume data, it will start over"))
                     try? data?.write(to: file, options: .atomic)
                     self.changed()
                 }
@@ -695,6 +710,13 @@ extension DownloadQueue: URLSessionDownloadDelegate {
                 self.fail(id, message)
             }
         }
+    }
+
+    /// Where iOS picked a resumed transfer up, for the log: 0 means it threw the resume data's progress away.
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                                didResumeAtOffset fileOffset: Int64, expectedTotalBytes: Int64) {
+        guard let (id, _) = Self.parse(downloadTask.taskDescription) else { return }
+        AppLog.info("downloads", "download \(id): iOS resumed at \(fileOffset) of \(expectedTotalBytes) bytes")
     }
 
     nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
