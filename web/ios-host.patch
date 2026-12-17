@@ -1813,6 +1813,20 @@ index 0000000..69686f1
 +    },
 +  };
 +}
+diff --git a/packages/web/src/lib/app-links.ts b/packages/web/src/lib/app-links.ts
+index 4cfb2c4..48239a2 100644
+--- a/packages/web/src/lib/app-links.ts
++++ b/packages/web/src/lib/app-links.ts
+@@ -78,6 +78,9 @@ export function parseAppLink(raw: string): AppLink | null {
+     }
+     case 'search':
+       return { kind: 'route', path: to.search(param(query, 'q') ?? undefined) };
++    // The downloads list, which the iOS app opens from a download notification (AIOStreams for iOS).
++    case 'downloads':
++      return { kind: 'route', path: to.downloads };
+     case 'open': {
+       const url = param(query, 'url');
+       const start = Number(param(query, 'start'));
 diff --git a/packages/web/src/lib/artwork/shrink.ts b/packages/web/src/lib/artwork/shrink.ts
 index e16a28a..8e724dc 100644
 --- a/packages/web/src/lib/artwork/shrink.ts

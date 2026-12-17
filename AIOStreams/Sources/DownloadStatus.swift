@@ -92,6 +92,24 @@ final class DownloadStatus: NSObject {
         }
     }
 
+    /// The page's downloads list, which a tap on a download notification opens (web/ios-host.patch).
+    static let downloadsLink = URL(string: "aiostreams://downloads")!
+
+    /// Opens a link in the page; until the scene sets it, a tap waits in `openPending`.
+    var openLink: ((URL) -> Void)? {
+        didSet {
+            guard openPending, let openLink else { return }
+            openPending = false
+            openLink(Self.downloadsLink)
+        }
+    }
+    private var openPending = false
+
+    func openDownloads(_ why: String) {
+        AppLog.info("downloads", "opening the downloads page: \(why)")
+        if let openLink { openLink(Self.downloadsLink) } else { openPending = true }
+    }
+
     private func notify(id: String, title: String, body: String) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -111,6 +129,8 @@ final class DownloadStatus: NSObject {
     private var task: AnyObject?
     /// The request's identifier while it's submitted and hasn't started, or has.
     private var taskID: String?
+    /// A card is up: submitted, running or held.
+    var cardShown: Bool { taskID != nil || task != nil }
     /// The downloads the card has shown, by ID: it ends as done only if all of them finished, not when the
     /// last was paused or cancelled, which iOS would show as complete.
     private var covered: Set<String> = []
@@ -312,5 +332,23 @@ final class DownloadStatus: NSObject {
         let declared = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String]
         guard let pattern = declared?.first(where: { $0.hasSuffix(".downloads.*") }) else { return nil }
         return String(pattern.dropLast()) + UUID().uuidString
+    }
+}
+
+// MARK: - Taps on a download notification
+
+extension DownloadStatus: UNUserNotificationCenterDelegate {
+    /// A tap on a "Downloaded" or "Download failed" notification opens the downloads page.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let thread = response.notification.request.content.threadIdentifier
+        let tapped = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        Task { @MainActor in
+            if thread == "downloads", tapped { DownloadStatus.shared.openDownloads("notification tapped") }
+            completionHandler()
+        }
     }
 }
