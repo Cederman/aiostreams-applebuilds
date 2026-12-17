@@ -134,6 +134,10 @@ final class DownloadStatus: NSObject {
     /// The downloads the card has shown, by ID: it ends as done only if all of them finished, not when the
     /// last was paused or cancelled, which iOS would show as complete.
     private var covered: Set<String> = []
+    /// The downloads this card has shown, finished ones included, which its bar keeps counting.
+    var covering: Set<String> { covered }
+    /// When the card's bar last changed, for the log when the card ends.
+    private var lastUpdate: Date?
     /// When the card's bytes last went up, and how many there were then.
     private var lastMoved: Date?
     private var lastBytes: Int64 = 0
@@ -216,6 +220,10 @@ final class DownloadStatus: NSObject {
             Task { @MainActor in
                 guard let self else { return }
                 let moving = self.lastMoved.map { Date().timeIntervalSince($0) < Self.movingWithin } ?? false
+                let ago = { (date: Date?) in date.map { "\(Int(Date().timeIntervalSince($0))) s ago" } ?? "never" }
+                AppLog.info("downloads", "progress card ended by iOS or Stop: bar at \(task.progress.completedUnitCount) of "
+                    + "\(task.progress.totalUnitCount) bytes, bytes last moved \(ago(self.lastMoved)), "
+                    + "bar last set \(ago(self.lastUpdate)), \(self.held ? "held" : "not held")")
                 if moving || self.held, !self.shown.isEmpty {
                     let ids = Array(self.shown)
                     AppLog.info("downloads", "progress card stopped while downloading; cancelling \(ids.count)")
@@ -247,7 +255,11 @@ final class DownloadStatus: NSObject {
             heldClose?.cancel()
             heldClose = nil
         }
+        if bytes < lastBytes {
+            AppLog.warn("downloads", "progress card: bar went back from \(lastBytes) to \(bytes) bytes")
+        }
         lastBytes = bytes
+        lastUpdate = Date()
         task.progress.totalUnitCount = max(total, bytes, 1)
         task.progress.completedUnitCount = bytes
         guard !titles.isEmpty else { return }
@@ -321,6 +333,7 @@ final class DownloadStatus: NSObject {
         heldClose = nil
         lastMoved = nil
         lastBytes = 0
+        lastUpdate = nil
     }
 
     /**

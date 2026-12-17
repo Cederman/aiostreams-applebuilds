@@ -951,14 +951,19 @@ final class DownloadQueue: NSObject {
             send?(["type": "download-progress", "id": id, "bytes": job.bytes,
                    "total": job.total.map { $0 as Any } ?? NSNull(), "speed": speed.value])
         }
-        // iOS's progress card: everything downloading or waiting to, as one bar.
-        let active = saved.jobs.filter { $0.state == .downloading || $0.state == .queued }
-        let downloading = active.filter { $0.state == .downloading }
+        // iOS's progress card: everything downloading or waiting to, and what finished under this card,
+        // as one bar. Leaving out the finished ones set the bar back at each finish; iOS ended such a card
+        // as failed mid-download, most likely for that.
+        let covered = DownloadStatus.shared.covering
+        let counted = saved.jobs.filter {
+            $0.state == .downloading || $0.state == .queued || ($0.state == .done && covered.contains($0.spec.id))
+        }
+        let downloading = counted.filter { $0.state == .downloading }
         DownloadStatus.shared.update(
             ids: downloading.map(\.spec.id),
             titles: downloading.map(\.spec.title),
-            bytes: active.reduce(0) { $0 + $1.bytes },
-            total: active.reduce(0) { $0 + ($1.total ?? $1.bytes) })
+            bytes: counted.reduce(0) { $0 + ($1.state == .done ? ($1.total ?? $1.bytes) : $1.bytes) },
+            total: counted.reduce(0) { $0 + ($1.total ?? $1.bytes) })
     }
 
     // MARK: - Files
