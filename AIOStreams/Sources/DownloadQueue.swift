@@ -271,12 +271,15 @@ final class DownloadQueue: NSObject {
     }
 
     /**
-     * Stop on iOS's progress card: the downloads it shows, those downloading now, are cancelled, files
-     * and all. Not one it showed earlier and that was paused since, which had dropped off the card. The page is told first (`download-removed`, web/ios-host.patch), or the state that follows
+     * Stop on iOS's progress card: the downloads it shows are cancelled, files and all: those downloading,
+     * or, on a card that says Paused or Waiting for Wi-Fi, the held ones. Not one that dropped off the card
+     * earlier, as one paused while others went on. The page is told first (`download-removed`, web/ios-host.patch), or the state that follows
      * would leave them out and the page would add them back as lost.
      */
     private func cancelFromCard(_ ids: [String]) {
-        let open = ids.filter { id in index(id).map { saved.jobs[$0].state == .downloading } ?? false }
+        let open = ids.filter { id in
+            index(id).map { [.downloading, .queued, .paused].contains(saved.jobs[$0].state) } ?? false
+        }
         guard !open.isEmpty else { return }
         saved.cancelledByCard = Array(((saved.cancelledByCard ?? []) + open).suffix(50))
         send?(["type": "download-removed", "ids": open])

@@ -133,6 +133,11 @@ final class DownloadStatus: NSObject {
     /// before iOS ends it for showing no progress, which it shows as a failure.
     private static let heldFor: UInt64 = 20
     private var heldClose: Task<Void, Never>?
+    /// What the card shows now: the downloads downloading, or the held ones while it's held. Stop cancels these.
+    private var shown: Set<String> = []
+    /// The card shows held downloads (Paused, Waiting for Wi-Fi). It closes itself before iOS's own limit
+    /// for showing no progress, so ending while held can only be Stop.
+    private var held = false
 
     /**
      * Downloads started from a tap: the card is asked for now, as iOS only grants it for work the
@@ -191,14 +196,14 @@ final class DownloadStatus: NSObject {
             Task { @MainActor in
                 guard let self else { return }
                 let moving = self.lastMoved.map { Date().timeIntervalSince($0) < Self.movingWithin } ?? false
-                if moving, !self.covered.isEmpty {
-                    let ids = Array(self.covered)
+                if moving || self.held, !self.shown.isEmpty {
+                    let ids = Array(self.shown)
                     AppLog.info("downloads", "progress card stopped while downloading; cancelling \(ids.count)")
                     // Ended as done, as Apple suggests for a cancel, so iOS shows no failure.
                     self.endTask(success: true)
                     self.onStop?(ids)
                 } else {
-                    AppLog.info("downloads", "progress card ended with nothing moving (iOS, or Stop while paused); downloads stay")
+                    AppLog.info("downloads", "progress card ended with nothing moving for \(Int(Self.movingWithin)) s; iOS may have ended it, downloads stay")
                     self.endTask(success: false)
                 }
             }
@@ -213,6 +218,10 @@ final class DownloadStatus: NSObject {
     func update(ids: [String], titles: [String], bytes: Int64, total: Int64) {
         guard #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask else { return }
         covered.formUnion(ids)
+        if !ids.isEmpty {
+            shown = Set(ids)
+            held = false
+        }
         if bytes > lastBytes {
             lastMoved = Date()
             heldClose?.cancel()
@@ -244,6 +253,8 @@ final class DownloadStatus: NSObject {
         guard let task = task as? BGContinuedProcessingTask, !covered.isDisjoint(with: ids) else {
             return downloadsStopped(done: done)
         }
+        shown = Set(ids)
+        held = true
         task.progress.totalUnitCount = max(total, bytes, 1)
         task.progress.completedUnitCount = bytes
         let title = titles.count == 1
@@ -284,6 +295,8 @@ final class DownloadStatus: NSObject {
         task = nil
         taskID = nil
         covered = []
+        shown = []
+        held = false
         heldClose?.cancel()
         heldClose = nil
         lastMoved = nil
