@@ -372,9 +372,9 @@ start by itself. Its lines come from three places:
 | From | What it says |
 | --- | --- |
 | The page (`patches/web/0162-tvos-trailer-log.patch`) | For the hero, cards and title pages: what holds trailers back (the setting, Reduce Motion, data saver, a covered page, a video playing, a watch party). For each title: its trailers, which one it tries and from where (YouTube's ID or the host), and whether it played, played out, failed or was stopped. |
-| The hero | Why it waits: a trailer plays only for a title you went to (left, right, a dot, or coming up into the hero), not for the one it opens on, and only while it has focus. |
-| Title pages | Why one waits: the title lists no trailer, it already played this visit, or it starts after 4 s without a press at the top of the page. |
-| Cards | Each card's wait and start. These go to a **Card trailer log** of their own, so scrolling a row doesn't push the hero's and title pages' lines out. |
+| The home hero | Lines start `home hero`, or `home hero (follows focus)` where the hero shows the card with focus. Why it waits: a trailer plays only for a title you went to (left, right, a dot, or coming up into the hero), not for the one it opens on, and only while it has focus. |
+| Title pages | Lines start `title page`. Why one waits: the title lists no trailer, it already played this visit, or it starts after 4 s without a press at the top of the page. |
+| Cards | Lines start `card`. Each card's wait and start. These go to a **Card trailer log** of their own, so scrolling a row doesn't push the hero's and title pages' lines out. |
 | The app | Each YouTube lookup, client by client, with its time, and each load and failure in the player, with the host. |
 
 Trailers don't all come from YouTube: a server's own trailer files and other sites' links show by their host.

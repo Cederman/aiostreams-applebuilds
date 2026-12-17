@@ -123,7 +123,7 @@ index 29df524..5c4de28 100644
            onEnded={trailer.stop}
          />
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index 1bae239..9adeb5b 100644
+index 1bae239..5917987 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
 @@ -41,6 +41,7 @@ import { GlideLayers } from '@/components/shell/glide-layers';
@@ -190,13 +190,14 @@ index 1bae239..9adeb5b 100644
            onShown={(on) => {
              setShown(on);
              onShown(on);
-@@ -802,8 +813,24 @@ export function Hero({
+@@ -802,8 +813,25 @@ export function Hero({
  
    const trailer = useHeroTrailer(
      chosen && (focused || paused) ? (featured[index] ?? null) : null,
 -    false
 +    false,
-+    'hero'
++    // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++    'home hero'
    );
 +  // Why the hero's trailer waits, for the trailer log (AIOStreamsTVOS): one plays only for a title
 +  // gone to (left, right, a dot, or coming up into the hero), and while the hero has focus or is
@@ -211,22 +212,27 @@ index 1bae239..9adeb5b 100644
 +        : '';
 +  /* eslint-enable lingui/no-unlocalized-strings */
 +  React.useEffect(() => {
-+    if (heroWait) trailerLog(`hero: ${heroWait}`);
++    if (heroWait) trailerLog(`home hero: ${heroWait}`);
 +  }, [heroWait]);
    // On an Apple TV, the title's backdrop drawn by the app at 4K (AIOStreamsTVOS).
    const art = React.useRef<HTMLDivElement>(null);
    // The page loads no art of its own while the app draws it (AIOStreamsTVOS).
-@@ -1129,7 +1156,7 @@ export function FollowHero({
+@@ -1129,7 +1157,12 @@ export function FollowHero({
    }, [scroller]);
    const item = picked ?? items.find((i) => backdropSrc(client, i)) ?? items[0];
    useArtBackground(item);
 -  const trailer = useHeroTrailer(resting, true);
-+  const trailer = useHeroTrailer(resting, true, 'banner');
++  const trailer = useHeroTrailer(
++    resting,
++    true,
++    // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++    'home hero (follows focus)'
++  );
  
    return (
      <FollowContext.Provider value={follow}>
 diff --git a/packages/web/src/features/trailers/preview.tsx b/packages/web/src/features/trailers/preview.tsx
-index 5853757..820e270 100644
+index 5853757..cb8851f 100644
 --- a/packages/web/src/features/trailers/preview.tsx
 +++ b/packages/web/src/features/trailers/preview.tsx
 @@ -10,7 +10,7 @@ import {
@@ -246,7 +252,7 @@ index 5853757..820e270 100644
    type Trailer,
  } from '@/lib/playback/trailers';
  import type { EngineFactory, VideoFrame } from '@/lib/playback/engine';
-@@ -115,6 +116,42 @@ function probe(): Probe {
+@@ -115,6 +116,51 @@ function probe(): Probe {
    });
  }
  
@@ -275,6 +281,15 @@ index 5853757..820e270 100644
 +/** The last word logged on each spot, so a change is logged once rather than once a card. */
 +const spotWhy: Partial<Record<TrailerSpot, string>> = {};
 +
++/** Each spot as the trailer log names it, as its other lines do. */
++/* eslint-disable lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics */
++const spotName: Record<TrailerSpot, string> = {
++  cards: 'cards',
++  hero: 'home hero',
++  item: 'title pages',
++};
++/* eslint-enable lingui/no-unlocalized-strings */
++
 +/** A trailer's address, short: YouTube's video ID, or the host. */
 +function trailerWhere(url: string): string {
 +  const id = youTubeId(url);
@@ -289,7 +304,7 @@ index 5853757..820e270 100644
  /** Whether trailers may start by themselves in `spot` at all, whatever is happening now. */
  export function useTrailersAllowed(spot: TrailerSpot): boolean {
    const [on] = useSetting(settings.interface.trailer[spot]);
-@@ -132,6 +169,30 @@ export function useTrailersOn(spot: TrailerSpot): boolean {
+@@ -132,6 +178,32 @@ export function useTrailersOn(spot: TrailerSpot): boolean {
      visibility.subscribe,
      visibility.get
    );
@@ -314,13 +329,15 @@ index 5853757..820e270 100644
 +    if (spotWhy[spot] === why) return;
 +    spotWhy[spot] = why;
 +    trailerLog(
-+      why ? `${spot}: held (${why})` : `${spot}: may start by themselves`
++      why
++        ? `${spotName[spot]}: held (${why})`
++        : `${spotName[spot]}: may start by themselves`
 +    );
 +  }, [spot, why]);
    return allowed && shown && visible && !playback && !party;
  }
  
-@@ -371,6 +432,8 @@ export interface TrailerPreviewProps {
+@@ -371,6 +443,8 @@ export interface TrailerPreviewProps {
    soft?: boolean;
    /** Whether the picture shows, so what covers it can fade. */
    onShown?: (shown: boolean, trailer: Trailer) => void;
@@ -329,7 +346,7 @@ index 5853757..820e270 100644
    onEnded(end: TrailerEnd): void;
    onExitFull?: () => void;
  }
-@@ -397,9 +460,20 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+@@ -397,9 +471,20 @@ export function TrailerPreview(props: TrailerPreviewProps) {
    const prefs = usePlaybackPrefs();
    const [sound] = useSetting(settings.interface.trailerSound);
    const muted = !full && !sound;
@@ -353,7 +370,7 @@ index 5853757..820e270 100644
    const [clip] = React.useState(() =>
      props.within ? boxOf(props.within) : null
    );
-@@ -415,8 +489,42 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+@@ -415,8 +500,42 @@ export function TrailerPreview(props: TrailerPreviewProps) {
    const none =
      details.isError || (!!known && !trailer) || (muted && probe().ownVolume);
    const unplayable = playback.isError || playback.data?.kind === 'external';
@@ -382,8 +399,7 @@ index 5853757..820e270 100644
 +                    ? `${which}: waiting for playback preferences`
 +                    : `${which}: ${playback.data.kind === 'embed' ? 'starting in a YouTube embed' : 'starting in the player'}`;
 +  /* eslint-enable lingui/no-unlocalized-strings */
-   React.useEffect(() => {
--    if (none) ended.current('over');
++  React.useEffect(() => {
 +    trailerLog(`${named.current}: ${step}`);
 +  }, [step, named]);
 +  React.useEffect(
@@ -392,12 +408,13 @@ index 5853757..820e270 100644
 +    },
 +    [named]
 +  );
-+  React.useEffect(() => {
+   React.useEffect(() => {
+-    if (none) ended.current('over');
 +    if (none) ended.current('over', 'ended: nothing to play');
    }, [none, ended]);
    React.useEffect(() => {
      if (unplayable) next();
-@@ -440,9 +548,12 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+@@ -440,9 +559,12 @@ export function TrailerPreview(props: TrailerPreviewProps) {
      soft,
      edged: !!props.soft,
      muted,
@@ -412,7 +429,7 @@ index 5853757..820e270 100644
    };
    if (found.kind === 'embed')
      return <EmbeddedPreview key={trailer.url} id={found.id} {...common} />;
-@@ -560,9 +671,13 @@ function PlayedPreview({
+@@ -560,9 +682,13 @@ function PlayedPreview({
    const shown = started && flowing && !error;
    useShown(shown, onShown);
    const failed = useLatest(onFailed);
@@ -428,7 +445,7 @@ index 5853757..820e270 100644
  
    // Over the app's own wash the page's background is clear (AIOStreamsTVOS), so its hole no longer
    // bounds or softens a trailer behind the page: the app clips the video to the hole and fades it.
-@@ -735,11 +850,15 @@ function EmbeddedPreview({
+@@ -735,11 +861,15 @@ function EmbeddedPreview({
              : undefined;
        if (state === PLAYING) setPlaying(true);
        else if (state === ENDED) latest.current.onEnded();
