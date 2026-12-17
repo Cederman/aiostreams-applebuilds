@@ -22,3 +22,4 @@
 "Downloading %lld titles" = "Downloading %lld titles";
 "%@ of %@" = "%@ of %@";
 "Paused · %@" = "Paused · %@";
+"Waiting for Wi-Fi · %@" = "Waiting for Wi-Fi · %@";

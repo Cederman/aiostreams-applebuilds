@@ -22,3 +22,4 @@
 "Downloading %lld titles" = "正在下载 %lld 部作品";
 "%@ of %@" = "%@ / %@";
 "Paused · %@" = "已暂停 · %@";
+"Waiting for Wi-Fi · %@" = "等待 Wi-Fi · %@";

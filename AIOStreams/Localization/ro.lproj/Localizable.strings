@@ -22,3 +22,4 @@
 "Downloading %lld titles" = "Se descarcă %lld titluri";
 "%@ of %@" = "%@ din %@";
 "Paused · %@" = "Întrerupt · %@";
+"Waiting for Wi-Fi · %@" = "Se așteaptă Wi-Fi · %@";

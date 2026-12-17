@@ -22,3 +22,4 @@
 "Downloading %lld titles" = "Λήψη %lld τίτλων";
 "%@ of %@" = "%@ από %@";
 "Paused · %@" = "Σε παύση · %@";
+"Waiting for Wi-Fi · %@" = "Αναμονή για Wi-Fi · %@";

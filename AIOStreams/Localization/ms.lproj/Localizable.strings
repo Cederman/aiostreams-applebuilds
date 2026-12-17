@@ -22,3 +22,4 @@
 "Downloading %lld titles" = "Memuat turun %lld tajuk";
 "%@ of %@" = "%@ daripada %@";
 "Paused · %@" = "Dijeda · %@";
+"Waiting for Wi-Fi · %@" = "Menunggu Wi-Fi · %@";

@@ -22,3 +22,4 @@
 "Downloading %lld titles" = "جارٍ تنزيل %lld من العناوين";
 "%@ of %@" = "%@ من %@";
 "Paused · %@" = "متوقف مؤقتًا · %@";
+"Waiting for Wi-Fi · %@" = "في انتظار شبكة Wi-Fi · %@";

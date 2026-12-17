@@ -22,3 +22,4 @@
 "Downloading %lld titles" = "%lld başlık indiriliyor";
 "%@ of %@" = "%@ / %@";
 "Paused · %@" = "Duraklatıldı · %@";
+"Waiting for Wi-Fi · %@" = "Wi-Fi bekleniyor · %@";

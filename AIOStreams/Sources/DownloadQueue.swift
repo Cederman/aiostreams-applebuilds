@@ -671,14 +671,18 @@ final class DownloadQueue: NSObject {
             // Done only for downloads that finished: a pause or a cancel isn't, though nothing is left to run.
             let done = Set(saved.jobs.filter { $0.state == .done }.map(\.spec.id))
             let paused = saved.jobs.filter { $0.state == .paused }
-            if paused.isEmpty {
+            // Held by Only on Wi-Fi on mobile data, as the page's "Waiting for Wi-Fi".
+            let waiting = saved.jobs.filter { $0.state == .queued && metered && !mayRun($0.spec.id) }
+            let held = paused + waiting
+            if held.isEmpty {
                 DownloadStatus.shared.downloadsStopped(done: done)
             } else {
-                // The card stays and says Paused, as the downloads page does.
-                DownloadStatus.shared.downloadsPaused(
-                    ids: paused.map(\.spec.id), titles: paused.map(\.spec.title),
-                    bytes: paused.reduce(0) { $0 + $1.bytes },
-                    total: paused.reduce(0) { $0 + ($1.total ?? $1.bytes) }, done: done)
+                // The card stays a while and says Paused or Waiting for Wi-Fi, as the downloads page does.
+                DownloadStatus.shared.downloadsHeld(
+                    ids: held.map(\.spec.id), titles: held.map(\.spec.title),
+                    bytes: held.reduce(0) { $0 + $1.bytes },
+                    total: held.reduce(0) { $0 + ($1.total ?? $1.bytes) }, done: done,
+                    waitingForWiFi: paused.isEmpty)
             }
         }
     }
@@ -778,9 +782,28 @@ extension DownloadQueue: URLSessionDownloadDelegate {
         let failure = failures.take(task.taskIdentifier)
         let resume = (error as NSError?)?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
         let message = error?.localizedDescription
+        let reason = (error as NSError?)?.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] as? Int
+        let finished = task.taskIdentifier
         Task { @MainActor in
             if self.stopping.remove(id) != nil { return }
+            // News of an older transfer, as one iOS cancelled before a relaunch: a newer one runs already.
+            if let current = self.running[id], current.taskIdentifier != finished { return }
             if let resume { try? resume.write(to: self.resumeFile(id), options: .atomic) }
+            // iOS cancelled it for the app rather than for anything wrong with it: the app was swiped away
+            // (force quit), or background refresh was turned off. Back in the queue, to resume from its
+            // resume data, rather than failed ("cancelled") and waiting for Retry.
+            if let reason, reason == NSURLErrorCancelledReasonUserForceQuitApplication
+                || reason == NSURLErrorCancelledReasonBackgroundUpdatesDisabled {
+                self.running[id] = nil
+                self.speeds[id] = nil
+                if let i = self.index(id), [.downloading, .queued].contains(self.saved.jobs[i].state) {
+                    self.saved.jobs[i].state = .queued
+                    AppLog.info("downloads", "download \(id): iOS cancelled it (reason \(reason)), back in the queue"
+                        + (resume == nil ? " with no resume data" : ""))
+                }
+                self.changed()
+                return
+            }
             if let failure {
                 self.fail(id, failure)
             } else if let message {

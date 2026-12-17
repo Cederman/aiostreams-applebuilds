@@ -123,8 +123,16 @@ final class DownloadStatus: NSObject {
      * developer forums thread 818623), so a card that ends while bytes are moving was stopped.
      */
     var onStop: (([String]) -> Void)?
-    /// Bytes moved this recently means the downloads were running when the card ended.
-    private static let movingWithin: TimeInterval = 10
+    /**
+     * Bytes moved this recently means the downloads were running when the card ended. Under iOS's own
+     * limit for a card showing no progress, about 30 s as developers measure it (Apple doesn't publish
+     * it): sooner than that, iOS had no reason of its own to end it.
+     */
+    private static let movingWithin: TimeInterval = 25
+    /// A held card (paused, or waiting for Wi-Fi) is closed this long after it stops moving, quietly,
+    /// before iOS ends it for showing no progress, which it shows as a failure.
+    private static let heldFor: UInt64 = 20
+    private var heldClose: Task<Void, Never>?
 
     /**
      * Downloads started from a tap: the card is asked for now, as iOS only grants it for work the
@@ -205,7 +213,11 @@ final class DownloadStatus: NSObject {
     func update(ids: [String], titles: [String], bytes: Int64, total: Int64) {
         guard #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask else { return }
         covered.formUnion(ids)
-        if bytes > lastBytes { lastMoved = Date() }
+        if bytes > lastBytes {
+            lastMoved = Date()
+            heldClose?.cancel()
+            heldClose = nil
+        }
         lastBytes = bytes
         task.progress.totalUnitCount = max(total, bytes, 1)
         task.progress.completedUnitCount = bytes
@@ -221,11 +233,13 @@ final class DownloadStatus: NSObject {
     }
 
     /**
-     * Nothing downloads, but downloads the card showed are paused: it stays, frozen, and says so, and
-     * picks up again as they resume. Otherwise, as `downloadsStopped`. iOS may still end a card that
-     * shows no progress for long; resuming with the app on screen asks for a new one then.
+     * Nothing downloads, but downloads the card showed are held, paused or waiting for Wi-Fi: it stays,
+     * frozen, says which, and picks up again as they go on. Otherwise, as `downloadsStopped`. iOS ends a
+     * card that shows no progress for about 30 s, as a failure, so the app closes a held one itself
+     * after `heldFor`; going on with the app on screen asks for a new one.
      */
-    func downloadsPaused(ids: [String], titles: [String], bytes: Int64, total: Int64, done: Set<String>) {
+    func downloadsHeld(ids: [String], titles: [String], bytes: Int64, total: Int64, done: Set<String>,
+                       waitingForWiFi: Bool) {
         guard #available(iOS 26.0, *) else { return }
         guard let task = task as? BGContinuedProcessingTask, !covered.isDisjoint(with: ids) else {
             return downloadsStopped(done: done)
@@ -239,7 +253,17 @@ final class DownloadStatus: NSObject {
         let amount = total > 0
             ? String(format: String(localized: "%@ of %@"), size, ByteCountFormatter.string(fromByteCount: total, countStyle: .file))
             : size
-        task.updateTitle(title, subtitle: String(format: String(localized: "Paused · %@"), amount))
+        let state = waitingForWiFi ? String(localized: "Waiting for Wi-Fi · %@") : String(localized: "Paused · %@")
+        task.updateTitle(title, subtitle: String(format: state, amount))
+        if heldClose == nil {
+            heldClose = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: Self.heldFor * 1_000_000_000)
+                guard !Task.isCancelled, let self, self.heldClose != nil else { return }
+                AppLog.info("downloads", "progress card closed after \(Self.heldFor) s held, before iOS would end it as failed")
+                // Done rather than failed, as Apple suggests for work the person stopped, so iOS shows no failure.
+                self.endTask(success: true)
+            }
+        }
     }
 
     /// Nothing is downloading any more: the card goes, or the request is withdrawn if it never started.
@@ -260,6 +284,8 @@ final class DownloadStatus: NSObject {
         task = nil
         taskID = nil
         covered = []
+        heldClose?.cancel()
+        heldClose = nil
         lastMoved = nil
         lastBytes = 0
     }
