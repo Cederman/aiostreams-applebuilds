@@ -618,6 +618,13 @@ final class AetherPlayer {
         // the mode it's in rather than blanking to match a muted preview. The engine writes no criteria and
         // waits for none (AE#842's `.host`); the same session shown whole afterwards keeps that mode too.
         if request.framed { options.displayCriteriaOwner = .host }
+        if request.isTrailer {
+            // Not only YouTube's: a server's own trailer files and other sites' links come here too.
+            let host = URL(string: request.url)?.host ?? "no host"
+            let place = request.framed ? "in a box" : "on the whole screen"
+            let route = request.playsOnAVPlayer ? "on AVPlayer from its own address" : "through the engine"
+            EngineLogBook.note("[trailer] player: loading from \(host), \(place), \(route)")
+        }
         // TrueHD, DTS and DTS-HD can't leave an Apple TV as a bitstream, so they're decoded and reach
         // the receiver as multichannel PCM, up to 7.1, as Infuse plays them: TrueHD Atmos and DTS:X
         // as their 7.1, without the objects and heights, unless the page's Object audio switch is on
@@ -1203,6 +1210,12 @@ final class AetherPlayer {
             status = code
         }
         NSLog("[player] failed: %@ (%@)", error, info.map { "\($0.kind.rawValue)" } ?? "no kind")
+        if current?.isTrailer == true {
+            let host = current.flatMap { URL(string: $0.url)?.host } ?? "no host"
+            let kind = info.map { "\($0.kind.rawValue)" } ?? "no kind"
+            let code = status.map { ", HTTP \($0)" } ?? ""
+            EngineLogBook.note("[trailer] player: failed from \(host): \(error.prefix(200)) (\(kind)\(code))")
+        }
         holdingForLink = false
         AudioOutput.stopPrimer(after: 0)
         listener?.playerEnded(reason: "error", error: error, cause: info?.message, status: status)

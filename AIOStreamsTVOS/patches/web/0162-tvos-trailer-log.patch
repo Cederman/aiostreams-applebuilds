@@ -1,0 +1,343 @@
+diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
+index e0ff668..5acfac6 100644
+--- a/packages/web/src/app/item/_components/trailer.tsx
++++ b/packages/web/src/app/item/_components/trailer.tsx
+@@ -193,6 +193,8 @@ export function useItemTrailer(item: BaseItemDto | undefined) {
+           spot={spot}
+           full={full}
+           soft
++          // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++          where={full ? 'title page, whole screen' : 'title page'}
+           onShown={(on, trailer) => {
+             setShown(on);
+             setName(trailer.name);
+diff --git a/packages/web/src/components/media/card-preview.tsx b/packages/web/src/components/media/card-preview.tsx
+index 29df524..9b9ab22 100644
+--- a/packages/web/src/components/media/card-preview.tsx
++++ b/packages/web/src/components/media/card-preview.tsx
+@@ -605,6 +605,7 @@ function Preview({
+           spot={spot}
+           radius={PREVIEW_RADIUS}
+           over
++          where="card"
+           onShown={trailer.setPlaying}
+           onEnded={trailer.stop}
+         />
+@@ -669,6 +670,7 @@ function OpenCard({
+           item={item}
+           spot={spot}
+           radius={size.radius}
++          where="card"
+           onShown={trailer.setPlaying}
+           onEnded={trailer.stop}
+         />
+diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
+index 1bae239..9adeb5b 100644
+--- a/packages/web/src/components/media/hero.tsx
++++ b/packages/web/src/components/media/hero.tsx
+@@ -41,6 +41,7 @@ import { GlideLayers } from '@/components/shell/glide-layers';
+ import {
+   TrailerPreview,
+   TrailerVeil,
++  trailerLog,
+   useTrailersOn,
+ } from '@/features/trailers/preview';
+ 
+@@ -581,7 +582,11 @@ function dotLabel(item: BaseItemDto): string {
+ }
+ 
+ /** Starts `item`'s trailer once it rests; one played out waits for another item. */
+-function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
++function useHeroTrailer(
++  item: BaseItemDto | null,
++  fades: boolean,
++  where: string
++) {
+   const on = useTrailersOn('hero');
+   const [playing, setPlaying] = React.useState<BaseItemDto | null>(null);
+   const [shown, setShown] = React.useState(false);
+@@ -591,9 +596,11 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
+   React.useEffect(() => {
+     setPlaying(null);
+     if (!id || !on) return;
++    const name = latest.current?.Name ?? id;
++    trailerLog(`${where} "${name}": starts after ${TRAILER_REST_MS} ms on it`);
+     const timer = setTimeout(() => setPlaying(latest.current), TRAILER_REST_MS);
+     return () => clearTimeout(timer);
+-  }, [id, on, latest]);
++  }, [id, on, latest, where]);
+   React.useEffect(() => {
+     if (!playing) setShown(false);
+   }, [playing]);
+@@ -601,6 +608,7 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
+     <HeroTrailer
+       key={playing.Id}
+       item={playing}
++      where={where}
+       fades={fades}
+       onShown={setShown}
+       onEnded={() => setPlaying(null)}
+@@ -616,11 +624,13 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
+  */
+ function HeroTrailer({
+   item,
++  where,
+   fades,
+   onShown,
+   onEnded,
+ }: {
+   item: BaseItemDto;
++  where: string;
+   fades: boolean;
+   onShown(shown: boolean): void;
+   onEnded(): void;
+@@ -662,6 +672,7 @@ function HeroTrailer({
+           spot={spot}
+           within={spot.parentElement ?? undefined}
+           soft
++          where={where}
+           onShown={(on) => {
+             setShown(on);
+             onShown(on);
+@@ -802,8 +813,24 @@ export function Hero({
+ 
+   const trailer = useHeroTrailer(
+     chosen && (focused || paused) ? (featured[index] ?? null) : null,
+-    false
++    false,
++    'hero'
+   );
++  // Why the hero's trailer waits, for the trailer log (AIOStreamsTVOS): one plays only for a title
++  // gone to (left, right, a dot, or coming up into the hero), and while the hero has focus or is
++  // paused, not for the one it opens on.
++  /* eslint-disable lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics */
++  const heroWait = !featured.length
++    ? 'no titles to feature'
++    : !chosen
++      ? 'waiting for a title to be gone to (left, right or coming up into it); the one it opened on plays none'
++      : !(focused || paused)
++        ? 'waiting for focus to come back to it'
++        : '';
++  /* eslint-enable lingui/no-unlocalized-strings */
++  React.useEffect(() => {
++    if (heroWait) trailerLog(`hero: ${heroWait}`);
++  }, [heroWait]);
+   // On an Apple TV, the title's backdrop drawn by the app at 4K (AIOStreamsTVOS).
+   const art = React.useRef<HTMLDivElement>(null);
+   // The page loads no art of its own while the app draws it (AIOStreamsTVOS).
+@@ -1129,7 +1156,7 @@ export function FollowHero({
+   }, [scroller]);
+   const item = picked ?? items.find((i) => backdropSrc(client, i)) ?? items[0];
+   useArtBackground(item);
+-  const trailer = useHeroTrailer(resting, true);
++  const trailer = useHeroTrailer(resting, true, 'banner');
+ 
+   return (
+     <FollowContext.Provider value={follow}>
+diff --git a/packages/web/src/features/trailers/preview.tsx b/packages/web/src/features/trailers/preview.tsx
+index 5853757..02c3ad6 100644
+--- a/packages/web/src/features/trailers/preview.tsx
++++ b/packages/web/src/features/trailers/preview.tsx
+@@ -10,7 +10,7 @@ import {
+   type PlaybackPrefs,
+ } from '@/lib/jellyfin/user-config';
+ import { currentHost } from '@/lib/hosts';
+-import { appleTv } from '@/lib/hosts/shell/bridge';
++import { appleTv, appLog } from '@/lib/hosts/shell/bridge';
+ import { settings, useSetting, type TrailerSpot } from '@/lib/settings';
+ import { usePageShown } from '@/lib/page-shown';
+ import { usePlayback } from '@/lib/playback/session';
+@@ -24,6 +24,7 @@ import {
+   trailerSource,
+   trailersOf,
+   useTrailerPlayback,
++  youTubeId,
+   type Trailer,
+ } from '@/lib/playback/trailers';
+ import type { EngineFactory, VideoFrame } from '@/lib/playback/engine';
+@@ -115,6 +116,28 @@ function probe(): Probe {
+   });
+ }
+ 
++/**
++ * A line for the Apple TV app's report on trailers that start by themselves (AIOStreamsTVOS): why
++ * one did or didn't start, and how it went. The app keeps them apart, under "Trailer log".
++ */
++export function trailerLog(line: string): void {
++  if (appleTv()) appLog('info', `[trailer] ${line}`);
++}
++
++/** The last word logged on each spot, so a change is logged once rather than once a card. */
++const spotWhy: Partial<Record<TrailerSpot, string>> = {};
++
++/** A trailer's address, short: YouTube's video ID, or the host. */
++function trailerWhere(url: string): string {
++  const id = youTubeId(url);
++  if (id) return `YouTube ${id}`;
++  try {
++    return new URL(url).host;
++  } catch {
++    return url.slice(0, 60);
++  }
++}
++
+ /** Whether trailers may start by themselves in `spot` at all, whatever is happening now. */
+ export function useTrailersAllowed(spot: TrailerSpot): boolean {
+   const [on] = useSetting(settings.interface.trailer[spot]);
+@@ -132,6 +155,30 @@ export function useTrailersOn(spot: TrailerSpot): boolean {
+     visibility.subscribe,
+     visibility.get
+   );
++  const [setting] = useSetting(settings.interface.trailer[spot]);
++  const still = useReducedMotion();
++  // Each thing that holds them, for the trailer log (AIOStreamsTVOS).
++  /* eslint-disable lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics */
++  const why = [
++    !setting && 'its setting is off',
++    still && 'the system reduces motion',
++    saveData() && 'data saver is on',
++    !probe().framed && 'nothing here plays in a box',
++    !shown && 'the page is covered',
++    !visible && 'the app is in the background',
++    playback && 'a video is playing',
++    party && 'a watch party is on',
++  ]
++    .filter(Boolean)
++    .join(', ');
++  /* eslint-enable lingui/no-unlocalized-strings */
++  React.useEffect(() => {
++    if (spotWhy[spot] === why) return;
++    spotWhy[spot] = why;
++    trailerLog(
++      why ? `${spot}: held (${why})` : `${spot}: may start by themselves`
++    );
++  }, [spot, why]);
+   return allowed && shown && visible && !playback && !party;
+ }
+ 
+@@ -371,6 +418,8 @@ export interface TrailerPreviewProps {
+   soft?: boolean;
+   /** Whether the picture shows, so what covers it can fade. */
+   onShown?: (shown: boolean, trailer: Trailer) => void;
++  /** Where it plays, for the Apple TV app's trailer log: the hero, a card or a title page. */
++  where?: string;
+   onEnded(end: TrailerEnd): void;
+   onExitFull?: () => void;
+ }
+@@ -397,9 +446,20 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+   const prefs = usePlaybackPrefs();
+   const [sound] = useSetting(settings.interface.trailerSound);
+   const muted = !full && !sound;
+-  const ended = useLatest(props.onEnded);
+-  useOnlyOne(() => ended.current('stopped'));
+-  const box = useSpotBox(spot, () => !full && ended.current('stopped'));
++  // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++  const label = `${props.where ?? (full ? 'whole screen' : props.over ? 'card' : 'box')} "${item.Name ?? item.Id ?? '?'}"`;
++  const named = useLatest(label);
++  const done = React.useRef(false);
++  const ended = useLatest((end: TrailerEnd, why: string) => {
++    if (!done.current) trailerLog(`${named.current}: ${why}`);
++    done.current = true;
++    props.onEnded(end);
++  });
++  useOnlyOne(() => ended.current('stopped', 'stopped: another trailer began'));
++  const box = useSpotBox(
++    spot,
++    () => !full && ended.current('stopped', 'stopped: its spot moved')
++  );
+   const [clip] = React.useState(() =>
+     props.within ? boxOf(props.within) : null
+   );
+@@ -415,8 +475,42 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+   const none =
+     details.isError || (!!known && !trailer) || (muted && probe().ownVolume);
+   const unplayable = playback.isError || playback.data?.kind === 'external';
++  // What it's doing, for the trailer log (AIOStreamsTVOS): each step once.
++  /* eslint-disable lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics */
++  const which = trailer
++    ? `trailer ${at + 1} of ${trailers.length} (${trailerWhere(trailer.url)})`
++    : '';
++  const step = details.isError
++    ? `its details didn't load (${String(details.error)})`
++    : !known
++      ? 'waiting for its details'
++      : !trailers.length
++        ? 'lists no trailer'
++        : muted && probe().ownVolume
++          ? "can't play muted here"
++          : !trailer
++            ? `none of its ${trailers.length} trailers played`
++            : playback.isError
++              ? `${which}: not found (${String(playback.error)})`
++              : playback.data?.kind === 'external'
++                ? `${which}: only opens in another app`
++                : !playback.data
++                  ? `${which}: looking it up`
++                  : prefs.isLoading
++                    ? `${which}: waiting for playback preferences`
++                    : `${which}: ${playback.data.kind === 'embed' ? 'starting in a YouTube embed' : 'starting in the player'}`;
++  /* eslint-enable lingui/no-unlocalized-strings */
++  React.useEffect(() => {
++    trailerLog(`${named.current}: ${step}`);
++  }, [step, named]);
++  React.useEffect(
++    () => () => {
++      if (!done.current) trailerLog(`${named.current}: taken off the page`);
++    },
++    [named]
++  );
+   React.useEffect(() => {
+-    if (none) ended.current('over');
++    if (none) ended.current('over', 'ended: nothing to play');
+   }, [none, ended]);
+   React.useEffect(() => {
+     if (unplayable) next();
+@@ -440,9 +534,12 @@ export function TrailerPreview(props: TrailerPreviewProps) {
+     soft,
+     edged: !!props.soft,
+     muted,
+-    onShown: (shown: boolean) => props.onShown?.(shown, trailer),
++    onShown: (shown: boolean) => {
++      if (shown) trailerLog(`${label}: ${which}: playing`);
++      props.onShown?.(shown, trailer);
++    },
+     onFailed: next,
+-    onEnded: () => ended.current('over'),
++    onEnded: () => ended.current('over', `${which}: played out`),
+   };
+   if (found.kind === 'embed')
+     return <EmbeddedPreview key={trailer.url} id={found.id} {...common} />;
+@@ -560,9 +657,13 @@ function PlayedPreview({
+   const shown = started && flowing && !error;
+   useShown(shown, onShown);
+   const failed = useLatest(onFailed);
++  const name = useLatest(item.Name ?? item.Id ?? '?');
+   React.useEffect(() => {
+-    if (error) failed.current();
+-  }, [error, failed]);
++    if (!error) return;
++    // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++    trailerLog(`"${name.current}": the player failed (${String(error)})`);
++    failed.current();
++  }, [error, failed, name]);
+ 
+   // Over the app's own wash the page's background is clear (AIOStreamsTVOS), so its hole no longer
+   // bounds or softens a trailer behind the page: the app clips the video to the hole and fades it.
+@@ -735,11 +836,15 @@ function EmbeddedPreview({
+             : undefined;
+       if (state === PLAYING) setPlaying(true);
+       else if (state === ENDED) latest.current.onEnded();
+-      if (data.event === 'onError') latest.current.onFailed();
++      if (data.event === 'onError') {
++        // eslint-disable-next-line lingui/no-unlocalized-strings -- the trailer log is English, for diagnostics
++        trailerLog(`YouTube embed ${id}: failed (${String(data.info)})`);
++        latest.current.onFailed();
++      }
+     };
+     addEventListener('message', listen);
+     return () => removeEventListener('message', listen);
+-  }, [latest]);
++  }, [latest, id]);
+   const query = new URLSearchParams({
+     autoplay: '1',
+     mute: muted ? '1' : '0',

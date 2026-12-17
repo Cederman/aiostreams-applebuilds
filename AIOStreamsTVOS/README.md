@@ -366,6 +366,17 @@ the trailer player the app picks a track by the page's subtitle mode, again once
 its tracks; a trailer playing by itself shows none, with AVPlayer's own pick by the system's caption
 settings turned off too. Matroska, WebM and the like stay on the engine.
 
+The app menu (hold Play/Pause) and the diagnostics have a **Trailer log**, for a trailer that doesn't
+start by itself. Its lines come from three places:
+
+| From | What it says |
+| --- | --- |
+| The page (`patches/web/0162-tvos-trailer-log.patch`) | For the hero, cards and title pages: what holds trailers back (the setting, Reduce Motion, data saver, a covered page, a video playing, a watch party). For each title: its trailers, which one it tries and from where (YouTube's ID or the host), and whether it played, played out, failed or was stopped. |
+| The hero | Why it waits: a trailer plays only for a title you went to (left, right, a dot, or coming up into the hero), not for the one it opens on, and only while it has focus. |
+| The app | Each YouTube lookup, client by client, with its time, and each load and failure in the player, with the host. |
+
+Trailers don't all come from YouTube: a server's own trailer files and other sites' links show by their host.
+
 ### Seek-bar thumbnails
 
 Seeking shows a picture of the keyframe at or before the position, over the seek bar and in the
@@ -488,9 +499,19 @@ again.
   extension with it, so a sideloading tool can carry it over when it re-signs. Some tools swap it
   for generic groups (`group.<hash>.1` to `.5`) in no set order, so the app writes the list to every
   group it's signed with, and the extension reads the newest copy from any of them.
-- The app menu (hold Play/Pause) and the diagnostics the page asks the app for show the groups,
-  the extension's bundle ID and profile, the page's list and when tvOS last asked the extension. If
-  tvOS never asks, restart the Apple TV once after installing.
+- The app menu (hold Play/Pause) and the diagnostics the page asks the app for have Top Shelf lines:
+
+  | Line | What it says |
+  | --- | --- |
+  | Top Shelf | The app's App Groups and their containers. |
+  | Top Shelf extension | Whether it's in the app (a sideloading tool can remove it), and how many of its profile's App Groups it shares with the app. |
+  | Top Shelf IDs | Both bundle IDs, whether the extension's profile covers its ID, and when the profile ends. |
+  | Top Shelf asked | When tvOS last asked the extension, how many titles it showed, and why: no list, off, the list it read, its style and rows, and how many had a picture. The extension can only say so through a group it shares with the app, so "never" with none shared points at the signing. |
+  | Top Shelf list | The last list the page sent: titles, style, one row or two, whether it saved. |
+  | Top Shelf pictures | Each kind's count by https or http, hosts, and how many carry a key in the address. tvOS fetches the pictures itself, so one it can't reach shows blank. Addresses aren't shown. |
+  | Top Shelf log | Each list the page sent and where it was saved, timed. |
+
+  If tvOS never asks, restart the Apple TV once after installing.
 - The extension needs a profile of its own, for an App ID under the app's with the same App Group.
   A certificate with one explicit profile signs both with the app's App ID, and tvOS doesn't run
   the extension then.

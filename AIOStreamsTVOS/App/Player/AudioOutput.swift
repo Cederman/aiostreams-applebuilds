@@ -341,6 +341,10 @@ enum EngineLogBook {
         if line.hasPrefix("[player] upscaling") { keepUpscaling(line) }
         if line.hasPrefix("[subtitles]") {
             keepSubtitle(line)
+        } else if line.hasPrefix("[trailer]") || line.hasPrefix("[youtube]") {
+            keepTrailer(line)
+        } else if line.hasPrefix("[top-shelf]") {
+            keepTopShelf(line)
         } else if line.hasPrefix("[player]") {
             keepPlayer(line)
         } else {
@@ -368,6 +372,47 @@ enum EngineLogBook {
         lock.lock()
         defer { lock.unlock() }
         return players
+    }
+
+    /**
+     * Trailers that start by themselves, the page's lines and the app's, timed: why one did or didn't
+     * start in the hero, a card or a title page, which trailer and from where, and how it went. The
+     * page's (patches/web/0162, through MainViewController's "log") name the spot; the app's own say
+     * `player:` or come from YouTube's lookup (`[youtube]`).
+     */
+    private static var trailers: [String] = []
+    private static let keptTrailers = 80
+
+    private static func keepTrailer(_ line: String) {
+        let stamped = "\(Self.clock.string(from: Date())) \(line.prefix(500))"
+        lock.lock()
+        trailers.append(stamped)
+        if trailers.count > keptTrailers { trailers.removeFirst(trailers.count - keptTrailers) }
+        lock.unlock()
+    }
+
+    static var recentTrailers: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return trailers
+    }
+
+    /// The Top Shelf's lines, timed: each list the page sent, and whether the app saved it (TopShelf.swift).
+    private static var topShelf: [String] = []
+    private static let keptTopShelf = 30
+
+    private static func keepTopShelf(_ line: String) {
+        let stamped = "\(Self.clock.string(from: Date())) \(line.prefix(500))"
+        lock.lock()
+        topShelf.append(stamped)
+        if topShelf.count > keptTopShelf { topShelf.removeFirst(topShelf.count - keptTopShelf) }
+        lock.unlock()
+    }
+
+    static var recentTopShelf: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return topShelf
     }
 
     private static func keepUpscaling(_ line: String) {
