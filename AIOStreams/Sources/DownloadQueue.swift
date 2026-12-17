@@ -418,11 +418,20 @@ final class DownloadQueue: NSObject {
 
     /// How URLSession wrote resume data, so a rewrite goes back the same way.
     private enum ResumeForm {
-        /// A keyed archive of the dictionary, as iOS 12 to 26 were seen to write it.
-        case archive
-        /// The dictionary as a plain property list, as before iOS 12 and on iOS 27.3, where the archive
-        /// reading failed (a download stopped by Wi-Fi then started over).
+        /// A keyed archive of the dictionary, its root under the name it had.
+        case archive(key: String)
+        /// The dictionary as a plain property list, as before iOS 12.
         case plist(PropertyListSerialization.PropertyListFormat)
+    }
+
+    /**
+     * The name a keyed archive keeps its root object under (its `$top`): not always `root`
+     * (`NSKeyedArchiveRootObjectKey`), as resume data on iOS 27.3 showed.
+     */
+    private nonisolated static func rootKey(_ data: Data) -> String {
+        let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)
+        let top = (plist as? [String: Any])?["$top"] as? [String: Any]
+        return top?.keys.first ?? NSKeyedArchiveRootObjectKey
     }
 
     private nonisolated static func unarchive(_ data: Data) -> Any? {
@@ -430,7 +439,15 @@ final class DownloadQueue: NSObject {
         // The app's own resume data, written by URLSession.
         reader.requiresSecureCoding = false
         defer { reader.finishDecoding() }
-        return reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
+        return reader.decodeObject(forKey: rootKey(data))
+    }
+
+    /// `object` as a keyed archive with its root under `key`, as the archive it came from had it.
+    private nonisolated static func archive(_ object: Any, key: String) -> Data {
+        let writer = NSKeyedArchiver(requiringSecureCoding: false)
+        writer.encode(object, forKey: key)
+        writer.finishEncoding()
+        return writer.encodedData
     }
 
     /// Resume data's dictionary, in either form, or nil.
@@ -442,7 +459,7 @@ final class DownloadQueue: NSObject {
         guard top["$archiver"] != nil else { return (top, .plist(format)) }
         guard let root = unarchive(data) as? NSDictionary, let dictionary = root.mutableCopy() as? NSMutableDictionary
         else { return nil }
-        return (dictionary, .archive)
+        return (dictionary, .archive(key: rootKey(data)))
     }
 
     /// What resume data looks like, without its values (they hold the address and its key), for the log.
@@ -453,7 +470,7 @@ final class DownloadQueue: NSObject {
         }
         guard let dictionary = top as? [String: Any] else { return "a property list of \(type(of: top))" }
         let keys = dictionary.map { "\($0.key): \(type(of: $0.value))" }.sorted().joined(separator: ", ")
-        return "format \(format.rawValue), keys [\(keys)]"
+        return "format \(format.rawValue), keys [\(keys)], root under \"\(rootKey(data))\" decodes as \(unarchive(data).map { "\(type(of: $0))" } ?? "nothing")"
     }
 
     /**
@@ -478,9 +495,7 @@ final class DownloadQueue: NSObject {
             request.allowsCellularAccess = cellular
             request.allowsExpensiveNetworkAccess = cellular
             request.allowsConstrainedNetworkAccess = cellular
-            guard let rewritten = try? NSKeyedArchiver.archivedData(withRootObject: request, requiringSecureCoding: false)
-            else { return nil }
-            resume[key] = rewritten
+            resume[key] = archive(request, key: rootKey(archived))
             changed += 1
         }
         guard changed > 0 else {
@@ -488,8 +503,8 @@ final class DownloadQueue: NSObject {
             return nil
         }
         switch form {
-        case .archive:
-            return try? NSKeyedArchiver.archivedData(withRootObject: resume, requiringSecureCoding: false)
+        case .archive(let key):
+            return archive(resume, key: key)
         case .plist(let format):
             return try? PropertyListSerialization.data(fromPropertyList: resume, format: format, options: 0)
         }
