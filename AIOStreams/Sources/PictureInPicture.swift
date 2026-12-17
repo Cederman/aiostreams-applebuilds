@@ -30,6 +30,8 @@ final class PictureInPicture: NSObject {
     private var forButton = false
     /// The button's wait for a controller just made to become possible, which a newer press or a stop drops.
     private var buttonWait: Task<Void, Never>?
+    /// iOS has said the button's window is about to open (`willStart`), for `nudgeIfHeld`.
+    private var startHeard = false
     /// Settings > Player > Leaving the app > Picture in Picture: whether the window opens by itself as
     /// the app leaves. The player's button opens it either way.
     /// Kept for the next launch, so it holds before the page has sent it with the first video.
@@ -133,9 +135,12 @@ final class PictureInPicture: NSObject {
         guard !starting else { return }
         if active { stopForRestore(); return }
         buttonWait?.cancel()
+        let made = controller == nil
         forButton = !automaticEnabled
         refresh()
         guard policy.prepares, let controller else { return buttonFailed() }
+        AppLog.info("pip", "button pressed (\(made ? "controller made now" : "controller ready"), "
+            + "possible \(controller.isPictureInPicturePossible))")
         if controller.isPictureInPicturePossible { return start(controller) }
         // A controller just made for the button (off under Leaving the app): AVKit finds the window
         // possible a moment later. Waited for, up to `possibleWait`.
@@ -161,8 +166,30 @@ final class PictureInPicture: NSObject {
         manualRequest = true
         refusing = false
         starting = true
+        startHeard = false
         controller.startPictureInPicture()
+        nudgeIfHeld(controller)
     }
+
+    /**
+     * iOS can hold a start asked of a controller made for the press until the app leaves the screen,
+     * and open the window only then (Picture in Picture off under Leaving the app, iOS 27.3: nothing
+     * showed until a swipe home). With nothing heard from iOS after `heldFor`, the app goes to the
+     * Home screen itself, as that swipe would.
+     */
+    private func nudgeIfHeld(_ controller: AVPictureInPictureController) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.heldFor) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, controller === self.controller, self.starting, !self.startHeard,
+                      UIApplication.shared.applicationState == .active else { return }
+                AppLog.info("pip", "iOS held the window with the app in front; to the Home screen")
+                suspendApp()
+            }
+        }
+    }
+
+    /// How long the button waits to hear iOS open the window before leaving the app itself.
+    private static let heldFor: TimeInterval = 1
 
     /// The button's window didn't open: told to the page, and a controller made for it alone dropped.
     private func buttonFailed() {
@@ -228,6 +255,7 @@ extension PictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate
             controller.stopPictureInPicture()
             return
         }
+        startHeard = true
         AppLog.info("pip", "starting (\(manualRequest ? "button" : "automatic"))")
         starting = true
         restoring = false
