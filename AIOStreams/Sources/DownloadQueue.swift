@@ -576,14 +576,37 @@ final class DownloadQueue: NSObject {
                 fields.insert(key)
                 let name = key.lowercased()
                 guard name.contains("cellular") || name.contains("expensive") || name.contains("constrained"),
-                      object[key] is NSNumber else { continue }
-                object[key] = NSNumber(value: cellular)
+                      let number = object[key] as? NSNumber else { continue }
+                // Of the type it was: a field stored as a number and written back as true or false crashed
+                // iOS as it decoded the request (decodeIntForKey, on iOS 27.3).
+                let isBool = CFGetTypeID(number) == CFBooleanGetTypeID()
+                object[key] = isBool ? NSNumber(value: cellular) : NSNumber(value: cellular ? 1 : 0)
                 found.insert(key)
             }
         }
         guard let edited = try? PropertyListSerialization.data(fromPropertyList: plist, format: format, options: 0)
         else { return nil }
+        // iOS aborts the app if it can't decode resume data, so an edit it would refuse isn't handed over.
+        if !found.isEmpty, !decodes(edited, cellular: cellular) {
+            AppLog.warn("downloads", "resume data: the edited request didn't read back right (\(found.sorted().joined(separator: ", ")))")
+            return nil
+        }
         return (edited, found, fields)
+    }
+
+    /**
+     * Whether an edited saved request decodes as a request with the rule asked for. Decoded so a failure
+     * returns rather than raises, where iOS raising on the same data ends the app.
+     */
+    private nonisolated static func decodes(_ data: Data, cellular: Bool) -> Bool {
+        guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { return false }
+        reader.requiresSecureCoding = true
+        reader.decodingFailurePolicy = .setErrorAndReturn
+        defer { reader.finishDecoding() }
+        guard let request = reader.decodeObject(of: [NSURLRequest.self, NSMutableURLRequest.self],
+                                                forKey: rootKey(data)) as? NSURLRequest,
+              reader.error == nil else { return false }
+        return request.allowsCellularAccess == cellular
     }
 
     /// Cancels a running transfer on purpose, keeping what it fetched to resume from.
