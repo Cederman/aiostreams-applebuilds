@@ -413,33 +413,68 @@ final class DownloadQueue: NSObject {
 
     /// How far in resume data says the transfer got (`NSURLSessionResumeBytesReceived`), for the log.
     private nonisolated static func resumeOffset(_ data: Data) -> Int64? {
+        (readResume(data)?.dictionary["NSURLSessionResumeBytesReceived"] as? NSNumber)?.int64Value
+    }
+
+    /// How URLSession wrote resume data, so a rewrite goes back the same way.
+    private enum ResumeForm {
+        /// A keyed archive of the dictionary, as iOS 12 to 26 were seen to write it.
+        case archive
+        /// The dictionary as a plain property list, as before iOS 12 and on iOS 27.3, where the archive
+        /// reading failed (a download stopped by Wi-Fi then started over).
+        case plist(PropertyListSerialization.PropertyListFormat)
+    }
+
+    private nonisolated static func unarchive(_ data: Data) -> Any? {
         guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+        // The app's own resume data, written by URLSession.
         reader.requiresSecureCoding = false
         defer { reader.finishDecoding() }
-        let root = reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey) as? NSDictionary
-        return (root?["NSURLSessionResumeBytesReceived"] as? NSNumber)?.int64Value
+        return reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
+    }
+
+    /// Resume data's dictionary, in either form, or nil.
+    private nonisolated static func readResume(_ data: Data) -> (dictionary: NSMutableDictionary, form: ResumeForm)? {
+        var format = PropertyListSerialization.PropertyListFormat.binary
+        guard let top = try? PropertyListSerialization.propertyList(
+            from: data, options: .mutableContainersAndLeaves, format: &format) as? NSMutableDictionary
+        else { return nil }
+        guard top["$archiver"] != nil else { return (top, .plist(format)) }
+        guard let root = unarchive(data) as? NSDictionary, let dictionary = root.mutableCopy() as? NSMutableDictionary
+        else { return nil }
+        return (dictionary, .archive)
+    }
+
+    /// What resume data looks like, without its values (they hold the address and its key), for the log.
+    private nonisolated static func describeResume(_ data: Data) -> String {
+        var format = PropertyListSerialization.PropertyListFormat.binary
+        guard let top = try? PropertyListSerialization.propertyList(from: data, options: [], format: &format) else {
+            return "not a property list, starts \(data.prefix(8).map { String(format: "%02x", $0) }.joined())"
+        }
+        guard let dictionary = top as? [String: Any] else { return "a property list of \(type(of: top))" }
+        let keys = dictionary.map { "\($0.key): \(type(of: $0.value))" }.sorted().joined(separator: ", ")
+        return "format \(format.rawValue), keys [\(keys)]"
     }
 
     /**
-     * `data` with its saved requests set to `cellular`, or nil if it can't be read. Resume data is a keyed
-     * archive of a dictionary whose current and original requests are keyed archives of `NSURLRequest`
-     * themselves; URLSession has no other way to change a resumed task's request.
+     * `data` with its saved requests set to `cellular`, or nil if it can't be read. Resume data is a
+     * dictionary (a keyed archive of one, or a plain property list: `ResumeForm`) whose current and
+     * original requests are keyed archives of `NSURLRequest`; URLSession has no other way to change a
+     * resumed task's request.
      */
     private nonisolated static func resumeData(_ data: Data, cellular: Bool) -> Data? {
-        func unarchive(_ data: Data) -> Any? {
-            guard let reader = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
-            // The app's own resume data, written by URLSession.
-            reader.requiresSecureCoding = false
-            defer { reader.finishDecoding() }
-            return reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey)
+        guard let (resume, form) = readResume(data) else {
+            AppLog.warn("downloads", "resume data unread: \(describeResume(data))")
+            return nil
         }
-        guard let root = unarchive(data) as? NSDictionary,
-              let resume = root.mutableCopy() as? NSMutableDictionary else { return nil }
         var changed = 0
         for key in ["NSURLSessionResumeCurrentRequest", "NSURLSessionResumeOriginalRequest"] {
             guard let archived = resume[key] as? Data,
                   let request = (unarchive(archived) as? NSURLRequest)?.mutableCopy() as? NSMutableURLRequest
-            else { continue }
+            else {
+                if let value = resume[key] { AppLog.warn("downloads", "resume data: \(key) unread (\(type(of: value)))") }
+                continue
+            }
             request.allowsCellularAccess = cellular
             request.allowsExpensiveNetworkAccess = cellular
             request.allowsConstrainedNetworkAccess = cellular
@@ -448,8 +483,16 @@ final class DownloadQueue: NSObject {
             resume[key] = rewritten
             changed += 1
         }
-        guard changed > 0 else { return nil }
-        return try? NSKeyedArchiver.archivedData(withRootObject: resume, requiringSecureCoding: false)
+        guard changed > 0 else {
+            AppLog.warn("downloads", "resume data has no request to change: \(describeResume(data))")
+            return nil
+        }
+        switch form {
+        case .archive:
+            return try? NSKeyedArchiver.archivedData(withRootObject: resume, requiringSecureCoding: false)
+        case .plist(let format):
+            return try? PropertyListSerialization.data(fromPropertyList: resume, format: format, options: 0)
+        }
     }
 
     /// Cancels a running transfer on purpose, keeping what it fetched to resume from.
