@@ -3962,10 +3962,10 @@ index f881ae2..9bcca75 100644
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "等待 Wi-Fi · {of}"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 44d50a3..2558214 100644
+index 44d50a3..598db41 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -509,6 +509,125 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -509,6 +509,127 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }
@@ -4053,12 +4053,14 @@ index 44d50a3..2558214 100644
 + * The iOS app draws the page under the status bar and the home indicator
 + * (viewport-fit=cover), so a dialog's scrolling box keeps clear of them: with no
 + * padding on a phone, a dialog taller than the screen started under the clock.
-+ * On a wider screen, at least the box's own 1rem. Not the versions dialog, which
-+ * fills a phone's screen and keeps clear of both itself.
++ * The box itself is moved in, not padded: padding scrolls with what's in it, so
++ * a long one, as a biography, slid up under the clock as it scrolled. On a wider
++ * screen, at least the box's own 1rem. Not the versions dialog, which fills a
++ * phone's screen and keeps clear of both itself.
 + */
 +@media (max-width: 767px) {
 +  html[data-host='ios-app'] .UI-Modal__overlay > div:not(:has(> [data-name='versions'])) {
-+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
++    inset: env(safe-area-inset-top) env(safe-area-inset-right)
 +      env(safe-area-inset-bottom) env(safe-area-inset-left);
 +  }
 +}
