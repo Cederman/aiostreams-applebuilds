@@ -136,6 +136,9 @@ struct PlayerSettings: Equatable {
     var objectAudio = false
     /// The page's Speakers choice under it: 7.1.4 (the default) or 9.1.6, the two beds DTS:X renders into.
     var objectAudioLayout: SpatialSpeakerLayout = .l714
+    /// The page's (Experimental) Bitstream passthrough switch (tvOS only, patches/web/0165): AC-3, E-AC-3 and DTS go
+    /// to an HDMI receiver undecoded (`AetherPlayer.options`). The page never sends it with `objectAudio`.
+    var bitstreamPassthrough = false
     /// The page's upscaling for what plays (`upscalingOn` in the web app's lib/playback/upscaling.ts): for a
     /// title it takes for anime (an AniList, Kitsu, MyAnimeList or AniDB id on it, its season or its show)
     /// its Anime upscaling, for anything else its Upscale other video (patches/web/0033), or as its
@@ -257,6 +260,8 @@ enum PlayerProtocol {
         settings.nightMode = message.flag("nightMode") == true
         settings.objectAudio = message.flag("objectAudio") == true
         settings.objectAudioLayout = message.text("objectAudioLayout") == "9.1.6" ? .l916 : .l714
+        // One or the other: object audio decodes what passthrough would send whole, so it wins a message with both.
+        settings.bitstreamPassthrough = message.flag("bitstreamPassthrough") == true && !settings.objectAudio
         settings.upscaling = message.flag("upscaling") == true
         settings.upscalingAnime = message.flag("upscalingAnime") == true
         settings.dolbyVisionFel = message.flag("dolbyVisionFel") == true

@@ -137,6 +137,18 @@ PCM and never Atmos.
   so a receiver shows Atmos (`AtmosOutputActivator`), stops: with it, the bed played nothing in the
   window, with or without a display mode switch. Some receivers may show multichannel PCM rather
   than Atmos for the window. Not yet tried on a receiver.
+- **(Experimental) Bitstream passthrough** (Settings → Audio → Output on the page, tvOS only, off by
+  default, from the next video; `patches/web/0165-tvos-bitstream-passthrough-switch.patch`): AetherEngine's
+  `LoadOptions.audioBitstreamPassthrough` sends AC-3, E-AC-3 (Atmos included) and DTS to the receiver
+  undecoded, wrapped into IEC 61937 bursts inside PCM, so the receiver decodes them and shows their
+  format. DTS-HD goes as its DTS core, and TrueHD stays decoded (the engine's lossless option, TrueHD as
+  MAT and DTS-HD whole, is left off: it's for an AV receiver on the Apple TV's own HDMI and untested on
+  one). It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
+  with Continuous Audio Connection off in tvOS's Audio Format settings and without dialogue boost or
+  night mode; otherwise the engine decodes as before. While it sends bursts the Apple TV's own volume
+  does nothing. It and Object audio are never on together: turning one on turns the other off, and the
+  app checks again. Like Object audio, it shows only with Audio channels on Automatic. Trailers decode as
+  before. Needs the fork's `feat/bitstream-passthrough` engine (`Packages/AetherHost`).
 - **What turns Atmos off**: the page's Audio channels set to Stereo or 5.1 (the engine decodes the
   sound to fit), and any output but HDMI, which alone carries Dolby MAT: Bluetooth gets a stereo
   mix, AirPods a spatial render. So does video the engine decodes itself (AV1, which it decodes itself
@@ -765,7 +777,7 @@ Back behaviour and the bundled-player path. It also means:
   repository, `mickey2266/AIOStreamsTVOS`, rather than AIOStreams'
   (`patches/web/0120-tvos-source-code-link-is-the-apps-repo.patch`).
 - The settings the app adds or words its own way (the About lines above, Object audio and its
-  Speakers, Apply to styled subtitles too's help,
+  Speakers, (Experimental) Bitstream passthrough (British English only so far), Apply to styled subtitles too's help,
   Anime upscaling's help, Upscale other video, Upscale 1080p video, Upscale live channels, Dolby Vision profile 7 FEL, HDR10
   tone mapping) are in the languages the web
   app has catalogs for, from the app's own catalog (`src/lib/hosts/shell/tvos-text.ts`,

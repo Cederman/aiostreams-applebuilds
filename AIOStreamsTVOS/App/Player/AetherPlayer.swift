@@ -650,6 +650,17 @@ final class AetherPlayer {
         if settings.objectAudio && settings.audioChannels == "auto" {
             options.objectAudioRendering = .render(settings.objectAudioLayout)
         }
+        // The page's (Experimental) Bitstream passthrough switch (patches/web/0165), off by default and never on with
+        // Object audio: the engine wraps AC-3, E-AC-3 (Atmos included) and DTS (DTS-HD as its core) into IEC 61937
+        // bursts inside PCM, so the receiver decodes them and shows their format; TrueHD stays decoded. It takes the
+        // engine's FFmpeg host, also under a picture. The engine itself decodes as before off HDMI, on live, at a
+        // speed other than 1, with Continuous Audio Connection on, and with audio shaping (dialogue boost, night
+        // mode), and keeps the renderer at full volume while it sends bursts. Not for a trailer, which plays muted in
+        // a box and would move the TV's receiver onto a format change for it. Only with Audio channels on Automatic,
+        // as Object audio: a channel limit is shaping, which decodes anyway. The lossless option (TrueHD as MAT, whole
+        // DTS-HD) stays off: it needs an AV receiver on the Apple TV's own HDMI, and is untested on one.
+        options.audioBitstreamPassthrough = settings.bitstreamPassthrough && !settings.objectAudio
+            && settings.audioChannels == "auto" && !request.isTrailer
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:

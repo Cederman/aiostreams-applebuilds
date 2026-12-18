@@ -6,7 +6,11 @@ import PackageDescription
  * AetherEngine, for the app to link, pinned to one commit: the engine ships
  * its FFmpeg build with it, and the app is tested against one.
  *
- * The commit is the app's fork's `main` (mickey2266/AetherEngine, efe29cc2):
+ * The commit is the app's fork's `feat/bitstream-passthrough` (mickey2266/AetherEngine, 382ac5be): its `main`
+ * (efe29cc2, below) with upstream's main to d954705 merged in, for the experimental bitstream passthrough
+ * (`LoadOptions.audioBitstreamPassthrough`, the page's (Experimental) Bitstream passthrough switch) on
+ * FFmpegBuild 4.2.0's spdif muxer, and gapless audio-only preloading (AE#1288), which the app doesn't use.
+ * The fork's `main` (efe29cc2) is:
  * upstream's main after 7.83.1 (700ee764, unreleased) with the fork's own commits
  * below merged in (their hashes on `aiostreams-7.83.0` in brackets). Since 7.83.1
  * upstream fixes a second seek while the first still loads on the software path,
@@ -61,7 +65,7 @@ let package = Package(
         .library(name: "AetherHost", targets: ["AetherHost"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "efe29cc2de9a2c17527a13e80ceefdc597de8d31",
+        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "382ac5bea47fa086529132a55072701bd8cbf21f",
                  traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves"]),
     ],
     targets: [

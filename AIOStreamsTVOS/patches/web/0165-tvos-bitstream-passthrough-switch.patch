@@ -1,0 +1,92 @@
+diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
+index f36f944..6055040 100644
+--- a/packages/web/src/app/settings/audio.tsx
++++ b/packages/web/src/app/settings/audio.tsx
+@@ -142,6 +142,9 @@ function OutputCard() {
+   const [objectLayout, setObjectLayout] = useSetting(
+     settings.audio.objectAudioLayout
+   );
++  const [bitstream, setBitstream] = useSetting(
++    settings.audio.bitstreamPassthrough
++  );
+   const info = useShellInfo();
+   const layer = useSettingsLayer();
+   // An Apple TV copies Dolby Digital (Plus) and decodes the rest, whatever is asked.
+@@ -215,7 +218,11 @@ function OutputCard() {
+           label={objectText.label}
+           help={objectText.help}
+           value={objectAudio}
+-          onValueChange={setObjectAudio}
++          onValueChange={(on) => {
++            // Object audio decodes what bitstream passthrough would send as it is: one at a time.
++            if (on) setBitstream(false);
++            setObjectAudio(on);
++          }}
+         />
+       )}
+       {tvos && audioChannels === 'auto' && objectAudio && (
+@@ -230,6 +237,18 @@ function OutputCard() {
+           onValueChange={(v) => setObjectLayout(v as ObjectAudioLayout)}
+         />
+       )}
++      {tvos && audioChannels === 'auto' && (
++        <Switch
++          side="right"
++          label={tvText('bitstream.label')}
++          help={tvText('bitstream.help')}
++          value={bitstream}
++          onValueChange={(on) => {
++            if (on) setObjectAudio(false);
++            setBitstream(on);
++          }}
++        />
++      )}
+     </SettingsCard>
+   );
+ }
+diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
+index 7fb8de5..f1e7c47 100644
+--- a/packages/web/src/lib/hosts/shell/player.ts
++++ b/packages/web/src/lib/hosts/shell/player.ts
+@@ -615,6 +615,9 @@ export function playerSettings() {
+     ...(appleTv() && {
+       objectAudio: audio.objectAudio.read(),
+       objectAudioLayout: audio.objectAudioLayout.read(),
++      // Never with object audio, which the page already keeps apart; the app checks again.
++      bitstreamPassthrough:
++        audio.bitstreamPassthrough.read() && !audio.objectAudio.read(),
+       upscalingAnime: upscalingAnime(),
+       // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
+       dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
+diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
+index 686e45a..eddd817 100644
+--- a/packages/web/src/lib/hosts/shell/tvos-text.ts
++++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
+@@ -24,6 +24,8 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Speakers",
+     "objectAudio.layoutHelp": "The layout object audio is rendered for. Your receiver or soundbar fits it to the speakers it has, so choose 9.1.6 only for a system with wide and middle height speakers.",
+     "objectAudio.layout714": "7.1.4, or fewer speakers",
++    "bitstream.label": "(Experimental) Bitstream passthrough",
++    "bitstream.help": "Sends Dolby Digital, Dolby Digital Plus (Atmos included) and DTS to your receiver or soundbar undecoded, so it decodes them and shows their format. TrueHD still plays as PCM, and DTS-HD goes as its DTS core. Only on HDMI, and needs Continuous Audio Connection off in the Apple TV's Audio Format settings; elsewhere, and with dialogue boost or night mode on, audio plays as before. The Apple TV's volume has no effect on it. Turns object audio off. From the next video.",
+     "subtitles.styledHelp": "Styled subtitles, common in anime, keep their own fonts, colours and placement unless this is on, which gives their dialogue your style, while signs and songs keep their look. Blu-ray and DVD subtitles keep their look, at the size chosen above.",
+     "upscaling.animeHelp": "Upscales anime up to 1080p to the screen as it plays, with Anime4K's line-art networks, for sharper lines in older and lower-resolution shows. It applies to titles marked as anime, and needs tvOS 26 or later. HDR and Dolby Vision videos, videos about as large as the screen, and live channels stay as they are. Turns itself off for a video the Apple TV can't keep up with. Switching it during a video reopens the video where it is.",
+     "upscaling.otherLabel": "Upscale other video",
+diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
+index 068f7d5..440fe43 100644
+--- a/packages/web/src/lib/settings/index.ts
++++ b/packages/web/src/lib/settings/index.ts
+@@ -984,6 +984,14 @@ export const settings = {
+       '7.1.4',
+       OBJECT_AUDIO_LAYOUTS
+     ),
++    /**
++     * The Apple TV app sends AC-3, E-AC-3 and DTS to an HDMI receiver undecoded (AetherEngine's experimental
++     * bitstream passthrough). Never on with `objectAudio`: turning either on turns the other off.
++     */
++    bitstreamPassthrough: device<boolean>(
++      'aiostreams-web-audio-bitstream-passthrough',
++      false
++    ),
+   },
+   subtitle: {
+     ...subtitleLook,
