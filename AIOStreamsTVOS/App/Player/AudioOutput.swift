@@ -259,6 +259,8 @@ enum AudioOutput {
         return (ports.isEmpty ? "no output" : ports.joined(separator: ", "))
             + "; \(session.outputNumberOfChannels) of \(session.maximumOutputNumberOfChannels) channels in use"
             + ", \(session.preferredOutputNumberOfChannels) asked"
+            // The rate the output runs at, which bitstream passthrough sets (192 kHz for E-AC-3 and TrueHD).
+            + ", \(Int(session.sampleRate.rounded())) Hz"
     }
 
     /// Every output is HDMI: the only route that carries Dolby MAT, so Atmos, from an Apple TV.
@@ -286,7 +288,10 @@ enum EngineLogBook {
     private static let lock = NSLock()
     private static var audio: [String] = []
     private static let kept = 20
-    private static let audioWords = ["atmos", "eac3", "e-ac-3", "joc", "truehd", "audio", "mat ", "apac", "bridge", "spatial"]
+    /// `passthrough` keeps the engine's `[Passthrough]` lines (the MAT detour, the eight-channel check, `output ready`
+    /// with the rate and channels it got), which name no other word here.
+    private static let audioWords = ["atmos", "eac3", "e-ac-3", "joc", "truehd", "audio", "mat ", "apac", "bridge", "spatial",
+                                     "passthrough"]
     /// DTS, the audio format (`dts`, `dts-hd`, `dts:x`), but not a packet's decode time (`dts: 48247200`,
     /// `dts=41040000`): FFmpeg's muxer warnings, one a second on some channels, filled the audio and
     /// loading lines with it, and pushed the player's out.
