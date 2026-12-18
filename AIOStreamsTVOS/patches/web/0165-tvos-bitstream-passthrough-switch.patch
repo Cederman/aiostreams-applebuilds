@@ -1,8 +1,17 @@
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index f36f944..bb18260 100644
+index f36f944..3cc097f 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
-@@ -142,6 +142,9 @@ function OutputCard() {
+@@ -7,7 +7,7 @@ import { currentHost } from '@/lib/hosts';
+ import { useShellInfo, shellHost } from '@/lib/hosts/shell';
+ import { appleTv } from '@/lib/hosts/shell/bridge';
+ import { useAudioDevices } from '@/lib/hosts/shell/desktop';
+-import { tvText } from '@/lib/hosts/shell/tvos-text';
++import { tvText, type TvTextKey } from '@/lib/hosts/shell/tvos-text';
+ import { audioTypes, type AudioType } from '@/lib/playback/audio-tracks';
+ import {
+   audioLanguages,
+@@ -142,12 +142,18 @@ function OutputCard() {
    const [objectLayout, setObjectLayout] = useSetting(
      settings.audio.objectAudioLayout
    );
@@ -12,52 +21,87 @@ index f36f944..bb18260 100644
    const info = useShellInfo();
    const layer = useSettingsLayer();
    // An Apple TV copies Dolby Digital (Plus) and decodes the rest, whatever is asked.
-@@ -161,6 +164,19 @@ function OutputCard() {
+   const tvos = appleTv();
+   const objectText = objectAudioText();
+   const passing = !tvos && passthrough !== 'off';
++  const channelsAuto = audioChannels === 'auto';
++  // Object audio wins where both are stored on (another device's choice, an older build): the app does too.
++  const passthroughOn = bitstream && !objectAudio;
+   return (
+     <SettingsCard name="output" title={t`Output`} holds="device">
+       {!android && !layer && <AudioDeviceSelect />}
+@@ -161,6 +167,20 @@ function OutputCard() {
          value={audioChannels}
          onValueChange={(v) => setAudioChannels(v as AudioChannels)}
        />
 +      {/* Right under Channels, which it needs on Automatic: what the system takes, then how it's sent. */}
-+      {tvos && audioChannels === 'auto' && (
++      {tvos && (
 +        <Switch
 +          side="right"
 +          label={tvText('bitstream.label')}
-+          help={tvText('bitstream.help')}
-+          value={bitstream}
-+          onValueChange={(on) => {
-+            if (on) setObjectAudio(false);
-+            setBitstream(on);
-+          }}
++          help={tvHelp(tvText('bitstream.help'), [
++            [!channelsAuto, 'tvOutput.needsAutomatic'],
++            [objectAudio, 'bitstream.objectAudioOn'],
++          ])}
++          value={passthroughOn}
++          disabled={!channelsAuto || objectAudio}
++          onValueChange={setBitstream}
 +        />
 +      )}
        {tvos ? null : android ? (
          <Select
            label={t`Pass surround audio through`}
-@@ -209,16 +225,21 @@ function OutputCard() {
+@@ -209,19 +229,32 @@ function OutputCard() {
            onValueChange={setAc3Encode}
          />
        )}
 -      {tvos && audioChannels === 'auto' && (
-+      {/* Hidden while bitstream passthrough is on, which keeps it off. */}
-+      {tvos && audioChannels === 'auto' && !bitstream && (
++      {/*
++       * Object audio decodes what bitstream passthrough would send as it is, so only one can be on: each is
++       * greyed out while the other is on, and both while Channels isn't Automatic. Their stored values stay.
++       */}
++      {tvos && (
          <Switch
            side="right"
            label={objectText.label}
-           help={objectText.help}
+-          help={objectText.help}
++          help={tvHelp(objectText.help, [
++            [!channelsAuto, 'tvOutput.needsAutomatic'],
++            [passthroughOn, 'objectAudio.bitstreamOn'],
++          ])}
            value={objectAudio}
--          onValueChange={setObjectAudio}
-+          onValueChange={(on) => {
-+            // Object audio decodes what bitstream passthrough would send as it is: one at a time.
-+            if (on) setBitstream(false);
-+            setObjectAudio(on);
-+          }}
++          disabled={!channelsAuto || passthroughOn}
+           onValueChange={setObjectAudio}
          />
        )}
 -      {tvos && audioChannels === 'auto' && objectAudio && (
-+      {tvos && audioChannels === 'auto' && objectAudio && !bitstream && (
++      {tvos && (
          <Select
            label={objectText.layoutLabel}
-           help={objectText.layoutHelp}
-@@ -275,11 +296,18 @@ function SoundCard() {
+-          help={objectText.layoutHelp}
++          help={tvHelp(objectText.layoutHelp, [
++            [!channelsAuto, 'tvOutput.needsAutomatic'],
++            [passthroughOn, 'objectAudio.bitstreamOn'],
++            [channelsAuto && !passthroughOn && !objectAudio, 'objectAudio.off'],
++          ])}
++          disabled={!channelsAuto || !objectAudio}
+           options={OBJECT_AUDIO_LAYOUTS.map((l) => ({
+             value: l,
+             label: objectText.layouts[l],
+@@ -234,6 +267,12 @@ function OutputCard() {
+   );
+ }
+ 
++/** A setting's help, with the first note whose condition holds saying why it's greyed out. */
++function tvHelp(help: string, notes: [boolean, TvTextKey][]) {
++  const note = notes.find(([holds]) => holds);
++  return note ? `${help} ${tvText(note[1])}` : help;
++}
++
+ /*
+  * The Apple TV app's object audio switch (`settings.audio.objectAudio`), in the app's own catalog
+  * (`tvText`), read as the card draws so it follows the language.
+@@ -275,11 +314,18 @@ function SoundCard() {
    const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
    const [delay, setDelay] = useSetting(settings.audio.delayMs);
    const delayLabel = audioDelayLabel(delay);
@@ -77,7 +121,7 @@ index f36f944..bb18260 100644
          options={DIALOGUE_BOOSTS.map((db) => ({
            value: String(db),
            label: dialogueLabel(db),
-@@ -290,7 +318,10 @@ function SoundCard() {
+@@ -290,7 +336,10 @@ function SoundCard() {
        <Switch
          side="right"
          label={t`Night mode`}
@@ -104,16 +148,20 @@ index 7fb8de5..f1e7c47 100644
        // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
        dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index 686e45a..361dd7d 100644
+index 686e45a..a2b67cf 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
-@@ -24,6 +24,9 @@ const TEXT = {
+@@ -24,6 +24,13 @@ const TEXT = {
      "objectAudio.layoutLabel": "Speakers",
      "objectAudio.layoutHelp": "The layout object audio is rendered for. Your receiver or soundbar fits it to the speakers it has, so choose 9.1.6 only for a system with wide and middle height speakers.",
      "objectAudio.layout714": "7.1.4, or fewer speakers",
 +    "bitstream.label": "(Experimental) Bitstream passthrough",
 +    "bitstream.shapingNote": "While it's on, Bitstream passthrough is set aside: the sound is decoded so it can be applied.",
-+    "bitstream.help": "Sends Dolby Digital, Dolby Digital Plus (Atmos included) and DTS to your receiver or soundbar undecoded, so it decodes them and shows their format. TrueHD and DTS-HD go whole too, for an AV receiver on the Apple TV's own HDMI; behind a TV, TrueHD may still play as PCM and DTS-HD may play nothing. Only on HDMI, and needs Continuous Audio Connection off in the Apple TV's Audio Format settings; elsewhere, and with dialogue boost or night mode on, audio plays as before. The Apple TV's volume has no effect on it. Object audio is hidden and off while it's on. From the next video.",
++    "tvOutput.needsAutomatic": "Needs Channels on Automatic.",
++    "bitstream.objectAudioOn": "Turn object audio off to use it.",
++    "objectAudio.bitstreamOn": "Turn Bitstream passthrough off to use it.",
++    "objectAudio.off": "Turn object audio on to choose.",
++    "bitstream.help": "Sends Dolby Digital, Dolby Digital Plus (Atmos included) and DTS to your receiver or soundbar undecoded, so it decodes them and shows their format. TrueHD and DTS-HD go whole too, for an AV receiver on the Apple TV's own HDMI; behind a TV, TrueHD may still play as PCM and DTS-HD may play nothing. Only on HDMI, and needs Continuous Audio Connection off in the Apple TV's Audio Format settings; elsewhere, and with dialogue boost or night mode on, audio plays as before. The Apple TV's volume has no effect on it. Can't be on with object audio. From the next video.",
      "subtitles.styledHelp": "Styled subtitles, common in anime, keep their own fonts, colours and placement unless this is on, which gives their dialogue your style, while signs and songs keep their look. Blu-ray and DVD subtitles keep their look, at the size chosen above.",
      "upscaling.animeHelp": "Upscales anime up to 1080p to the screen as it plays, with Anime4K's line-art networks, for sharper lines in older and lower-resolution shows. It applies to titles marked as anime, and needs tvOS 26 or later. HDR and Dolby Vision videos, videos about as large as the screen, and live channels stay as they are. Turns itself off for a video the Apple TV can't keep up with. Switching it during a video reopens the video where it is.",
      "upscaling.otherLabel": "Upscale other video",

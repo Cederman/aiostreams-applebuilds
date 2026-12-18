@@ -124,8 +124,8 @@ PCM and never Atmos.
   and around, rather than mixing a decode of the objects themselves. tvOS sends it to the receiver as 12 or 16
   channels of PCM inside Dolby MAT, so it shows Atmos; the receiver fits it to the speakers it has,
   so 7.1.4 is the one for every smaller system. 9.1.6 places objects on wides and middle heights
-  instead of leaving the receiver to spread them there. The switch and Speakers show only with
-  Audio channels on Automatic: 7.1 is a limit too and plays the 7.1, and Stereo or 5.1 mix it
+  instead of leaving the receiver to spread them there. The switch and Speakers are greyed out
+  unless Audio channels is on Automatic: 7.1 is a limit too and plays the 7.1, and Stereo or 5.1 mix it
   down. Needs tvOS 26 and a 48 kHz track; anything else plays its 7.1 as above. Dialogue boost and
   night mode keep it: since AetherEngine 7.82 they shape the rendered bed itself, heights included,
   where before they folded it to 7.1 first. With it on, the automatic audio pick prefers a
@@ -148,9 +148,10 @@ PCM and never Atmos.
   TV's own HDMI and untested on one; two Sonos soundbars stayed silent on DTS-HD bursts. It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
   with Continuous Audio Connection off in tvOS's Audio Format settings and without dialogue boost or
   night mode; otherwise the engine decodes as before. While it sends bursts the Apple TV's own volume
-  does nothing. It sits right under Audio channels and shows only with them on Automatic, as a channel
-  limit decodes anyway. It and Object audio are never on together: while it's on, Object audio and its
-  Speakers are hidden, turning Object audio on turns it off, and the app checks again. With it on, the
+  does nothing. It sits right under Audio channels. It and Object audio are never on together: each is
+  greyed out while the other is on, Speakers is greyed out unless Object audio is on, and all three are
+  greyed out unless Audio channels is on Automatic (a channel limit decodes anyway). Their help says
+  why. Stored values stay as they are, and where both are stored on, Object audio wins, in the app too. With it on, the
   Sound card's Dialogue boost and Night mode say that either one sets it aside. Trailers decode as
   before. Needs the fork's `feat/bitstream-passthrough` engine (`Packages/AetherHost`).
 - **What turns Atmos off**: the page's Audio channels set to Stereo or 5.1 (the engine decodes the
