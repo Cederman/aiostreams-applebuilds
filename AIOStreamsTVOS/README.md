@@ -161,7 +161,7 @@ PCM and never Atmos.
   otherwise asks for every channel on each route change and 1, 3 and 6 s in. The app menu's Dolby primer
   and its pause and play are skipped for it too, as the engine plays its own silent Atmos first. Once the
   engine reports the track decoded after all, the app widens the route again as for any decoded sound.
-  The page's passthrough indicator counts DTS and TrueHD bursts as well as Dolby Digital (Plus). Needs the fork's `feat/bitstream-passthrough` engine (`Packages/AetherHost`).
+  The page's passthrough indicator counts DTS bursts as well as Dolby Digital (Plus). Needs AetherEngine 7.84.0 (`Packages/AetherHost`).
 - **What turns Atmos off**: the page's Audio channels set to Stereo or 5.1 (the engine decodes the
   sound to fit), and any output but HDMI, which alone carries Dolby MAT: Bluetooth gets a stereo
   mix, AirPods a spatial render. So does video the engine decodes itself (AV1, which it decodes itself
@@ -1067,9 +1067,9 @@ xcodegen generate               # writes AIOStreamsTV.xcodeproj from project.yml
 open AIOStreamsTV.xcodeproj     # Xcode fetches AetherEngine and its FFmpeg build through SwiftPM
 ```
 
-The engine is pinned to one commit in `Packages/AetherHost/Package.swift`: upstream AetherEngine 7.83.1
+The engine is pinned to one commit in `Packages/AetherHost/Package.swift`: upstream AetherEngine 7.84.0
 plus the app's fork's own commits ([mickey2266/AetherEngine](https://github.com/mickey2266/AetherEngine),
-branch `aiostreams-7.83.1`, each described there):
+its `main`, each described there):
 - the engine's software player, which plays interlaced H.264 among others, labels its 7.1 as
   CoreAudio's WAVE_7_1, so the side and rear surrounds play from their own speakers instead of each
   other's;

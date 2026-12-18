@@ -6,11 +6,11 @@ import PackageDescription
  * AetherEngine, for the app to link, pinned to one commit: the engine ships
  * its FFmpeg build with it, and the app is tested against one.
  *
- * The commit is the app's fork's `feat/bitstream-passthrough` (mickey2266/AetherEngine, 382ac5be): its `main`
- * (efe29cc2, below) with upstream's main to d954705 merged in, for the experimental bitstream passthrough
- * (`LoadOptions.audioBitstreamPassthrough`, the page's (Experimental) Bitstream passthrough switch) on
- * FFmpegBuild 4.2.0's spdif muxer, and gapless audio-only preloading (AE#1288), which the app doesn't use.
- * The fork's `main` (efe29cc2) is:
+ * The commit is the app's fork's `main` (mickey2266/AetherEngine, 54b82725): upstream's 7.84.0 (da31ca6a)
+ * merged into the fork's commits below. 7.84.0 adds the experimental bitstream passthrough to the receiver
+ * (`LoadOptions.audioBitstreamPassthrough`, the page's (Experimental) Bitstream passthrough switch; FFmpegBuild
+ * 4.2.0 for its spdif muxer) and gapless audio-only preloading (AE#1288), which the app doesn't use.
+ * Before it, the fork's `main` (efe29cc2) was:
  * upstream's main after 7.83.1 (700ee764, unreleased) with the fork's own commits
  * below merged in (their hashes on `aiostreams-7.83.0` in brackets). Since 7.83.1
  * upstream fixes a second seek while the first still loads on the software path,
@@ -65,7 +65,7 @@ let package = Package(
         .library(name: "AetherHost", targets: ["AetherHost"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "382ac5bea47fa086529132a55072701bd8cbf21f",
+        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "54b827256c138f7fb53dbe089ffafc93aaab9327",
                  traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves"]),
     ],
     targets: [
