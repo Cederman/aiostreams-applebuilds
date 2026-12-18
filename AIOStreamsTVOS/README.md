@@ -148,8 +148,10 @@ PCM and never Atmos.
   TV's own HDMI and untested on one; two Sonos soundbars stayed silent on DTS-HD bursts. It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
   with Continuous Audio Connection off in tvOS's Audio Format settings and without dialogue boost or
   night mode; otherwise the engine decodes as before. While it sends bursts the Apple TV's own volume
-  does nothing. It and Object audio are never on together: turning one on turns the other off, and the
-  app checks again. Like Object audio, it shows only with Audio channels on Automatic. Trailers decode as
+  does nothing. It sits right under Audio channels and shows only with them on Automatic, as a channel
+  limit decodes anyway. It and Object audio are never on together: while it's on, Object audio and its
+  Speakers are hidden, turning Object audio on turns it off, and the app checks again. With it on, the
+  Sound card's Dialogue boost and Night mode say that either one sets it aside. Trailers decode as
   before. Needs the fork's `feat/bitstream-passthrough` engine (`Packages/AetherHost`).
 - **What turns Atmos off**: the page's Audio channels set to Stereo or 5.1 (the engine decodes the
   sound to fit), and any output but HDMI, which alone carries Dolby MAT: Bluetooth gets a stereo

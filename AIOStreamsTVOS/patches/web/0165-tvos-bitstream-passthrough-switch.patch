@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index f36f944..6055040 100644
+index f36f944..bb18260 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
 @@ -142,6 +142,9 @@ function OutputCard() {
@@ -12,23 +12,11 @@ index f36f944..6055040 100644
    const info = useShellInfo();
    const layer = useSettingsLayer();
    // An Apple TV copies Dolby Digital (Plus) and decodes the rest, whatever is asked.
-@@ -215,7 +218,11 @@ function OutputCard() {
-           label={objectText.label}
-           help={objectText.help}
-           value={objectAudio}
--          onValueChange={setObjectAudio}
-+          onValueChange={(on) => {
-+            // Object audio decodes what bitstream passthrough would send as it is: one at a time.
-+            if (on) setBitstream(false);
-+            setObjectAudio(on);
-+          }}
-         />
-       )}
-       {tvos && audioChannels === 'auto' && objectAudio && (
-@@ -230,6 +237,18 @@ function OutputCard() {
-           onValueChange={(v) => setObjectLayout(v as ObjectAudioLayout)}
-         />
-       )}
+@@ -161,6 +164,19 @@ function OutputCard() {
+         value={audioChannels}
+         onValueChange={(v) => setAudioChannels(v as AudioChannels)}
+       />
++      {/* Right under Channels, which it needs on Automatic: what the system takes, then how it's sent. */}
 +      {tvos && audioChannels === 'auto' && (
 +        <Switch
 +          side="right"
@@ -41,9 +29,66 @@ index f36f944..6055040 100644
 +          }}
 +        />
 +      )}
-     </SettingsCard>
-   );
- }
+       {tvos ? null : android ? (
+         <Select
+           label={t`Pass surround audio through`}
+@@ -209,16 +225,21 @@ function OutputCard() {
+           onValueChange={setAc3Encode}
+         />
+       )}
+-      {tvos && audioChannels === 'auto' && (
++      {/* Hidden while bitstream passthrough is on, which keeps it off. */}
++      {tvos && audioChannels === 'auto' && !bitstream && (
+         <Switch
+           side="right"
+           label={objectText.label}
+           help={objectText.help}
+           value={objectAudio}
+-          onValueChange={setObjectAudio}
++          onValueChange={(on) => {
++            // Object audio decodes what bitstream passthrough would send as it is: one at a time.
++            if (on) setBitstream(false);
++            setObjectAudio(on);
++          }}
+         />
+       )}
+-      {tvos && audioChannels === 'auto' && objectAudio && (
++      {tvos && audioChannels === 'auto' && objectAudio && !bitstream && (
+         <Select
+           label={objectText.layoutLabel}
+           help={objectText.layoutHelp}
+@@ -275,11 +296,18 @@ function SoundCard() {
+   const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
+   const [delay, setDelay] = useSetting(settings.audio.delayMs);
+   const delayLabel = audioDelayLabel(delay);
++  // On an Apple TV with bitstream passthrough on, either one decodes the sound instead: say so.
++  const [bitstream] = useSetting(settings.audio.bitstreamPassthrough);
++  const shapingNote =
++    appleTv() && bitstream ? ` ${tvText('bitstream.shapingNote')}` : '';
+   return (
+     <SettingsCard name="sound" title={t`Sound`} holds="device">
+       <Select
+         label={t`Dialogue boost`}
+-        help={t`Raises the centre channel, where surround sound puts dialogue. Not for sound passed through.`}
++        help={
++          t`Raises the centre channel, where surround sound puts dialogue. Not for sound passed through.` +
++          shapingNote
++        }
+         options={DIALOGUE_BOOSTS.map((db) => ({
+           value: String(db),
+           label: dialogueLabel(db),
+@@ -290,7 +318,10 @@ function SoundCard() {
+       <Switch
+         side="right"
+         label={t`Night mode`}
+-        help={t`Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through.`}
++        help={
++          t`Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through.` +
++          shapingNote
++        }
+         value={nightMode}
+         onValueChange={setNightMode}
+       />
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
 index 7fb8de5..f1e7c47 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
@@ -59,20 +104,21 @@ index 7fb8de5..f1e7c47 100644
        // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
        dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index 686e45a..eddd817 100644
+index 686e45a..361dd7d 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
-@@ -24,6 +24,8 @@ const TEXT = {
+@@ -24,6 +24,9 @@ const TEXT = {
      "objectAudio.layoutLabel": "Speakers",
      "objectAudio.layoutHelp": "The layout object audio is rendered for. Your receiver or soundbar fits it to the speakers it has, so choose 9.1.6 only for a system with wide and middle height speakers.",
      "objectAudio.layout714": "7.1.4, or fewer speakers",
 +    "bitstream.label": "(Experimental) Bitstream passthrough",
-+    "bitstream.help": "Sends Dolby Digital, Dolby Digital Plus (Atmos included) and DTS to your receiver or soundbar undecoded, so it decodes them and shows their format. TrueHD and DTS-HD go whole too, for an AV receiver on the Apple TV's own HDMI; behind a TV, TrueHD may still play as PCM and DTS-HD may play nothing. Only on HDMI, and needs Continuous Audio Connection off in the Apple TV's Audio Format settings; elsewhere, and with dialogue boost or night mode on, audio plays as before. The Apple TV's volume has no effect on it. Turns object audio off. From the next video.",
++    "bitstream.shapingNote": "While it's on, Bitstream passthrough is set aside: the sound is decoded so it can be applied.",
++    "bitstream.help": "Sends Dolby Digital, Dolby Digital Plus (Atmos included) and DTS to your receiver or soundbar undecoded, so it decodes them and shows their format. TrueHD and DTS-HD go whole too, for an AV receiver on the Apple TV's own HDMI; behind a TV, TrueHD may still play as PCM and DTS-HD may play nothing. Only on HDMI, and needs Continuous Audio Connection off in the Apple TV's Audio Format settings; elsewhere, and with dialogue boost or night mode on, audio plays as before. The Apple TV's volume has no effect on it. Object audio is hidden and off while it's on. From the next video.",
      "subtitles.styledHelp": "Styled subtitles, common in anime, keep their own fonts, colours and placement unless this is on, which gives their dialogue your style, while signs and songs keep their look. Blu-ray and DVD subtitles keep their look, at the size chosen above.",
      "upscaling.animeHelp": "Upscales anime up to 1080p to the screen as it plays, with Anime4K's line-art networks, for sharper lines in older and lower-resolution shows. It applies to titles marked as anime, and needs tvOS 26 or later. HDR and Dolby Vision videos, videos about as large as the screen, and live channels stay as they are. Turns itself off for a video the Apple TV can't keep up with. Switching it during a video reopens the video where it is.",
      "upscaling.otherLabel": "Upscale other video",
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index 068f7d5..440fe43 100644
+index 068f7d5..2c84997 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
 @@ -984,6 +984,14 @@ export const settings = {
