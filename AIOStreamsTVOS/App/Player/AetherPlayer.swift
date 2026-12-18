@@ -651,7 +651,7 @@ final class AetherPlayer {
             options.objectAudioRendering = .render(settings.objectAudioLayout)
         }
         // The page's (Experimental) Bitstream passthrough switch (patches/web/0165), off by default and never on with
-        // Object audio: the engine wraps AC-3, E-AC-3 (Atmos included) and DTS (DTS-HD as its core) into IEC 61937
+        // Object audio: the engine wraps AC-3, E-AC-3 (Atmos included), DTS and, with the lossless option below, TrueHD and DTS-HD whole into IEC 61937
         // bursts inside PCM, so the receiver decodes them and shows their format. It takes the
         // engine's FFmpeg host, also under a picture. The engine itself decodes as before off HDMI, on live, at a
         // speed other than 1, with Continuous Audio Connection on, and with audio shaping (dialogue boost, night
