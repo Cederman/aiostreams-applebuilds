@@ -148,7 +148,8 @@ PCM and never Atmos.
   runs the sample-buffer renderer's queue through its mixer and a time-stretcher even at rate 1, which another
   player writing the same eight channels through Remote IO avoids; the experiments that showed it (HDMI-order
   channel labels, DTS-HD as HBR, varispeed) are on the `exp/8ch-hdmi-order` branches. It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
-  with Continuous Audio Connection off in tvOS's Audio Format settings and without dialogue boost or
+  with Continuous Audio Connection off in tvOS's Audio Format settings (the switch's help also asks for
+  tvOS's Enhance Dialogue and Reduce Loud Sounds off, which process the sound) and without dialogue boost or
   night mode; otherwise the engine decodes as before. It sits right under Audio channels. It and Object audio are never on together: each is
   greyed out while the other is on, Speakers is greyed out unless Object audio is on, and all three are
   greyed out unless Audio channels is on Automatic (a channel limit decodes anyway). Their help says
