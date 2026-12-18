@@ -654,7 +654,7 @@ final class AetherPlayer {
             options.objectAudioRendering = .render(settings.objectAudioLayout)
         }
         // The page's (Experimental) Bitstream passthrough switch (patches/web/0165), off by default and never on with
-        // Object audio: the engine wraps AC-3, E-AC-3 (Atmos included), DTS and, with the lossless option below, TrueHD and DTS-HD whole into IEC 61937
+        // Object audio: the engine wraps AC-3, E-AC-3 (Atmos included) and DTS (DTS-HD as its core) into IEC 61937
         // bursts inside PCM, so the receiver decodes them and shows their format. It takes the
         // engine's FFmpeg host, also under a picture. The engine itself decodes as before off HDMI, on live, at a
         // speed other than 1, with Continuous Audio Connection on, and with audio shaping (dialogue boost, night
@@ -662,12 +662,13 @@ final class AetherPlayer {
         // a box and would move the TV's receiver onto a format change for it. Only with Audio channels on Automatic,
         // as Object audio: a channel limit is shaping, which decodes anyway.
         options.audioBitstreamPassthrough = asksPassthrough(request)
-        // With it, the engine's lossless option: TrueHD (Atmos included) goes whole in Dolby MAT frames over eight
-        // channels at 192 kHz, and DTS-HD MA / HRA (DTS:X included) whole as type IV, not as its core. The engine asks
-        // tvOS for eight channels first and decodes TrueHD as before where it grants fewer (behind a TV on eARC it
-        // granted 6); eight granted can still be mixed down behind the Apple TV, which the engine can't see. Untested
-        // on an AV receiver on the Apple TV's own HDMI, the setup it's for; both Sonos stayed silent on DTS-HD bursts.
-        options.audioBitstreamPassthroughLossless = options.audioBitstreamPassthrough
+        // The engine's lossless option (`audioBitstreamPassthroughLossless`: TrueHD as Dolby MAT over eight channels at
+        // 192 kHz, DTS-HD whole) stays off, so TrueHD decodes as before and DTS-HD goes as its core. Tried on a Samsung
+        // soundbar on the Apple TV's own HDMI: the eight channels reached it as "Multichannel PCM" with no sound, and
+        // DTS-HD as its core anyway. tvOS's audio server runs the sample-buffer renderer's queue through its mixer
+        // and a time-stretcher at rate 1, which a player writing the same eight channels through Remote IO avoids.
+        // A Denon receiver on the Apple TV's own HDMI showed the same for TrueHD (AetherEngine#1302), and two Sonos
+        // soundbars behind a TV stayed silent on DTS-HD bursts.
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:
@@ -2908,11 +2909,11 @@ final class AetherPlayer {
     }
 
     /// The receiver gets the Dolby bitstream itself: what the page shows as passthrough. With bitstream
-    /// passthrough asked, DTS and TrueHD reach it as bursts too, and the engine reports those as stream copies.
+    /// passthrough asked, DTS (DTS-HD as its core) reaches it as bursts too, which the engine reports as stream copies.
     var bitstreaming: Bool {
         guard engine.audioDelivery == .streamCopy else { return false }
         let codec = activeAudio?.codec.lowercased() ?? ""
-        return ["ac3", "eac3"].contains(codec) || (loadedPassthrough && ["dca", "dts", "truehd"].contains(codec))
+        return ["ac3", "eac3"].contains(codec) || (loadedPassthrough && ["dca", "dts"].contains(codec))
     }
 
     private func reportPassthrough() {

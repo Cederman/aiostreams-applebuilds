@@ -141,11 +141,13 @@ PCM and never Atmos.
   default, from the next video; `patches/web/0165-tvos-bitstream-passthrough-switch.patch`): AetherEngine's
   `LoadOptions.audioBitstreamPassthrough` sends AC-3, E-AC-3 (Atmos included) and DTS to the receiver
   undecoded, wrapped into IEC 61937 bursts inside PCM, so the receiver decodes them and shows their
-  format. The engine's lossless option is on with it: TrueHD (Atmos included) goes whole as Dolby MAT over
-  eight channels at 192 kHz, and DTS-HD (DTS:X included) whole rather than as its core. TrueHD decodes as
-  before where tvOS grants fewer than eight channels (6 behind a TV on eARC in the engine's tests), and
-  eight granted can still be mixed down behind the Apple TV. It's meant for an AV receiver on the Apple
-  TV's own HDMI and untested on one; two Sonos soundbars stayed silent on DTS-HD bursts. It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
+  format. DTS-HD goes as its DTS core, and TrueHD decodes as before. The engine's lossless option
+  (`audioBitstreamPassthroughLossless`: TrueHD as Dolby MAT over eight channels at 192 kHz, DTS-HD whole) stays
+  off: on a Samsung soundbar on the Apple TV's own HDMI the eight channels arrived as "Multichannel PCM" with
+  no sound, as on a Denon receiver (AetherEngine#1302), and DTS-HD came as its core anyway. tvOS's audio server
+  runs the sample-buffer renderer's queue through its mixer and a time-stretcher even at rate 1, which another
+  player writing the same eight channels through Remote IO avoids; the experiments that showed it (HDMI-order
+  channel labels, DTS-HD as HBR, varispeed) are on the `exp/8ch-hdmi-order` branches. It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
   with Continuous Audio Connection off in tvOS's Audio Format settings and without dialogue boost or
   night mode; otherwise the engine decodes as before. It sits right under Audio channels. It and Object audio are never on together: each is
   greyed out while the other is on, Speakers is greyed out unless Object audio is on, and all three are
