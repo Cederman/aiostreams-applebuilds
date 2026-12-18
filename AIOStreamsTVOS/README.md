@@ -153,7 +153,13 @@ PCM and never Atmos.
   why. Stored values stay as they are, and where both are stored on, Object audio wins, in the app too. With it on, the
   Sound card's Dialogue boost and Night mode say, in place of AIOStreams' own last sentence, that either one sets it
   aside. Trailers decode as
-  before. Needs the fork's `feat/bitstream-passthrough` engine (`Packages/AetherHost`).
+  before. While a video is set to go as passthrough, the app leaves the audio session's channel count to the
+  engine (`AudioOutput.leavesChannelsToEngine`): the engine keeps no preference for two-channel bursts, and
+  the engine's notes measured a preference of 2 turning them into plain PCM at the receiver, where the app
+  otherwise asks for every channel on each route change and 1, 3 and 6 s in. The app menu's Dolby primer
+  and its pause and play are skipped for it too, as the engine plays its own silent Atmos first. Once the
+  engine reports the track decoded after all, the app widens the route again as for any decoded sound.
+  The page's passthrough indicator counts DTS and TrueHD bursts as well as Dolby Digital (Plus). Needs the fork's `feat/bitstream-passthrough` engine (`Packages/AetherHost`).
 - **What turns Atmos off**: the page's Audio channels set to Stereo or 5.1 (the engine decodes the
   sound to fit), and any output but HDMI, which alone carries Dolby MAT: Bluetooth gets a stereo
   mix, AirPods a spatial render. So does video the engine decodes itself (AV1, which it decodes itself

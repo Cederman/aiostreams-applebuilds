@@ -76,6 +76,36 @@ enum AudioOutput {
         queue.async { widenNow() }
     }
 
+    // MARK: Bitstream passthrough
+
+    private static let holdLock = NSLock()
+    private static var holding = false
+
+    /**
+     * The video loading or playing goes to the receiver as bitstream passthrough, or may yet
+     * (`AetherPlayer.holdChannelsForPassthrough`). The engine sets the session's channel preference itself
+     * then: none at all for two-channel bursts (AC-3, E-AC-3, DTS), eight for TrueHD's. AetherEngine's notes
+     * (docs/formats.md) measured a preference of 2 turning the bursts into plain PCM 2.0 at a Sonos Arc and
+     * Beam where none reached them as Dolby, so `widenNow`, which would ask for every channel on each route
+     * change and 1, 3 and 6 s into the video, writes nothing while this holds. The Dolby primer stays off too:
+     * the engine plays its own silent Atmos before the bursts. Turned off (the engine decoded the track after
+     * all), the route is widened as before.
+     */
+    static var leavesChannelsToEngine: Bool {
+        get {
+            holdLock.lock()
+            defer { holdLock.unlock() }
+            return holding
+        }
+        set {
+            holdLock.lock()
+            let was = holding
+            holding = newValue
+            holdLock.unlock()
+            if was && !newValue { widen() }
+        }
+    }
+
     /// The channels the session's output has now: 2 while the HDMI link idles at stereo.
     static var channelsInUse: Int { AVAudioSession.sharedInstance().outputNumberOfChannels }
 
@@ -133,7 +163,7 @@ enum AudioOutput {
      * primer while the video plays, then pauses and plays the video (`AetherPlayer.settleAudio`).
      */
     static func startPrimer() {
-        guard primerEnabled, routeIsHDMI,
+        guard primerEnabled, !leavesChannelsToEngine, routeIsHDMI,
               let url = Bundle.main.url(forResource: "silent-atmos", withExtension: "mp4") else { return }
         primerTurn += 1
         let turn = primerTurn
@@ -207,6 +237,7 @@ enum AudioOutput {
      * take more, which is what downmixed TrueHD with the setting off.
      */
     private static func widenNow() {
+        guard !leavesChannelsToEngine else { return }
         let session = AVAudioSession.sharedInstance()
         let most = session.maximumOutputNumberOfChannels
         // Written only when it changes, so the route change a write causes ends here.

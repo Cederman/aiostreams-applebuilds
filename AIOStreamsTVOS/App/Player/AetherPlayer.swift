@@ -438,6 +438,9 @@ final class AetherPlayer {
         current = request
         queued = nil
         ended = false
+        // Before the audio session's activation below, which would otherwise ask for every channel.
+        loadedPassthrough = asksPassthrough(request)
+        AudioOutput.leavesChannelsToEngine = loadedPassthrough
         reopenedLoad = reopen
         restoringPicks = reopen
         settledAudioThisLoad = false
@@ -658,8 +661,7 @@ final class AetherPlayer {
         // mode), and keeps the renderer at full volume while it sends bursts. Not for a trailer, which plays muted in
         // a box and would move the TV's receiver onto a format change for it. Only with Audio channels on Automatic,
         // as Object audio: a channel limit is shaping, which decodes anyway.
-        options.audioBitstreamPassthrough = settings.bitstreamPassthrough && !settings.objectAudio
-            && settings.audioChannels == "auto" && !request.isTrailer
+        options.audioBitstreamPassthrough = asksPassthrough(request)
         // With it, the engine's lossless option: TrueHD (Atmos included) goes whole in Dolby MAT frames over eight
         // channels at 192 kHz, and DTS-HD MA / HRA (DTS:X included) whole as type IV, not as its core. The engine asks
         // tvOS for eight channels first and decodes TrueHD as before where it grants fewer (behind a TV on eARC it
@@ -1278,6 +1280,8 @@ final class AetherPlayer {
         ended = true
         engine.stop()
         AudioOutput.stopPrimer(after: 0)
+        loadedPassthrough = false
+        AudioOutput.leavesChannelsToEngine = false
         subtitles.reset()
         subtitles.brightness = 1
         if wasPlaying { listener?.playerEnded(reason: "stop", error: nil, cause: nil, status: nil) }
@@ -2322,7 +2326,12 @@ final class AetherPlayer {
             .store(in: &watching)
         engine.$audioDelivery
             .removeDuplicates()
-            .sink { [weak self] _ in DispatchQueue.main.async { self?.reportPassthrough() } }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    self?.reportPassthrough()
+                    self?.holdChannelsForPassthrough()
+                }
+            }
             .store(in: &watching)
         engine.$mediaChapters
             .dropFirst()
@@ -2357,7 +2366,31 @@ final class AetherPlayer {
 
     /// The file gets the Dolby primer and `settleAudio`'s pause and play: everything but a trailer, while
     /// the app menu's switch for them is on (`AudioOutput.primerEnabled`, off by default).
-    private var primes: Bool { current?.isTrailer != true && AudioOutput.primerEnabled }
+    /// Not for a load that asks for bitstream passthrough: the engine plays its own silent Atmos before the
+    /// bursts, and a pause and play lost the receiver's lock on them for about 4 s.
+    private var primes: Bool { current?.isTrailer != true && AudioOutput.primerEnabled && !loadedPassthrough }
+
+    /// The load asks the engine for bitstream passthrough (`options`): the page's switch, never with Object
+    /// audio, with Audio channels on Automatic, and not for a trailer.
+    private func asksPassthrough(_ request: LoadRequest) -> Bool {
+        settings.bitstreamPassthrough && !settings.objectAudio && settings.audioChannels == "auto" && !request.isTrailer
+    }
+
+    /// The current load asked for bitstream passthrough (`asksPassthrough`), set as it starts.
+    private var loadedPassthrough = false
+
+    /**
+     * Leaves the session's channel preference to the engine while the load asked for passthrough and its sound
+     * still goes, or may yet go, as bursts (`AudioOutput.leavesChannelsToEngine`). Once the engine reports the
+     * track decoded (an output other than HDMI, Continuous Audio Connection on, a speed other than 1, shaping,
+     * a picture only the native route shows, TrueHD where tvOS grants fewer than eight channels), the app
+     * widens the route again as for any decoded sound; back on bursts, the engine clears it again itself.
+     */
+    private func holdChannelsForPassthrough() {
+        let delivery = engine.audioDelivery
+        guard delivery != .none else { return }
+        AudioOutput.leavesChannelsToEngine = loadedPassthrough && current != nil && !ended && delivery == .streamCopy
+    }
 
     /**
      * Ends the Dolby primer `after` seconds from now, then, for sound the Apple TV decodes over more
@@ -2874,9 +2907,12 @@ final class AetherPlayer {
         engine.audioTracks.first { $0.id == engine.activeAudioTrackIndex }
     }
 
-    /// The receiver gets the Dolby bitstream itself: what the page shows as passthrough.
+    /// The receiver gets the Dolby bitstream itself: what the page shows as passthrough. With bitstream
+    /// passthrough asked, DTS and TrueHD reach it as bursts too, and the engine reports those as stream copies.
     var bitstreaming: Bool {
-        engine.audioDelivery == .streamCopy && ["ac3", "eac3"].contains(activeAudio?.codec ?? "")
+        guard engine.audioDelivery == .streamCopy else { return false }
+        let codec = activeAudio?.codec.lowercased() ?? ""
+        return ["ac3", "eac3"].contains(codec) || (loadedPassthrough && ["dca", "dts", "truehd"].contains(codec))
     }
 
     private func reportPassthrough() {
