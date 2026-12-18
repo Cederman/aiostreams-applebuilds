@@ -148,7 +148,9 @@ final class NativeBar: UIView {
 
     /// Below the screen while the page has slid its bar away.
     private var awayTransform: CGAffineTransform {
-        guard away else { return .identity }
+        // Not a bar standing upright, docked in a status column down one side (iPhone Duo), which
+        // stays put as the page keeps it.
+        guard away, glass.bounds.width > glass.bounds.height else { return .identity }
         // From where it rests: its center and bounds, unlike its frame, ignore the slide.
         let top = glass.center.y - glass.bounds.height / 2
         return CGAffineTransform(translationX: 0, y: bounds.maxY - top + 8)

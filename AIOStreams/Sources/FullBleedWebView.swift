@@ -48,15 +48,17 @@ final class FullBleedWebView: WKWebView {
           justify-content: center !important;
         }
         html[data-status-column='left'] [data-ui='mobile-nav'] { right: auto !important; left: 0 !important; }
-        html[data-status-column] [data-ui='mobile-nav'][data-away] { transform: translateX(150%) !important; }
-        html[data-status-column='left'] [data-ui='mobile-nav'][data-away] { transform: translateX(-150%) !important; }
+        /* Kept in place as the page scrolls: the column is the bar's alone, so sliding it away frees
+           no room, and would only leave the column empty. */
+        html[data-status-column] [data-ui='mobile-nav'][data-away] { transform: none !important; }
         html[data-status-column] [data-ui='mobile-nav'] > [data-surface] {
           flex-direction: column !important; width: auto !important; max-width: none !important;
         }
         html[data-status-column] [data-ui='mobile-nav-item'] {
           flex: none !important; width: 3rem !important; padding: 0.75rem 0 !important;
         }
-        html[data-status-column] [data-ui='mobile-nav-item'] > span {
+        /* The tab's name, its last child; not You's picture, which is a span before it. */
+        html[data-status-column] [data-ui='mobile-nav-item'] > span:last-child:not(:first-child) {
           position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
         }
         /* The bar no longer takes room at the foot of the page. */
