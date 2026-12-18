@@ -136,7 +136,7 @@ struct PlayerSettings: Equatable {
     var objectAudio = false
     /// The page's Speakers choice under it: 7.1.4 (the default) or 9.1.6, the two beds DTS:X renders into.
     var objectAudioLayout: SpatialSpeakerLayout = .l714
-    /// The page's (Experimental) Bitstream passthrough switch (tvOS only, patches/web/0165): AC-3, E-AC-3 and DTS go
+    /// The page's (Experimental) Bitstream passthrough switch (tvOS only, patches/web/0165): AC-3, E-AC-3, DTS, TrueHD and DTS-HD go
     /// to an HDMI receiver undecoded (`AetherPlayer.options`). The page never sends it with `objectAudio`.
     var bitstreamPassthrough = false
     /// The page's upscaling for what plays (`upscalingOn` in the web app's lib/playback/upscaling.ts): for a

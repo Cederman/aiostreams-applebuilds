@@ -141,9 +141,11 @@ PCM and never Atmos.
   default, from the next video; `patches/web/0165-tvos-bitstream-passthrough-switch.patch`): AetherEngine's
   `LoadOptions.audioBitstreamPassthrough` sends AC-3, E-AC-3 (Atmos included) and DTS to the receiver
   undecoded, wrapped into IEC 61937 bursts inside PCM, so the receiver decodes them and shows their
-  format. DTS-HD goes as its DTS core, and TrueHD stays decoded (the engine's lossless option, TrueHD as
-  MAT and DTS-HD whole, is left off: it's for an AV receiver on the Apple TV's own HDMI and untested on
-  one). It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
+  format. The engine's lossless option is on with it: TrueHD (Atmos included) goes whole as Dolby MAT over
+  eight channels at 192 kHz, and DTS-HD (DTS:X included) whole rather than as its core. TrueHD decodes as
+  before where tvOS grants fewer than eight channels (6 behind a TV on eARC in the engine's tests), and
+  eight granted can still be mixed down behind the Apple TV. It's meant for an AV receiver on the Apple
+  TV's own HDMI and untested on one; two Sonos soundbars stayed silent on DTS-HD bursts. It plays on the engine's FFmpeg host, also under a picture. Only on HDMI, at speed 1, on VOD,
   with Continuous Audio Connection off in tvOS's Audio Format settings and without dialogue boost or
   night mode; otherwise the engine decodes as before. While it sends bursts the Apple TV's own volume
   does nothing. It and Object audio are never on together: turning one on turns the other off, and the

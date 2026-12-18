@@ -67,7 +67,7 @@ index 686e45a..eddd817 100644
      "objectAudio.layoutHelp": "The layout object audio is rendered for. Your receiver or soundbar fits it to the speakers it has, so choose 9.1.6 only for a system with wide and middle height speakers.",
      "objectAudio.layout714": "7.1.4, or fewer speakers",
 +    "bitstream.label": "(Experimental) Bitstream passthrough",
-+    "bitstream.help": "Sends Dolby Digital, Dolby Digital Plus (Atmos included) and DTS to your receiver or soundbar undecoded, so it decodes them and shows their format. TrueHD still plays as PCM, and DTS-HD goes as its DTS core. Only on HDMI, and needs Continuous Audio Connection off in the Apple TV's Audio Format settings; elsewhere, and with dialogue boost or night mode on, audio plays as before. The Apple TV's volume has no effect on it. Turns object audio off. From the next video.",
++    "bitstream.help": "Sends Dolby Digital, Dolby Digital Plus (Atmos included) and DTS to your receiver or soundbar undecoded, so it decodes them and shows their format. TrueHD and DTS-HD go whole too, for an AV receiver on the Apple TV's own HDMI; behind a TV, TrueHD may still play as PCM and DTS-HD may play nothing. Only on HDMI, and needs Continuous Audio Connection off in the Apple TV's Audio Format settings; elsewhere, and with dialogue boost or night mode on, audio plays as before. The Apple TV's volume has no effect on it. Turns object audio off. From the next video.",
      "subtitles.styledHelp": "Styled subtitles, common in anime, keep their own fonts, colours and placement unless this is on, which gives their dialogue your style, while signs and songs keep their look. Blu-ray and DVD subtitles keep their look, at the size chosen above.",
      "upscaling.animeHelp": "Upscales anime up to 1080p to the screen as it plays, with Anime4K's line-art networks, for sharper lines in older and lower-resolution shows. It applies to titles marked as anime, and needs tvOS 26 or later. HDR and Dolby Vision videos, videos about as large as the screen, and live channels stay as they are. Turns itself off for a video the Apple TV can't keep up with. Switching it during a video reopens the video where it is.",
      "upscaling.otherLabel": "Upscale other video",
@@ -80,7 +80,7 @@ index 068f7d5..440fe43 100644
        OBJECT_AUDIO_LAYOUTS
      ),
 +    /**
-+     * The Apple TV app sends AC-3, E-AC-3 and DTS to an HDMI receiver undecoded (AetherEngine's experimental
++     * The Apple TV app sends AC-3, E-AC-3, DTS, TrueHD and DTS-HD to an HDMI receiver undecoded (AetherEngine's experimental
 +     * bitstream passthrough). Never on with `objectAudio`: turning either on turns the other off.
 +     */
 +    bitstreamPassthrough: device<boolean>(
