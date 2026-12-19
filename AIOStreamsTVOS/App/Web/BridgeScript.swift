@@ -159,6 +159,14 @@ enum BridgeScript {
     Object.defineProperty(window, '__aioTVGlideLayers', { value: SLIDES ? 1 : 3 });
   } catch {}
   /*
+   * How long a keyed slide along a row, and a card's focus, take (patches/web/0166): 170 ms
+   * rather than upstream's 250, as the remote's keys reach the page a little after the press
+   * and the two together felt slow.
+   */
+  try {
+    Object.defineProperty(window, '__aioTVGlideMs', { value: 170 });
+  } catch {}
+  /*
    * Test: those keyed scrolls up and down are WebKit's own smooth scroll
    * (`scrollTo` with `behavior: 'smooth'`, patches/web/0017) rather than the
    * page's, which sets the scroll position from the page's thread each frame:

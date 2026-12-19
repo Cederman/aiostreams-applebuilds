@@ -70,16 +70,19 @@ final class RemoteInput {
     private var pendingTimer: Timer?
     /// Arrow presses dropped as part of a swipe, whose ends are dropped too.
     private var dropped: Set<UIPress.PressType> = []
-    /// Was 0.12, which every click on an edge waited before focus moved, and felt as a lag going
-    /// down a page. A swipe shows in half that: 20 pt of travel is about 20 ms at a swipe's speed.
-    private static let pressSettle: TimeInterval = 0.06
+    /// Was 0.12, then 0.06, which every click on an edge waited before focus moved, and felt as a lag
+    /// going down a page and along a row. A swipe shows in less: 20 pt of travel is about 20 ms at a
+    /// swipe's speed.
+    private static let pressSettle: TimeInterval = 0.04
     /// How far the finger may move during a click: a click shifts it a few points, a swipe more.
     private static let pressSlop: CGFloat = 20
-    /// A finger that has moved less than this between two looks is at rest.
-    private static let stillSlop: CGFloat = 6
+    /// A finger that has moved less than this between two looks is at rest. Was 6, which a thumb
+    /// pressing the clickpad down often shifts by, so a click waited another look or two, or until
+    /// it was let go; still well short of `pressSlop`, past which a press is a swipe's.
+    private static let stillSlop: CGFloat = 10
     /// How many `pressSettle` looks a moving finger may take before its arrow counts: 0.48 s, as
     /// with the 4 looks of 0.12 s before, so a slow swipe has as long as it had to show itself.
-    private static let maxSettleLooks = 8
+    private static let maxSettleLooks = 12
     /// Where the finger on the surface was last seen.
     private var touchAt: CGPoint = .zero
     /// Movement past which a finger on the surface is a swipe, well short of a step.
@@ -88,8 +91,10 @@ final class RemoteInput {
     private static let swipeAfterglow: TimeInterval = 0.2
 
     private static let menuHoldTime: TimeInterval = 1
-    private static let repeatDelay: TimeInterval = 0.45
-    private static let repeatEvery: TimeInterval = 0.11
+    /// Was 0.45: a held arrow now runs on sooner, nearer the system's own focus.
+    private static let repeatDelay: TimeInterval = 0.35
+    /// Was 0.11; the page still sets the pace, as a repeat it hasn't finished drops the next.
+    private static let repeatEvery: TimeInterval = 0.09
     /*
      * How far a swipe goes for each step, measured from its first move along the way it set off.
      * Up and down: a short swipe moves one row (`firstStepY`), a long one two (`secondStepY`), no
@@ -99,11 +104,13 @@ final class RemoteInput {
     /// One row at 280 pt (was 220), as a short brush moved a row. A second row needs 1100 pt (was 950,
     /// 900 and 800 before), past the longest full-length swipes measured (700 to 950): a swipe the
     /// length of the clickpad stays one row, and only an unusually long one moves two.
-    private static let firstStepY: CGFloat = 280
+    /// 240 now (was 280): between the brush that moved at 220 and the swipe that waited at 280.
+    private static let firstStepY: CGFloat = 240
     private static let secondStepY: CGFloat = 1000
     /// Across, half as sensitive again (was 150 and 280): a full-length swipe of about 1000 pt
-    /// moves two posters.
-    private static let firstStepX: CGFloat = 300
+    /// moves two posters. The first poster at 200 pt (was 300), so a swipe answers sooner, still
+    /// past the 150 that moved on a brush; how many a long swipe moves is unchanged.
+    private static let firstStepX: CGFloat = 200
     private static let strideX: CGFloat = 560
     /// At most this many steps from one sample, however far the finger jumped.
     private static let maxStepsPerSample = 3
