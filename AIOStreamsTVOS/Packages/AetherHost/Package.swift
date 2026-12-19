@@ -6,8 +6,12 @@ import PackageDescription
  * AetherEngine, for the app to link, pinned to one commit: the engine ships
  * its FFmpeg build with it, and the app is tested against one.
  *
- * The commit is the app's fork's `main` (mickey2266/AetherEngine, 54b82725): upstream's 7.84.0 (da31ca6a)
- * merged into the fork's commits below. 7.84.0 adds the experimental bitstream passthrough to the receiver
+ * The commit is the app's fork's `main` (mickey2266/AetherEngine, a51c061a): upstream's main after 7.84.0
+ * (9fd083d2, unreleased) merged into the fork's commits below. It adds live catch-up to the edge after a stall
+ * or an outage (AE#1304, on by default for live through the loopback), unidentified audio tracks left out of
+ * the list (AE#1301), the scrub's HDR tone mapper freed off the main actor (AE#1307), FFmpegBuild 4.2.2 and
+ * the picture area survey (AE#1260, off unless asked). Before it, the fork's `main` (54b82725) was upstream's
+ * 7.84.0 (da31ca6a) merged into the fork's commits below. 7.84.0 adds the experimental bitstream passthrough to the receiver
  * (`LoadOptions.audioBitstreamPassthrough`, the page's (Experimental) Bitstream passthrough switch; FFmpegBuild
  * 4.2.0 for its spdif muxer) and gapless audio-only preloading (AE#1288), which the app doesn't use.
  * Before it, the fork's `main` (efe29cc2) was:
@@ -65,7 +69,7 @@ let package = Package(
         .library(name: "AetherHost", targets: ["AetherHost"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "54b827256c138f7fb53dbe089ffafc93aaab9327",
+        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "a51c061a6333d45645f256dc04cdb5f247d40b43",
                  traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves"]),
     ],
     targets: [
