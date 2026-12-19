@@ -93,7 +93,8 @@ final class RemoteInput {
     private static let menuHoldTime: TimeInterval = 1
     /// Was 0.45: a held arrow now runs on sooner, nearer the system's own focus.
     private static let repeatDelay: TimeInterval = 0.35
-    private static let repeatEvery: TimeInterval = 0.11
+    /// Was 0.11; the page still sets the pace, as a repeat it hasn't finished drops the next.
+    private static let repeatEvery: TimeInterval = 0.09
     /*
      * How far a swipe goes for each step, measured from its first move along the way it set off.
      * Up and down: a short swipe moves one row (`firstStepY`), a long one two (`secondStepY`), no
@@ -103,7 +104,8 @@ final class RemoteInput {
     /// One row at 280 pt (was 220), as a short brush moved a row. A second row needs 1100 pt (was 950,
     /// 900 and 800 before), past the longest full-length swipes measured (700 to 950): a swipe the
     /// length of the clickpad stays one row, and only an unusually long one moves two.
-    private static let firstStepY: CGFloat = 280
+    /// 240 now (was 280): between the brush that moved at 220 and the swipe that waited at 280.
+    private static let firstStepY: CGFloat = 240
     private static let secondStepY: CGFloat = 1000
     /// Across, half as sensitive again (was 150 and 280): a full-length swipe of about 1000 pt
     /// moves two posters. The first poster at 200 pt (was 300), so a swipe answers sooner, still
