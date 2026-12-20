@@ -21,9 +21,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // pause and seek on a Samsung HW-Q990F, where TrueHD through Remote IO started clean. Set before the
         // engine reads it at its first load.
         setenv("AETHER_BITSTREAM_REMOTEIO", "1", 1)
-        // Through Remote IO, DD+ still clicked once at each of those points where Zappy was clean on the same bar.
-        // The run's start goes out as zeros here, not pause bursts, which only cover the renderer's fade-in.
-        setenv("AETHER_BITSTREAM_START_FILL", "zeros", 1)
         // Declared, not activated: the player activates it per video, so the HDMI route opens at full width.
         AudioOutput.declare()
         return true
