@@ -2826,10 +2826,10 @@ index c5c15db..9b32877 100644
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299f..5d1e92b 100644
+index 094299f..a6507b5 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6507,3 +6507,75 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6507,3 +6507,91 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2905,11 +2905,51 @@ index 094299f..5d1e92b 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "في انتظار شبكة Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "التخزين المؤقت للمشغل البرمجي"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "لكل ما يُشغَّل على المشغل البرمجي: الفيديو المحسّن الدقة، وAV1 على جهاز بلا مفكك ترميز AV1، وVP9، والفيديو المتشابك، وكل فيديو عند إيقاف فك الترميز بالعتاد."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "الذاكرة"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "القرص"
+diff --git a/packages/web/src/locales/ca.po b/packages/web/src/locales/ca.po
+index db69750..eda2ee1 100644
+--- a/packages/web/src/locales/ca.po
++++ b/packages/web/src/locales/ca.po
+@@ -6412,3 +6412,19 @@ msgstr "El teu historial de visualitzacions i totals."
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr "Vídeo de Youtube"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Memòria cau del reproductor de programari"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Per a tot el que es reprodueix al reproductor de programari: vídeo escalat, AV1 en un dispositiu sense descodificador d'AV1, VP9, vídeo entrellaçat i tots els vídeos quan la descodificació per hardware està desactivada."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memòria"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disc"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b9..bf76898 100644
+index 82a98b9..ad3600d 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6490,3 +6490,75 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6490,3 +6490,91 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2985,11 +3025,27 @@ index 82a98b9..bf76898 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Wartet auf WLAN · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache des Software-Players"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Für alles, was im Software-Player läuft: hochskaliertes Video, AV1 auf Geräten ohne AV1-Decoder, VP9, Interlaced-Video und jedes Video bei ausgeschalteter Hardwaredekodierung."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Arbeitsspeicher"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Datenträger"
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d..64cd644 100644
+index f1e1b4d..d1156c6 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6417,3 +6417,75 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6417,3 +6417,91 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -3065,11 +3121,27 @@ index f1e1b4d..64cd644 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Αναμονή για Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Προσωρινή μνήμη προγράμματος αναπαραγωγής λογισμικού"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Για ό,τι αναπαράγεται στο πρόγραμμα αναπαραγωγής λογισμικού: βίντεο με αναβάθμιση ανάλυσης, AV1 σε συσκευή χωρίς αποκωδικοποιητή AV1, VP9, πεπλεγμένο βίντεο και κάθε βίντεο όταν η Αποκωδικοποίηση μέσω υλικού είναι απενεργοποιημένη."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Μνήμη"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Δίσκος"
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f..1889990 100644
+index 99f411f..5433fff 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6648,3 +6648,75 @@ msgstr "Your watch history and totals."
+@@ -6648,3 +6648,91 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -3145,11 +3217,51 @@ index 99f411f..1889990 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Waiting for Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Software player cache"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memory"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disk"
+diff --git a/packages/web/src/locales/en.po b/packages/web/src/locales/en.po
+index e797dd7..62648cd 100644
+--- a/packages/web/src/locales/en.po
++++ b/packages/web/src/locales/en.po
+@@ -6480,3 +6480,19 @@ msgstr "Your watch history and totals."
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr ""
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Software player cache"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memory"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disk"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae..eddb8f5 100644
+index ad0d3ae..5b42c80 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6511,3 +6511,75 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6511,3 +6511,91 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3225,11 +3337,51 @@ index ad0d3ae..eddb8f5 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Esperando Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Caché del reproductor por software"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Para todo lo que se reproduce en el reproductor por software: vídeo escalado, AV1 en un dispositivo sin decodificador de AV1, VP9, vídeo entrelazado y todos los vídeos cuando la decodificación por hardware está desactivada."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memoria"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disco"
+diff --git a/packages/web/src/locales/fi.po b/packages/web/src/locales/fi.po
+index c85e7ef..4b92d17 100644
+--- a/packages/web/src/locales/fi.po
++++ b/packages/web/src/locales/fi.po
+@@ -6412,3 +6412,19 @@ msgstr ""
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr ""
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Ohjelmistosoittimen välimuisti"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Kaikelle, mikä toistetaan ohjelmistosoittimella: skaalattu video, AV1 laitteessa ilman AV1-dekooderia, VP9, lomiteltu video ja jokainen video, kun laitteistodekoodaus on pois päältä."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Muisti"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Levy"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e..768e839 100644
+index 669cd7e..7fa5413 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6563,3 +6563,75 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6563,3 +6563,91 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3305,11 +3457,51 @@ index 669cd7e..768e839 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "En attente du Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache du lecteur logiciel"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Pour tout ce qui est lu par le lecteur logiciel : vidéo mise à l'échelle, AV1 sur un appareil sans décodeur AV1, VP9, vidéo entrelacée et toutes les vidéos quand le décodage matériel est désactivé."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Mémoire"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disque"
+diff --git a/packages/web/src/locales/he.po b/packages/web/src/locales/he.po
+index 6c1cfe6..bb54f2c 100644
+--- a/packages/web/src/locales/he.po
++++ b/packages/web/src/locales/he.po
+@@ -6412,3 +6412,19 @@ msgstr "היסטוריית הצפייה והסיכומים שלך."
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr "סרטון YouTube"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "מטמון הנגן התוכנתי"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "לכל מה שמתנגן בנגן התוכנתי: וידאו עם הגדלת רזולוציה, AV1 במכשיר ללא מפענח AV1, ‏VP9, וידאו משולב וכל וידאו כשפענוח באמצעות חומרה כבוי."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "זיכרון"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "דיסק"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be3..c6010b1 100644
+index 1ee6be3..262f5df 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6530,3 +6530,75 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6530,3 +6530,91 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3385,11 +3577,27 @@ index 1ee6be3..c6010b1 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Menunggu Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache pemutar perangkat lunak"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Untuk semua yang diputar di pemutar perangkat lunak: video yang diperbesar, AV1 pada perangkat tanpa dekoder AV1, VP9, video interlaced, dan setiap video saat dekode perangkat keras dimatikan."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memori"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disk"
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7d..f60b8c2 100644
+index 6832d7d..9fb0e9a 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6412,3 +6412,75 @@ msgstr "Cronologia di visione e totali."
+@@ -6412,3 +6412,91 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3465,11 +3673,27 @@ index 6832d7d..f60b8c2 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "In attesa del Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache del lettore software"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Per tutto ciò che viene riprodotto sul lettore software: video upscalato, AV1 su un dispositivo senza decodificatore AV1, VP9, video interlacciato e ogni video quando la decodifica hardware è disattivata."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memoria"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disco"
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e..197484b 100644
+index 6d5004e..38773cd 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6412,3 +6412,75 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6412,3 +6412,91 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3545,11 +3769,75 @@ index 6d5004e..197484b 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Menunggu Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache pemain perisian"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Untuk apa sahaja yang dimainkan pada pemain perisian: video yang ditingkatkan skala, AV1 pada peranti tanpa penyahkod AV1, VP9, video berjalin dan setiap video apabila Penyahsulitan Perkakasan dimatikan."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memori"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Cakera"
+diff --git a/packages/web/src/locales/nb.po b/packages/web/src/locales/nb.po
+index c040c3a..fd097a5 100644
+--- a/packages/web/src/locales/nb.po
++++ b/packages/web/src/locales/nb.po
+@@ -6481,3 +6481,19 @@ msgstr "Seerhistorikken og totalene dine."
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr ""
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Buffer for programvarespilleren"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "For alt som spilles på programvarespilleren: oppskalert video, AV1 på en enhet uten AV1-dekoder, VP9, linjeflettet video og alle videoer når maskinvaredekoding er slått av."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Minne"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disk"
+diff --git a/packages/web/src/locales/nl.po b/packages/web/src/locales/nl.po
+index 6ac3953..ecee3c8 100644
+--- a/packages/web/src/locales/nl.po
++++ b/packages/web/src/locales/nl.po
+@@ -6419,3 +6419,19 @@ msgstr ""
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr ""
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache van de softwarespeler"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Voor alles wat op de softwarespeler speelt: opgeschaalde video, AV1 op een apparaat zonder AV1-decoder, VP9, interlaced video en elke video als hardwaredecodering uit staat."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Geheugen"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Schijf"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658..1db7bec 100644
+index 7aa5658..99a8f07 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6417,3 +6417,75 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6417,3 +6417,91 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -3625,11 +3913,27 @@ index 7aa5658..1db7bec 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Oczekiwanie na Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Pamięć podręczna odtwarzacza programowego"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Dla wszystkiego, co gra w odtwarzaczu programowym: skalowanego wideo, AV1 na urządzeniu bez dekodera AV1, VP9, wideo z przeplotem i każdego wideo, gdy dekodowanie sprzętowe jest wyłączone."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Pamięć"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Dysk"
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index c610f06..762578c 100644
+index c610f06..4d0697c 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6412,3 +6412,75 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6412,3 +6412,91 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -3705,11 +4009,27 @@ index c610f06..762578c 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Aguardando Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache do player por software"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Para tudo o que toca no player por software: vídeo ampliado, AV1 em um dispositivo sem decodificador de AV1, VP9, vídeo entrelaçado e todo vídeo quando a decodificação por hardware está desativada."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memória"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disco"
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda..cd69d42 100644
+index 5379dda..60b75ce 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6549,3 +6549,75 @@ msgstr "O seu histórico e totais."
+@@ -6549,3 +6549,91 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3785,11 +4105,27 @@ index 5379dda..cd69d42 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "À espera de Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache do leitor por software"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Para tudo o que é reproduzido no leitor por software: vídeo ampliado, AV1 num dispositivo sem descodificador de AV1, VP9, vídeo entrelaçado e todos os vídeos quando a descodificação por hardware está desativada."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memória"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disco"
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362..51cd4d5 100644
+index bf57362..2f62fdd 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6507,3 +6507,75 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6507,3 +6507,91 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3865,11 +4201,99 @@ index bf57362..51cd4d5 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Se așteaptă Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache pentru playerul software"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Pentru tot ce rulează în playerul software: video scalat, AV1 pe un dispozitiv fără decodor AV1, VP9, video întrețesut și orice video când decodarea hardware este dezactivată."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Memorie"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disc"
+diff --git a/packages/web/src/locales/ru.po b/packages/web/src/locales/ru.po
+index 5b6507a..1888b9c 100644
+--- a/packages/web/src/locales/ru.po
++++ b/packages/web/src/locales/ru.po
+@@ -6417,3 +6417,19 @@ msgstr ""
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr ""
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Кэш программного плеера"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Для всего, что воспроизводится программным плеером: масштабированного видео, AV1 на устройстве без декодера AV1, VP9, чересстрочного видео и любого видео при выключенном аппаратном декодировании."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Память"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Диск"
+diff --git a/packages/web/src/locales/sl.po b/packages/web/src/locales/sl.po
+index ce76866..64a1a38 100644
+--- a/packages/web/src/locales/sl.po
++++ b/packages/web/src/locales/sl.po
+@@ -6411,3 +6411,19 @@ msgstr ""
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr ""
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Predpomnilnik programskega predvajalnika"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Za vse, kar se predvaja v programskem predvajalniku: povečan video, AV1 v napravi brez dekodirnika AV1, VP9, prepleten video in vsak video, ko je strojno dekodiranje izklopljeno."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Pomnilnik"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disk"
+diff --git a/packages/web/src/locales/sv.po b/packages/web/src/locales/sv.po
+index 08d2af9..71c9d7d 100644
+--- a/packages/web/src/locales/sv.po
++++ b/packages/web/src/locales/sv.po
+@@ -6412,3 +6412,19 @@ msgstr "Din visningshistorik och statistik."
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr "YouTube-video"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Cache för programvaruspelaren"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "För allt som spelas i programvaruspelaren: uppskalad video, AV1 på en enhet utan AV1-avkodare, VP9, sammanflätad video och varje video när hårdvaruavkodning är avstängd."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Minne"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disk"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694..cd7c751 100644
+index b8b8694..a9930cd 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6559,3 +6559,75 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6559,3 +6559,91 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3945,11 +4369,51 @@ index b8b8694..cd7c751 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "Wi-Fi bekleniyor · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Yazılım oynatıcı önbelleği"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Yazılım oynatıcıda oynayan her şey için: büyütülmüş video, AV1 kod çözücüsü olmayan bir cihazda AV1, VP9, geçmeli video ve donanımla çözme kapalıyken her video."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Bellek"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Disk"
+diff --git a/packages/web/src/locales/vi.po b/packages/web/src/locales/vi.po
+index 5aaf565..272be0e 100644
+--- a/packages/web/src/locales/vi.po
++++ b/packages/web/src/locales/vi.po
+@@ -6446,3 +6446,19 @@ msgstr ""
+ #: src/lib/playback/links.ts
+ msgid "YouTube video"
+ msgstr ""
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "Bộ nhớ đệm của trình phát phần mềm"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "Cho mọi thứ phát trên trình phát phần mềm: video được nâng cấp độ phân giải, AV1 trên thiết bị không có bộ giải mã AV1, VP9, video xen kẽ và mọi video khi giải mã bằng phần cứng bị tắt."
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "Bộ nhớ"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "Ổ đĩa"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2..9bcca75 100644
+index f881ae2..9c49461 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6568,3 +6568,75 @@ msgstr "你的观看历史和统计数据。"
+@@ -6568,3 +6568,91 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4025,6 +4489,22 @@ index f881ae2..9bcca75 100644
 +#: src/app/downloads/page.tsx
 +msgid "Waiting for Wi-Fi · {of}"
 +msgstr "等待 Wi-Fi · {of}"
++
++#: src/app/settings/player.tsx
++msgid "Software player cache"
++msgstr "软件播放器缓存"
++
++#: src/app/settings/player.tsx
++msgid "For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off."
++msgstr "适用于在软件播放器上播放的所有内容：放大的视频、在没有 AV1 解码器的设备上的 AV1、VP9、隔行视频，以及关闭硬件解码时的所有视频。"
++
++#: src/app/settings/player.tsx
++msgid "Memory"
++msgstr "内存"
++
++#: src/app/settings/player.tsx
++msgid "Disk"
++msgstr "磁盘"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 44d50a3..b84668d 100644
 --- a/packages/web/src/styles.css
