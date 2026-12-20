@@ -1,0 +1,302 @@
+diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
+index 864499d..3c1b31d 100644
+--- a/packages/web/src/app/settings/audio.tsx
++++ b/packages/web/src/app/settings/audio.tsx
+@@ -2,11 +2,16 @@ import { t } from '@lingui/core/macro';
+ import { Select } from '@aiostreams/ui/select';
+ import { Combobox } from '@aiostreams/ui/combobox';
+ import { Switch } from '@aiostreams/ui/switch';
++import {
++  ConfirmationDialog,
++  useConfirmationDialog,
++} from '@aiostreams/ui/shared/confirmation-dialog';
+ import { Slider } from '@aiostreams/ui/slider';
+ import { currentHost } from '@/lib/hosts';
+ import { useShellInfo, shellHost } from '@/lib/hosts/shell';
+ import { appleTv } from '@/lib/hosts/shell/bridge';
+ import { useAudioDevices } from '@/lib/hosts/shell/desktop';
++import { useRestoreFocus } from '@/lib/input';
+ import { tvText, type TvTextKey } from '@/lib/hosts/shell/tvos-text';
+ import { audioTypes, type AudioType } from '@/lib/playback/audio-tracks';
+ import {
+@@ -145,6 +150,22 @@ function OutputCard() {
+   const [bitstream, setBitstream] = useSetting(
+     settings.audio.bitstreamPassthrough
+   );
++  const [bitstreamFormats, setBitstreamFormats] = useSetting(
++    settings.audio.bitstreamFormats
++  );
++  const [dtsHdHbr, setDtsHdHbr] = useSetting(
++    settings.audio.bitstreamDtsHdHbr
++  );
++  // Turning passthrough on asks first: a format the receiver doesn't decode plays as loud static.
++  const confirmBitstream = useConfirmationDialog({
++    title: tvText('bitstream.warningTitle'),
++    description: tvText('bitstream.warning'),
++    actionText: tvText('bitstream.warningConfirm'),
++    name: 'bitstream-warning',
++    onConfirm: () => setBitstream(true),
++  });
++  // Opened from code, with no trigger, so Cancel gives focus back to the switch.
++  const restoreBitstreamFocus = useRestoreFocus(confirmBitstream.isOpen);
+   const info = useShellInfo();
+   const layer = useSettingsLayer();
+   // An Apple TV copies Dolby Digital (Plus) and decodes the rest, whatever is asked.
+@@ -152,8 +173,13 @@ function OutputCard() {
+   const objectText = objectAudioText();
+   const passing = !tvos && passthrough !== 'off';
+   const channelsAuto = audioChannels === 'auto';
+-  // Object audio wins where both are stored on (another device's choice, an older build): the app does too.
+-  const passthroughOn = bitstream && !objectAudio;
++  const passthroughOn = bitstream;
++  // DTS-HD goes whole only with DTS on too, as the format list sends it (`formatList`).
++  const dtsHdOn = bitstreamFormats.dts && bitstreamFormats['dts-hd'];
++  // Object audio renders what passthrough doesn't send: with TrueHD and DTS both sent (DTS takes DTS:X as its
++  // core, or whole with DTS-HD), nothing is left for it.
++  const allPassedThrough =
++    passthroughOn && bitstreamFormats.truehd && bitstreamFormats.dts;
+   return (
+     <SettingsCard name="output" title={t`Output`} holds="device">
+       {!android && !layer && <AudioDeviceSelect />}
+@@ -174,11 +200,57 @@ function OutputCard() {
+           label={tvText('bitstream.label')}
+           help={tvHelp(tvText('bitstream.help'), [
+             [!channelsAuto, 'tvOutput.needsAutomatic'],
+-            [objectAudio, 'bitstream.objectAudioOn'],
+           ])}
+           value={passthroughOn}
+-          disabled={!channelsAuto || objectAudio}
+-          onValueChange={setBitstream}
++          disabled={!channelsAuto}
++          onValueChange={(on) =>
++            on ? confirmBitstream.open() : setBitstream(false)
++          }
++        />
++      )}
++      {tvos && (
++        <ConfirmationDialog
++          {...confirmBitstream}
++          onCloseAutoFocus={restoreBitstreamFocus}
++        />
++      )}
++      {/* Under the switch: which formats go whole, then how DTS-HD goes. Greyed out with it off. */}
++      {tvos && (
++        <Combobox
++          multiple
++          label={t`Formats`}
++          help={tvHelp(tvText('bitstream.formatsHelp'), [
++            [!passthroughOn, 'bitstream.off'],
++          ])}
++          placeholder={t`None`}
++          emptyMessage={t`Nothing matches.`}
++          options={PASSTHROUGH_FORMATS.map((f) => ({
++            value: f,
++            label: FORMAT_LABELS[f],
++            textValue: FORMAT_LABELS[f],
++          }))}
++          value={PASSTHROUGH_FORMATS.filter((f) => bitstreamFormats[f])}
++          disabled={!passthroughOn}
++          onValueChange={(on) =>
++            setBitstreamFormats(
++              Object.fromEntries(
++                PASSTHROUGH_FORMATS.map((f) => [f, on.includes(f)])
++              ) as Record<PassthroughFormat, boolean>
++            )
++          }
++        />
++      )}
++      {tvos && (
++        <Switch
++          side="right"
++          label={tvText('bitstream.hbrLabel')}
++          help={tvHelp(tvText('bitstream.hbrHelp'), [
++            [!passthroughOn, 'bitstream.off'],
++            [!dtsHdOn, 'bitstream.hbrNeedsDtsHd'],
++          ])}
++          value={dtsHdHbr}
++          disabled={!passthroughOn || !dtsHdOn}
++          onValueChange={setDtsHdHbr}
+         />
+       )}
+       {tvos ? null : android ? (
+@@ -230,8 +302,8 @@ function OutputCard() {
+         />
+       )}
+       {/*
+-       * Object audio decodes what bitstream passthrough would send as it is, so only one can be on: each is
+-       * greyed out while the other is on, and both while Channels isn't Automatic. Their stored values stay.
++       * Object audio renders the formats bitstream passthrough doesn't send, so both can be on. It's greyed out
++       * when passthrough sends TrueHD and DTS both, and both are while Channels isn't Automatic. Stored values stay.
+        */}
+       {tvos && (
+         <Switch
+@@ -239,10 +311,11 @@ function OutputCard() {
+           label={objectText.label}
+           help={tvHelp(objectText.help, [
+             [!channelsAuto, 'tvOutput.needsAutomatic'],
+-            [passthroughOn, 'objectAudio.bitstreamOn'],
++            [allPassedThrough, 'objectAudio.allPassedThrough'],
++            [passthroughOn, 'objectAudio.notPassedThrough'],
+           ])}
+           value={objectAudio}
+-          disabled={!channelsAuto || passthroughOn}
++          disabled={!channelsAuto || allPassedThrough}
+           onValueChange={setObjectAudio}
+         />
+       )}
+@@ -251,10 +324,10 @@ function OutputCard() {
+           label={objectText.layoutLabel}
+           help={tvHelp(objectText.layoutHelp, [
+             [!channelsAuto, 'tvOutput.needsAutomatic'],
+-            [passthroughOn, 'objectAudio.bitstreamOn'],
+-            [channelsAuto && !passthroughOn && !objectAudio, 'objectAudio.off'],
++            [allPassedThrough, 'objectAudio.allPassedThrough'],
++            [!objectAudio, 'objectAudio.off'],
+           ])}
+-          disabled={!channelsAuto || !objectAudio}
++          disabled={!channelsAuto || !objectAudio || allPassedThrough}
+           options={OBJECT_AUDIO_LAYOUTS.map((l) => ({
+             value: l,
+             label: objectText.layouts[l],
+@@ -314,19 +387,11 @@ function SoundCard() {
+   const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
+   const [delay, setDelay] = useSetting(settings.audio.delayMs);
+   const delayLabel = audioDelayLabel(delay);
+-  // On an Apple TV with bitstream passthrough on, either one decodes the sound instead of skipping
+-  // what's passed through, so their help says that in place of upstream's last sentence.
+-  const [bitstream] = useSetting(settings.audio.bitstreamPassthrough);
+-  const tvBitstream = appleTv() && bitstream;
+   return (
+     <SettingsCard name="sound" title={t`Sound`} holds="device">
+       <Select
+         label={t`Dialogue boost`}
+-        help={
+-          tvBitstream
+-            ? tvText('sound.dialogueBoostBitstream')
+-            : t`Raises the centre channel, where surround sound puts dialogue. Not for sound passed through.`
+-        }
++        help={t`Raises the centre channel, where surround sound puts dialogue. Not for sound passed through.`}
+         options={DIALOGUE_BOOSTS.map((db) => ({
+           value: String(db),
+           label: dialogueLabel(db),
+@@ -337,11 +402,7 @@ function SoundCard() {
+       <Switch
+         side="right"
+         label={t`Night mode`}
+-        help={
+-          tvBitstream
+-            ? tvText('sound.nightModeBitstream')
+-            : t`Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through.`
+-        }
++        help={t`Evens out loud and quiet scenes, for listening at a low volume. Not for sound passed through.`}
+         value={nightMode}
+         onValueChange={setNightMode}
+       />
+diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
+index f1e7c47..be218b3 100644
+--- a/packages/web/src/lib/hosts/shell/player.ts
++++ b/packages/web/src/lib/hosts/shell/player.ts
+@@ -43,7 +43,7 @@ import {
+   type ShellMessage,
+ } from './bridge';
+ import { exoStats } from './exo-stats';
+-import { passthroughFormats } from './sound';
++import { formatList, passthroughFormats } from './sound';
+ 
+ const statsPages = (): Track[] => [
+   { id: '1', label: t`Playback` },
+@@ -615,9 +615,11 @@ export function playerSettings() {
+     ...(appleTv() && {
+       objectAudio: audio.objectAudio.read(),
+       objectAudioLayout: audio.objectAudioLayout.read(),
+-      // Never with object audio, which the page already keeps apart; the app checks again.
+-      bitstreamPassthrough:
+-        audio.bitstreamPassthrough.read() && !audio.objectAudio.read(),
++      // With object audio too: passthrough sends its formats, object audio renders the rest.
++      bitstreamPassthrough: audio.bitstreamPassthrough.read(),
++      // The formats it sends whole, as mpv names them, and DTS-HD over eight channels.
++      bitstreamFormats: formatList(audio.bitstreamFormats.read()),
++      bitstreamDtsHdHbr: audio.bitstreamDtsHdHbr.read(),
+       upscalingAnime: upscalingAnime(),
+       // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
+       dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
+diff --git a/packages/web/src/lib/hosts/shell/sound.ts b/packages/web/src/lib/hosts/shell/sound.ts
+index 6554f15..a08d3af 100644
+--- a/packages/web/src/lib/hosts/shell/sound.ts
++++ b/packages/web/src/lib/hosts/shell/sound.ts
+@@ -1,7 +1,7 @@
+ import { settings, type PassthroughFormat } from '@/lib/settings';
+ 
+ /** The formats left on, as mpv names them; `dts-hd` passes DTS's core too. */
+-function formatList(formats: Record<PassthroughFormat, boolean>): string[] {
++export function formatList(formats: Record<PassthroughFormat, boolean>): string[] {
+   return [
+     formats.ac3 && 'ac3',
+     formats.eac3 && 'eac3',
+diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
+index a20939e..478b846 100644
+--- a/packages/web/src/lib/hosts/shell/tvos-text.ts
++++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
+@@ -25,7 +25,17 @@ const TEXT = {
+     "objectAudio.layoutHelp": "The layout object audio is rendered for. Your receiver or soundbar fits it to the speakers it has, so choose 9.1.6 only for a system with wide and middle height speakers.",
+     "objectAudio.layout714": "7.1.4, or fewer speakers",
+     "bitstream.label": "(Experimental) Bitstream passthrough",
+-    "bitstream.help": "Sends Dolby and DTS audio to your receiver or soundbar undecoded. TrueHD plays as PCM instead, and DTS-HD sends only its DTS core. Requires Continuous Audio Connection, Enhance Dialogue and Reduce Loud Sounds to be turned off in the Apple TV's audio settings.",
++    "bitstream.help": "Sends audio to your receiver or soundbar undecoded. Requires Continuous Audio Connection, Enhance Dialogue, and Reduce Loud Sounds to be turned off in the Apple TV's audio settings. For best results, plug the Apple TV directly into your receiver or soundbar. Dialogue boost and night mode decode the sound while they're on.",
++    "bitstream.formatsHelp": "Only the ones your receiver or soundbar decodes; the rest is decoded here. DTS-HD needs DTS too. TrueHD and DTS-HD lock only on some receivers and soundbars, and play as static on others.",
++    "bitstream.hbrLabel": "DTS-HD over eight channels",
++    "bitstream.hbrHelp": "Sends DTS-HD whole, as eight channels at 192 kHz, the way TrueHD is sent. Off, it goes over two channels, and a frame that doesn't fit goes as its DTS core. Some receivers play it as static.",
++    "bitstream.off": "Needs Bitstream passthrough on.",
++    "bitstream.hbrNeedsDtsHd": "Needs DTS and DTS-HD in Formats.",
++    "bitstream.warningTitle": "Enable bitstream passthrough?",
++    "bitstream.warning": "Bitstream passthrough sends audio directly to your receiver or soundbar over HDMI. If your receiver or soundbar doesn't decode a specific format, it will play as loud static. Turn your volume down before enabling, and turn off passthrough for any format that plays as loud static.",
++    "bitstream.warningConfirm": "Turn on",
++    "objectAudio.allPassedThrough": "Bitstream passthrough already sends TrueHD and DTS.",
++    "objectAudio.notPassedThrough": "With Bitstream passthrough on, it renders only the formats not picked in Formats.",
+     "tvOutput.needsAutomatic": "Needs Channels on Automatic.",
+     "bitstream.objectAudioOn": "Turn object audio off to use it.",
+     "objectAudio.bitstreamOn": "Turn Bitstream passthrough off to use it.",
+diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
+index 2c84997..16aa44f 100644
+--- a/packages/web/src/lib/settings/index.ts
++++ b/packages/web/src/lib/settings/index.ts
+@@ -471,6 +471,15 @@ const gesture = record(GESTURES, (name) =>
+   device<boolean>(`aiostreams-web-controls-gesture-${name}`, true)
+ );
+ 
++/**
++ * The formats the Apple TV app's bitstream passthrough sends whole (AIOStreamsTVOS), apart from the other
++ * apps' passthrough formats. All on at first; turning passthrough on warns that a format the receiver
++ * doesn't decode plays as static.
++ */
++const bitstreamFormat = record(PASSTHROUGH_FORMATS, (format) =>
++  device<boolean>(`aiostreams-web-audio-bitstream-${format}`, true)
++);
++
+ const passthroughFormat = record(PASSTHROUGH_FORMATS, (format) =>
+   device<boolean>(
+     `aiostreams-web-audio-passthrough-${format}`,
+@@ -986,12 +995,22 @@ export const settings = {
+     ),
+     /**
+      * The Apple TV app sends AC-3, E-AC-3, DTS, TrueHD and DTS-HD to an HDMI receiver undecoded (AetherEngine's experimental
+-     * bitstream passthrough). Never on with `objectAudio`: turning either on turns the other off.
++     * bitstream passthrough), for the formats in `bitstreamFormats`. `objectAudio` renders the rest.
+      */
+     bitstreamPassthrough: device<boolean>(
+       'aiostreams-web-audio-bitstream-passthrough',
+       false
+     ),
++    bitstreamFormat,
++    bitstreamFormats: group(bitstreamFormat),
++    /**
++     * DTS-HD over eight channels at 192 kHz (HDMI high bit rate) in place of two (AIOStreamsTVOS). On by
++     * default, as two channels can't carry a DTS-HD peak.
++     */
++    bitstreamDtsHdHbr: device<boolean>(
++      'aiostreams-web-audio-bitstream-dtshd-hbr',
++      true
++    ),
+   },
+   subtitle: {
+     ...subtitleLook,

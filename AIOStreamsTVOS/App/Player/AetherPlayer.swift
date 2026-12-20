@@ -653,21 +653,21 @@ final class AetherPlayer {
         if settings.objectAudio && settings.audioChannels == "auto" {
             options.objectAudioRendering = .render(settings.objectAudioLayout)
         }
-        // The page's (Experimental) Bitstream passthrough switch (patches/web/0165), off by default and never on with
-        // Object audio: the engine wraps AC-3, E-AC-3 (Atmos included) and DTS (DTS-HD as its core) into IEC 61937
-        // bursts inside PCM, so the receiver decodes them and shows their format. It takes the
+        // The page's (Experimental) Bitstream passthrough switch (patches/web/0165), off by default. With Object audio
+        // on too, the engine decides per track: a codec in the set goes whole, any other gets its objects rendered.
+        // The engine wraps each frame into IEC 61937 bursts inside PCM, so the receiver decodes it and shows its format. It takes the
         // engine's FFmpeg host, also under a picture. The engine itself decodes as before off HDMI, on live, at a
         // speed other than 1, with Continuous Audio Connection on, and with audio shaping (dialogue boost, night
         // mode), and keeps the renderer at full volume while it sends bursts. Not for a trailer, which plays muted in
         // a box and would move the TV's receiver onto a format change for it. Only with Audio channels on Automatic,
         // as Object audio: a channel limit is shaping, which decodes anyway.
-        // Test build (AE#1302): every codec goes whole, TrueHD and DTS-HD included, as eight channels at 192 kHz through
-        // Remote IO. Engine 7.84+ (upstream d5fdf7ae) plays that route in the default session mode and names the HDMI
-        // output as the media clock (Remote IO property 2024), which is what got TrueHD and DTS-HD to lock on a Samsung
-        // HW-Q990F on the first play after a restart. Before that, the eight channels reached the bar as "Multichannel
-        // PCM" with no sound. A Denon took no eight-channel burst at all, and a Sonos decodes no DTS-HD, so `main`
-        // should keep these two behind their own switch.
-        options.audioBitstreamPassthroughCodecs = asksPassthrough(request) ? Set(BitstreamCodec.allCases) : []
+        // The page's Formats under it (patches/web/0167) pick the codecs that go whole. TrueHD and DTS-HD go as eight
+        // channels at 192 kHz through Remote IO, which locks on some receivers (a Samsung HW-Q990F) and plays as static
+        // on others (two Denons, AE#1302); the page warns of that as the switch is turned on. DTS-HD goes in stereo, a frame that
+        // doesn't fit as its core, unless the page's DTS-HD over eight channels is on.
+        let passthrough = asksPassthrough(request)
+        options.audioBitstreamPassthroughCodecs = passthrough ? Self.bitstreamCodecs(settings.bitstreamFormats) : []
+        options.audioBitstreamDTSHDHighBitRate = passthrough && settings.bitstreamDtsHdHbr
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:
@@ -2373,7 +2373,22 @@ final class AetherPlayer {
     /// The load asks the engine for bitstream passthrough (`options`): the page's switch, never with Object
     /// audio, with Audio channels on Automatic, and not for a trailer.
     private func asksPassthrough(_ request: LoadRequest) -> Bool {
-        settings.bitstreamPassthrough && !settings.objectAudio && settings.audioChannels == "auto" && !request.isTrailer
+        settings.bitstreamPassthrough && !settings.bitstreamFormats.isEmpty
+            && settings.audioChannels == "auto" && !request.isTrailer
+    }
+
+    /// The engine's codecs for the page's formats, in mpv's names: `dts-hd` is DTS-HD with its DTS core.
+    static func bitstreamCodecs(_ formats: [String]) -> Set<BitstreamCodec> {
+        Set(formats.flatMap { format -> [BitstreamCodec] in
+            switch format {
+            case "ac3": return [.ac3]
+            case "eac3": return [.eac3]
+            case "dts": return [.dts]
+            case "dts-hd": return [.dts, .dtsHD]
+            case "truehd": return [.trueHD]
+            default: return []
+            }
+        })
     }
 
     /// The current load asked for bitstream passthrough (`asksPassthrough`), set as it starts.
@@ -2908,11 +2923,11 @@ final class AetherPlayer {
     }
 
     /// The receiver gets the Dolby bitstream itself: what the page shows as passthrough. With bitstream
-    /// passthrough asked, DTS (DTS-HD as its core) reaches it as bursts too, which the engine reports as stream copies.
+    /// passthrough asked, DTS, DTS-HD and TrueHD reach it as bursts too, which the engine reports as stream copies.
     var bitstreaming: Bool {
         guard engine.audioDelivery == .streamCopy else { return false }
         let codec = activeAudio?.codec.lowercased() ?? ""
-        return ["ac3", "eac3"].contains(codec) || (loadedPassthrough && ["dca", "dts"].contains(codec))
+        return ["ac3", "eac3"].contains(codec) || (loadedPassthrough && ["dca", "dts", "truehd", "mlp"].contains(codec))
     }
 
     private func reportPassthrough() {
