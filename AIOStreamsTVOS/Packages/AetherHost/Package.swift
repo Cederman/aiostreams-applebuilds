@@ -69,7 +69,7 @@ let package = Package(
         .library(name: "AetherHost", targets: ["AetherHost"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "a51c061a6333d45645f256dc04cdb5f247d40b43",
+        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "cec5091ead1357aa1194822c7d145302b3d1db02",
                  traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves"]),
     ],
     targets: [
