@@ -227,6 +227,10 @@ final class PlayerChannel {
     private var attemptReached: Double = 0
     /// A catch-up read straight through: a minute ahead (`LoadOptions.forwardBufferSegments`), as on the Apple TV.
     private static let catchUpWindowSegments = 15
+    /// Any other video: three minutes ahead, in 4 s segments, on disk. The engine's own default is about 40 s,
+    /// a few hundred MB of a remux, which one slow stretch of the source uses up. Three minutes of an
+    /// 80 Mbit/s remux is about 1.8 GB, inside the engine's 2 GiB cap and its quarter of the free space.
+    private static let windowSegments = 45
     /// Tries at one place the panel answered with an error status before the minute is skipped.
     private static let catchUpStatusTries = 2
     /// Tries at one place the panel refused (401, 403, a metered 429) before the failure goes to the page: a
@@ -1129,6 +1133,9 @@ final class PlayerChannel {
                 }
             }
         }
+        // Three minutes ahead on disk for a video, read by the native route's segment cache and the software
+        // player's packet cache alike. Live can't be read ahead of the broadcast, so it keeps the engine's window.
+        if !options.isLive { options.forwardBufferSegments = Self.windowSegments }
         if sequential {
             options.sequentialOrigin = true
             // A catch-up read straight through keeps a minute ahead: the engine reports a break as the read fails,
