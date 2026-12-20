@@ -653,22 +653,21 @@ final class AetherPlayer {
         if settings.objectAudio && settings.audioChannels == "auto" {
             options.objectAudioRendering = .render(settings.objectAudioLayout)
         }
-        // The page's (Experimental) Bitstream passthrough switch (patches/web/0165), off by default and never on with
-        // Object audio: the engine wraps AC-3, E-AC-3 (Atmos included) and DTS (DTS-HD as its core) into IEC 61937
-        // bursts inside PCM, so the receiver decodes them and shows their format. It takes the
+        // The page's (Experimental) Bitstream passthrough switch (patches/web/0165), off by default. With Object audio
+        // on too, the engine decides per track: a codec in the set goes whole, any other gets its objects rendered.
+        // The engine wraps each frame into IEC 61937 bursts inside PCM, so the receiver decodes it and shows its format. It takes the
         // engine's FFmpeg host, also under a picture. The engine itself decodes as before off HDMI, on live, at a
         // speed other than 1, with Continuous Audio Connection on, and with audio shaping (dialogue boost, night
         // mode), and keeps the renderer at full volume while it sends bursts. Not for a trailer, which plays muted in
         // a box and would move the TV's receiver onto a format change for it. Only with Audio channels on Automatic,
         // as Object audio: a channel limit is shaping, which decodes anyway.
-        options.audioBitstreamPassthrough = asksPassthrough(request)
-        // The engine's lossless option (`audioBitstreamPassthroughLossless`: TrueHD as Dolby MAT over eight channels at
-        // 192 kHz, DTS-HD whole) stays off, so TrueHD decodes as before and DTS-HD goes as its core. Tried on a Samsung
-        // soundbar on the Apple TV's own HDMI: the eight channels reached it as "Multichannel PCM" with no sound, and
-        // DTS-HD as its core anyway. tvOS's audio server runs the sample-buffer renderer's queue through its mixer
-        // and a time-stretcher at rate 1, which a player writing the same eight channels through Remote IO avoids.
-        // A Denon receiver on the Apple TV's own HDMI showed the same for TrueHD (AetherEngine#1302), and two Sonos
-        // soundbars behind a TV stayed silent on DTS-HD bursts.
+        // The page's Formats under it (patches/web/0165) pick the codecs that go whole. TrueHD and DTS-HD go as eight
+        // channels at 192 kHz through Remote IO, which locks on some receivers (a Samsung HW-Q990F) and plays as static
+        // on others (two Denons, AE#1302); the page warns of that as the switch is turned on. DTS-HD goes in stereo, a frame that
+        // doesn't fit as its core, unless the page's DTS-HD over eight channels is on.
+        let passthrough = asksPassthrough(request)
+        options.audioBitstreamPassthroughCodecs = passthrough ? Self.bitstreamCodecs(settings.bitstreamFormats) : []
+        options.audioBitstreamDTSHDHighBitRate = passthrough && settings.bitstreamDtsHdHbr
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:
@@ -787,6 +786,11 @@ final class AetherPlayer {
         // pictures. Not in picture in picture, while paused, seeking or buffering, nor on AirPlay; it needs
         // `pictureInPictureActive` set from the window's start to its end or failure (`setPictureInPicture`).
         options.nativeVideoFrameRecovery = true
+        // The page's Software player cache (patches/web/0168): the engine's software player keeps its packets in
+        // purgeable memory on tvOS (96 MB ahead, up to 128 MB played) unless it's set to disk, which holds more but
+        // whose writes measured stalling the demuxer during a fast download. Native playback keeps its segments on
+        // disk either way. Read at each load.
+        options.softwarePacketCacheStorage = settings.softwarePacketCache
         return options
     }
 
@@ -2374,7 +2378,22 @@ final class AetherPlayer {
     /// The load asks the engine for bitstream passthrough (`options`): the page's switch, never with Object
     /// audio, with Audio channels on Automatic, and not for a trailer.
     private func asksPassthrough(_ request: LoadRequest) -> Bool {
-        settings.bitstreamPassthrough && !settings.objectAudio && settings.audioChannels == "auto" && !request.isTrailer
+        settings.bitstreamPassthrough && !settings.bitstreamFormats.isEmpty
+            && settings.audioChannels == "auto" && !request.isTrailer
+    }
+
+    /// The engine's codecs for the page's formats, in mpv's names: `dts-hd` is DTS-HD with its DTS core.
+    static func bitstreamCodecs(_ formats: [String]) -> Set<BitstreamCodec> {
+        Set(formats.flatMap { format -> [BitstreamCodec] in
+            switch format {
+            case "ac3": return [.ac3]
+            case "eac3": return [.eac3]
+            case "dts": return [.dts]
+            case "dts-hd": return [.dts, .dtsHD]
+            case "truehd": return [.trueHD]
+            default: return []
+            }
+        })
     }
 
     /// The current load asked for bitstream passthrough (`asksPassthrough`), set as it starts.
@@ -2909,11 +2928,11 @@ final class AetherPlayer {
     }
 
     /// The receiver gets the Dolby bitstream itself: what the page shows as passthrough. With bitstream
-    /// passthrough asked, DTS (DTS-HD as its core) reaches it as bursts too, which the engine reports as stream copies.
+    /// passthrough asked, DTS, DTS-HD and TrueHD reach it as bursts too, which the engine reports as stream copies.
     var bitstreaming: Bool {
         guard engine.audioDelivery == .streamCopy else { return false }
         let codec = activeAudio?.codec.lowercased() ?? ""
-        return ["ac3", "eac3"].contains(codec) || (loadedPassthrough && ["dca", "dts"].contains(codec))
+        return ["ac3", "eac3"].contains(codec) || (loadedPassthrough && ["dca", "dts", "truehd", "mlp"].contains(codec))
     }
 
     private func reportPassthrough() {

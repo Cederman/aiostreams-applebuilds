@@ -1,0 +1,772 @@
+diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
+index f36f944..3c1b31d 100644
+--- a/packages/web/src/app/settings/audio.tsx
++++ b/packages/web/src/app/settings/audio.tsx
+@@ -2,12 +2,17 @@ import { t } from '@lingui/core/macro';
+ import { Select } from '@aiostreams/ui/select';
+ import { Combobox } from '@aiostreams/ui/combobox';
+ import { Switch } from '@aiostreams/ui/switch';
++import {
++  ConfirmationDialog,
++  useConfirmationDialog,
++} from '@aiostreams/ui/shared/confirmation-dialog';
+ import { Slider } from '@aiostreams/ui/slider';
+ import { currentHost } from '@/lib/hosts';
+ import { useShellInfo, shellHost } from '@/lib/hosts/shell';
+ import { appleTv } from '@/lib/hosts/shell/bridge';
+ import { useAudioDevices } from '@/lib/hosts/shell/desktop';
+-import { tvText } from '@/lib/hosts/shell/tvos-text';
++import { useRestoreFocus } from '@/lib/input';
++import { tvText, type TvTextKey } from '@/lib/hosts/shell/tvos-text';
+ import { audioTypes, type AudioType } from '@/lib/playback/audio-tracks';
+ import {
+   audioLanguages,
+@@ -142,12 +147,39 @@ function OutputCard() {
+   const [objectLayout, setObjectLayout] = useSetting(
+     settings.audio.objectAudioLayout
+   );
++  const [bitstream, setBitstream] = useSetting(
++    settings.audio.bitstreamPassthrough
++  );
++  const [bitstreamFormats, setBitstreamFormats] = useSetting(
++    settings.audio.bitstreamFormats
++  );
++  const [dtsHdHbr, setDtsHdHbr] = useSetting(
++    settings.audio.bitstreamDtsHdHbr
++  );
++  // Turning passthrough on asks first: a format the receiver doesn't decode plays as loud static.
++  const confirmBitstream = useConfirmationDialog({
++    title: tvText('bitstream.warningTitle'),
++    description: tvText('bitstream.warning'),
++    actionText: tvText('bitstream.warningConfirm'),
++    name: 'bitstream-warning',
++    onConfirm: () => setBitstream(true),
++  });
++  // Opened from code, with no trigger, so Cancel gives focus back to the switch.
++  const restoreBitstreamFocus = useRestoreFocus(confirmBitstream.isOpen);
+   const info = useShellInfo();
+   const layer = useSettingsLayer();
+   // An Apple TV copies Dolby Digital (Plus) and decodes the rest, whatever is asked.
+   const tvos = appleTv();
+   const objectText = objectAudioText();
+   const passing = !tvos && passthrough !== 'off';
++  const channelsAuto = audioChannels === 'auto';
++  const passthroughOn = bitstream;
++  // DTS-HD goes whole only with DTS on too, as the format list sends it (`formatList`).
++  const dtsHdOn = bitstreamFormats.dts && bitstreamFormats['dts-hd'];
++  // Object audio renders what passthrough doesn't send: with TrueHD and DTS both sent (DTS takes DTS:X as its
++  // core, or whole with DTS-HD), nothing is left for it.
++  const allPassedThrough =
++    passthroughOn && bitstreamFormats.truehd && bitstreamFormats.dts;
+   return (
+     <SettingsCard name="output" title={t`Output`} holds="device">
+       {!android && !layer && <AudioDeviceSelect />}
+@@ -161,6 +193,66 @@ function OutputCard() {
+         value={audioChannels}
+         onValueChange={(v) => setAudioChannels(v as AudioChannels)}
+       />
++      {/* Right under Channels, which it needs on Automatic: what the system takes, then how it's sent. */}
++      {tvos && (
++        <Switch
++          side="right"
++          label={tvText('bitstream.label')}
++          help={tvHelp(tvText('bitstream.help'), [
++            [!channelsAuto, 'tvOutput.needsAutomatic'],
++          ])}
++          value={passthroughOn}
++          disabled={!channelsAuto}
++          onValueChange={(on) =>
++            on ? confirmBitstream.open() : setBitstream(false)
++          }
++        />
++      )}
++      {tvos && (
++        <ConfirmationDialog
++          {...confirmBitstream}
++          onCloseAutoFocus={restoreBitstreamFocus}
++        />
++      )}
++      {/* Under the switch: which formats go whole, then how DTS-HD goes. Greyed out with it off. */}
++      {tvos && (
++        <Combobox
++          multiple
++          label={t`Formats`}
++          help={tvHelp(tvText('bitstream.formatsHelp'), [
++            [!passthroughOn, 'bitstream.off'],
++          ])}
++          placeholder={t`None`}
++          emptyMessage={t`Nothing matches.`}
++          options={PASSTHROUGH_FORMATS.map((f) => ({
++            value: f,
++            label: FORMAT_LABELS[f],
++            textValue: FORMAT_LABELS[f],
++          }))}
++          value={PASSTHROUGH_FORMATS.filter((f) => bitstreamFormats[f])}
++          disabled={!passthroughOn}
++          onValueChange={(on) =>
++            setBitstreamFormats(
++              Object.fromEntries(
++                PASSTHROUGH_FORMATS.map((f) => [f, on.includes(f)])
++              ) as Record<PassthroughFormat, boolean>
++            )
++          }
++        />
++      )}
++      {tvos && (
++        <Switch
++          side="right"
++          label={tvText('bitstream.hbrLabel')}
++          help={tvHelp(tvText('bitstream.hbrHelp'), [
++            [!passthroughOn, 'bitstream.off'],
++            [!dtsHdOn, 'bitstream.hbrNeedsDtsHd'],
++          ])}
++          value={dtsHdHbr}
++          disabled={!passthroughOn || !dtsHdOn}
++          onValueChange={setDtsHdHbr}
++        />
++      )}
+       {tvos ? null : android ? (
+         <Select
+           label={t`Pass surround audio through`}
+@@ -209,19 +301,33 @@ function OutputCard() {
+           onValueChange={setAc3Encode}
+         />
+       )}
+-      {tvos && audioChannels === 'auto' && (
++      {/*
++       * Object audio renders the formats bitstream passthrough doesn't send, so both can be on. It's greyed out
++       * when passthrough sends TrueHD and DTS both, and both are while Channels isn't Automatic. Stored values stay.
++       */}
++      {tvos && (
+         <Switch
+           side="right"
+           label={objectText.label}
+-          help={objectText.help}
++          help={tvHelp(objectText.help, [
++            [!channelsAuto, 'tvOutput.needsAutomatic'],
++            [allPassedThrough, 'objectAudio.allPassedThrough'],
++            [passthroughOn, 'objectAudio.notPassedThrough'],
++          ])}
+           value={objectAudio}
++          disabled={!channelsAuto || allPassedThrough}
+           onValueChange={setObjectAudio}
+         />
+       )}
+-      {tvos && audioChannels === 'auto' && objectAudio && (
++      {tvos && (
+         <Select
+           label={objectText.layoutLabel}
+-          help={objectText.layoutHelp}
++          help={tvHelp(objectText.layoutHelp, [
++            [!channelsAuto, 'tvOutput.needsAutomatic'],
++            [allPassedThrough, 'objectAudio.allPassedThrough'],
++            [!objectAudio, 'objectAudio.off'],
++          ])}
++          disabled={!channelsAuto || !objectAudio || allPassedThrough}
+           options={OBJECT_AUDIO_LAYOUTS.map((l) => ({
+             value: l,
+             label: objectText.layouts[l],
+@@ -234,6 +340,12 @@ function OutputCard() {
+   );
+ }
+ 
++/** A setting's help, with the first note whose condition holds saying why it's greyed out. */
++function tvHelp(help: string, notes: [boolean, TvTextKey][]) {
++  const note = notes.find(([holds]) => holds);
++  return note ? `${help} ${tvText(note[1])}` : help;
++}
++
+ /*
+  * The Apple TV app's object audio switch (`settings.audio.objectAudio`), in the app's own catalog
+  * (`tvText`), read as the card draws so it follows the language.
+diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
+index 7fb8de5..be218b3 100644
+--- a/packages/web/src/lib/hosts/shell/player.ts
++++ b/packages/web/src/lib/hosts/shell/player.ts
+@@ -43,7 +43,7 @@ import {
+   type ShellMessage,
+ } from './bridge';
+ import { exoStats } from './exo-stats';
+-import { passthroughFormats } from './sound';
++import { formatList, passthroughFormats } from './sound';
+ 
+ const statsPages = (): Track[] => [
+   { id: '1', label: t`Playback` },
+@@ -615,6 +615,11 @@ export function playerSettings() {
+     ...(appleTv() && {
+       objectAudio: audio.objectAudio.read(),
+       objectAudioLayout: audio.objectAudioLayout.read(),
++      // With object audio too: passthrough sends its formats, object audio renders the rest.
++      bitstreamPassthrough: audio.bitstreamPassthrough.read(),
++      // The formats it sends whole, as mpv names them, and DTS-HD over eight channels.
++      bitstreamFormats: formatList(audio.bitstreamFormats.read()),
++      bitstreamDtsHdHbr: audio.bitstreamDtsHdHbr.read(),
+       upscalingAnime: upscalingAnime(),
+       // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
+       dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
+diff --git a/packages/web/src/lib/hosts/shell/sound.ts b/packages/web/src/lib/hosts/shell/sound.ts
+index 6554f15..a08d3af 100644
+--- a/packages/web/src/lib/hosts/shell/sound.ts
++++ b/packages/web/src/lib/hosts/shell/sound.ts
+@@ -1,7 +1,7 @@
+ import { settings, type PassthroughFormat } from '@/lib/settings';
+ 
+ /** The formats left on, as mpv names them; `dts-hd` passes DTS's core too. */
+-function formatList(formats: Record<PassthroughFormat, boolean>): string[] {
++export function formatList(formats: Record<PassthroughFormat, boolean>): string[] {
+   return [
+     formats.ac3 && 'ac3',
+     formats.eac3 && 'eac3',
+diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
+index 686e45a..3a37d13 100644
+--- a/packages/web/src/lib/hosts/shell/tvos-text.ts
++++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
+@@ -24,6 +24,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Speakers",
+     "objectAudio.layoutHelp": "The layout object audio is rendered for. Your receiver or soundbar fits it to the speakers it has, so choose 9.1.6 only for a system with wide and middle height speakers.",
+     "objectAudio.layout714": "7.1.4, or fewer speakers",
++    "bitstream.label": "(Experimental) Bitstream passthrough",
++    "bitstream.help": "Sends audio to your receiver or soundbar undecoded. Requires Continuous Audio Connection, Enhance Dialogue, and Reduce Loud Sounds to be turned off in the Apple TV's audio settings. For best results, plug the Apple TV directly into your receiver or soundbar. Dialogue boost and night mode decode the sound while they're on.",
++    "bitstream.formatsHelp": "Only the ones your receiver or soundbar decodes; the rest is decoded here. DTS-HD needs DTS too. TrueHD and DTS-HD lock only on some receivers and soundbars, and play as static on others.",
++    "bitstream.hbrLabel": "DTS-HD over eight channels",
++    "bitstream.hbrHelp": "Sends DTS-HD whole, as eight channels at 192 kHz, the way TrueHD is sent. Off, it goes over two channels, and a frame that doesn't fit goes as its DTS core. Some receivers play it as static.",
++    "bitstream.off": "Needs Bitstream passthrough on.",
++    "bitstream.hbrNeedsDtsHd": "Needs DTS and DTS-HD in Formats.",
++    "bitstream.warningTitle": "Enable bitstream passthrough?",
++    "bitstream.warning": "Bitstream passthrough sends audio directly to your receiver or soundbar over HDMI. If your receiver or soundbar doesn't decode a specific format, it will play as loud static. Turn your volume down before enabling, and turn off passthrough for any format that plays as loud static.",
++    "bitstream.warningConfirm": "Turn on",
++    "objectAudio.allPassedThrough": "Bitstream passthrough already sends TrueHD and DTS.",
++    "objectAudio.notPassedThrough": "With Bitstream passthrough on, it renders only the formats not picked in Formats.",
++    "tvOutput.needsAutomatic": "Needs Channels on Automatic.",
++    "objectAudio.off": "Turn object audio on to choose.",
+     "subtitles.styledHelp": "Styled subtitles, common in anime, keep their own fonts, colours and placement unless this is on, which gives their dialogue your style, while signs and songs keep their look. Blu-ray and DVD subtitles keep their look, at the size chosen above.",
+     "upscaling.animeHelp": "Upscales anime up to 1080p to the screen as it plays, with Anime4K's line-art networks, for sharper lines in older and lower-resolution shows. It applies to titles marked as anime, and needs tvOS 26 or later. HDR and Dolby Vision videos, videos about as large as the screen, and live channels stay as they are. Turns itself off for a video the Apple TV can't keep up with. Switching it during a video reopens the video where it is.",
+     "upscaling.otherLabel": "Upscale other video",
+@@ -68,6 +82,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "مكبرات الصوت",
+     "objectAudio.layoutHelp": "التوزيع الذي يُعرض عليه الصوت القائم على الكائنات. يكيّفه جهاز الاستقبال أو مكبر الصوت الشريطي مع مكبرات الصوت المتوفرة لديه، لذا اختر 9.1.6 فقط إذا كان نظامك يضم مكبرات صوت علوية عريضة وأوسطية.",
+     "objectAudio.layout714": "7.1.4 أو مكبرات صوت أقل",
++    "bitstream.label": "(تجريبي) تمرير Bitstream",
++    "bitstream.help": "يرسل الصوت إلى جهاز الاستقبال أو مكبر الصوت الشريطي (soundbar) دون فك ترميزه. يتطلب إيقاف «اتصال الصوت المستمر» و«تحسين الحوار» و«تقليل الأصوات العالية» في إعدادات الصوت في Apple TV. للحصول على أفضل النتائج، وصّل Apple TV مباشرةً بجهاز الاستقبال أو مكبر الصوت الشريطي. يفك تعزيز الحوار والوضع الليلي ترميز الصوت أثناء تشغيلهما.",
++    "bitstream.formatsHelp": "فقط الصيغ التي يفك جهاز الاستقبال أو مكبر الصوت الشريطي ترميزها؛ ويُفك ترميز الباقي هنا. يتطلب DTS-HD اختيار DTS أيضًا. لا يعمل TrueHD وDTS-HD إلا مع بعض أجهزة الاستقبال ومكبرات الصوت الشريطية، ويُسمعان كتشويش مع غيرها.",
++    "bitstream.hbrLabel": "DTS-HD عبر ثماني قنوات",
++    "bitstream.hbrHelp": "يرسل DTS-HD كاملًا، كثماني قنوات بتردد 192 كيلوهرتز، كما يُرسل TrueHD. عند إيقافه يُرسل عبر قناتين، ويُرسل الإطار الذي لا يتسع كنواة DTS. تُشغّله بعض أجهزة الاستقبال كتشويش.",
++    "bitstream.off": "يتطلب تشغيل تمرير Bitstream.",
++    "bitstream.hbrNeedsDtsHd": "يتطلب اختيار DTS وDTS-HD في الصيغ.",
++    "bitstream.warningTitle": "تفعيل تمرير Bitstream؟",
++    "bitstream.warning": "يرسل تمرير Bitstream الصوت مباشرةً إلى جهاز الاستقبال أو مكبر الصوت الشريطي عبر HDMI. إذا لم يفك جهاز الاستقبال أو مكبر الصوت الشريطي ترميز صيغة معيّنة، فستُسمع كتشويش عالٍ. اخفض مستوى الصوت قبل التفعيل، وأوقف التمرير لأي صيغة تُسمع كتشويش عالٍ.",
++    "bitstream.warningConfirm": "تشغيل",
++    "objectAudio.allPassedThrough": "يرسل تمرير Bitstream بالفعل TrueHD وDTS.",
++    "objectAudio.notPassedThrough": "عند تشغيل تمرير Bitstream، يعرض فقط الصيغ غير المختارة في الصيغ.",
++    "tvOutput.needsAutomatic": "يتطلب ضبط القنوات على تلقائي.",
++    "objectAudio.off": "شغّل الصوت القائم على الكائنات للاختيار.",
+     "subtitles.styledHelp": "تحتفظ الترجمة المنسّقة، الشائعة في الأنمي، بخطوطها وألوانها ومواضعها ما لم يكن هذا الخيار مفعّلًا، وعندها يأخذ الحوار نمطك، بينما تحتفظ اللافتات والأغاني بمظهرها. أما ترجمة Blu-ray وDVD فتحتفظ بمظهرها بالحجم المحدد أعلاه.",
+     "upscaling.animeHelp": "يحسّن دقة الأنمي حتى 1080p لتناسب الشاشة أثناء التشغيل، بشبكات خطوط Anime4K، للحصول على خطوط أوضح في المسلسلات الأقدم والأقل دقة. يُطبَّق على العناوين المصنّفة كأنمي، ويتطلب tvOS 26 أو أحدث. تبقى فيديوهات HDR وDolby Vision، والفيديوهات التي بحجم الشاشة تقريبًا، والقنوات المباشرة كما هي. يتوقف تلقائيًا للفيديو الذي لا يستطيع Apple TV مجاراته. يؤدي تغييره أثناء الفيديو إلى إعادة فتحه من الموضع نفسه.",
+     "upscaling.otherLabel": "تحسين دقة الفيديو الآخر",
+@@ -112,6 +140,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Altaveus",
+     "objectAudio.layoutHelp": "La disposició per a la qual es renderitza l'àudio d'objectes. El teu receptor o la teva barra de so l'adapta als altaveus que té, així que tria 9.1.6 només per a un sistema amb altaveus amples i d'alçada central.",
+     "objectAudio.layout714": "7.1.4, o menys altaveus",
++    "bitstream.label": "(Experimental) Pas directe del bitstream",
++    "bitstream.help": "Envia l'àudio al receptor o a la barra de so sense descodificar. Cal desactivar la connexió d'àudio contínua, la millora del diàleg i la reducció de sons forts als ajustos d'àudio de l'Apple TV. Per obtenir els millors resultats, connecta l'Apple TV directament al receptor o a la barra de so. L'impuls de diàlegs i el mode nocturn descodifiquen el so mentre estan activats.",
++    "bitstream.formatsHelp": "Només els que descodifica el receptor o la barra de so; la resta es descodifica aquí. DTS-HD també necessita DTS. TrueHD i DTS-HD només funcionen amb alguns receptors i barres de so, i en altres sonen com a soroll estàtic.",
++    "bitstream.hbrLabel": "DTS-HD per vuit canals",
++    "bitstream.hbrHelp": "Envia DTS-HD sencer, com a vuit canals a 192 kHz, igual que s'envia TrueHD. Desactivat, va per dos canals, i un fotograma que no hi cap va com a nucli DTS. Alguns receptors el reprodueixen com a soroll estàtic.",
++    "bitstream.off": "Necessita el pas directe del bitstream activat.",
++    "bitstream.hbrNeedsDtsHd": "Necessita DTS i DTS-HD a Formats.",
++    "bitstream.warningTitle": "Vols activar el pas directe del bitstream?",
++    "bitstream.warning": "El pas directe del bitstream envia l'àudio directament al receptor o a la barra de so per HDMI. Si el receptor o la barra de so no descodifica un format concret, sonarà com a soroll estàtic fort. Abaixa el volum abans d'activar-lo i desactiva el pas directe per a qualsevol format que soni com a soroll estàtic fort.",
++    "bitstream.warningConfirm": "Activa",
++    "objectAudio.allPassedThrough": "El pas directe del bitstream ja envia TrueHD i DTS.",
++    "objectAudio.notPassedThrough": "Amb el pas directe del bitstream activat, només renderitza els formats que no s'han triat a Formats.",
++    "tvOutput.needsAutomatic": "Necessita Canals en Automàtic.",
++    "objectAudio.off": "Activa l'àudio d'objectes per triar.",
+     "subtitles.styledHelp": "Els subtítols amb estil, habituals a l'anime, conserven les seves tipografies, colors i posició, tret que això estigui activat. Llavors el diàleg adopta el teu estil, mentre que els rètols i les cançons conserven el seu aspecte. Els subtítols de Blu-ray i DVD conserven el seu aspecte, a la mida triada a dalt.",
+     "upscaling.animeHelp": "Escala l'anime fins a 1080p a la pantalla mentre es reprodueix, amb les xarxes de línies d'Anime4K, per obtenir línies més nítides en sèries més antigues i de menor resolució. S'aplica als títols marcats com a anime i necessita tvOS 26 o posterior. Els vídeos en HDR i Dolby Vision, els vídeos de la mida de la pantalla aproximadament i els canals en directe es queden tal com són. Es desactiva automàticament per a un vídeo que l'Apple TV no pot seguir. Si ho canvies durant un vídeo, el vídeo es torna a obrir pel mateix punt.",
+     "upscaling.otherLabel": "Escala la resta de vídeos",
+@@ -156,6 +198,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Lautsprecher",
+     "objectAudio.layoutHelp": "Das Layout, für das Objektaudio gerendert wird. Dein Receiver oder deine Soundbar passt es an die vorhandenen Lautsprecher an. Wähle 9.1.6 daher nur für ein System mit seitlichen und mittleren Höhenlautsprechern.",
+     "objectAudio.layout714": "7.1.4 oder weniger Lautsprecher",
++    "bitstream.label": "(Experimentell) Bitstream-Passthrough",
++    "bitstream.help": "Sendet Ton undecodiert an deinen Receiver oder deine Soundbar. Erfordert, dass die kontinuierliche Audioverbindung, „Dialog verbessern“ und „Laute Töne reduzieren“ in den Audioeinstellungen des Apple TV ausgeschaltet sind. Die besten Ergebnisse erzielst du, wenn du das Apple TV direkt an deinen Receiver oder deine Soundbar anschließt. Dialogverstärkung und Nachtmodus decodieren den Ton, solange sie aktiv sind.",
++    "bitstream.formatsHelp": "Nur die, die dein Receiver oder deine Soundbar decodiert; der Rest wird hier decodiert. DTS-HD braucht auch DTS. TrueHD und DTS-HD funktionieren nur mit manchen Receivern und Soundbars und werden auf anderen als Rauschen wiedergegeben.",
++    "bitstream.hbrLabel": "DTS-HD über acht Kanäle",
++    "bitstream.hbrHelp": "Sendet DTS-HD vollständig, als acht Kanäle mit 192 kHz, so wie TrueHD gesendet wird. Ausgeschaltet geht es über zwei Kanäle, und ein Frame, der nicht passt, geht als DTS-Kern. Manche Receiver geben es als Rauschen wieder.",
++    "bitstream.off": "Erfordert eingeschaltetes Bitstream-Passthrough.",
++    "bitstream.hbrNeedsDtsHd": "Erfordert DTS und DTS-HD unter Formate.",
++    "bitstream.warningTitle": "Bitstream-Passthrough aktivieren?",
++    "bitstream.warning": "Bitstream-Passthrough sendet Ton über HDMI direkt an deinen Receiver oder deine Soundbar. Wenn dein Receiver oder deine Soundbar ein bestimmtes Format nicht decodiert, wird es als lautes Rauschen wiedergegeben. Dreh die Lautstärke vor dem Aktivieren herunter und schalte Passthrough für jedes Format aus, das als lautes Rauschen wiedergegeben wird.",
++    "bitstream.warningConfirm": "Einschalten",
++    "objectAudio.allPassedThrough": "Bitstream-Passthrough sendet TrueHD und DTS bereits.",
++    "objectAudio.notPassedThrough": "Bei eingeschaltetem Bitstream-Passthrough rendert es nur die Formate, die unter Formate nicht ausgewählt sind.",
++    "tvOutput.needsAutomatic": "Erfordert Kanäle auf Automatisch.",
++    "objectAudio.off": "Schalte Objektaudio ein, um auszuwählen.",
+     "subtitles.styledHelp": "Formatierte Untertitel, wie sie bei Anime üblich sind, behalten ihre eigenen Schriftarten, Farben und Positionen, außer diese Option ist aktiviert. Dann übernimmt der Dialog deinen Stil, während Schilder und Songs ihr Aussehen behalten. Blu-ray- und DVD-Untertitel behalten ihr Aussehen, in der oben gewählten Größe.",
+     "upscaling.animeHelp": "Skaliert Anime bis 1080p während der Wiedergabe mit den Linienzeichnungs-Netzwerken von Anime4K auf die Bildschirmgröße hoch, für schärfere Linien bei älteren und niedriger aufgelösten Serien. Gilt für Titel, die als Anime markiert sind, und erfordert tvOS 26 oder neuer. HDR- und Dolby-Vision-Videos, Videos in etwa Bildschirmgröße und Live-Sender bleiben unverändert. Schaltet sich für ein Video selbst aus, wenn der Apple TV nicht mithalten kann. Wird die Einstellung während eines Videos geändert, öffnet sich das Video an derselben Stelle neu.",
+     "upscaling.otherLabel": "Anderes Video hochskalieren",
+@@ -200,6 +256,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Ηχεία",
+     "objectAudio.layoutHelp": "Η διάταξη για την οποία αποδίδεται ο ήχος βάσει αντικειμένων. Ο ενισχυτής ή το soundbar την προσαρμόζει στα ηχεία που διαθέτει, οπότε επίλεξε 9.1.6 μόνο για σύστημα με ηχεία wide και μεσαία ηχεία ύψους.",
+     "objectAudio.layout714": "7.1.4 ή λιγότερα ηχεία",
++    "bitstream.label": "(Πειραματικό) Διέλευση bitstream",
++    "bitstream.help": "Στέλνει ήχο στον δέκτη ή στο soundbar χωρίς αποκωδικοποίηση. Απαιτεί απενεργοποιημένες τη Συνεχή σύνδεση ήχου, τη Βελτίωση διαλόγων και τη Μείωση δυνατών ήχων στις ρυθμίσεις ήχου του Apple TV. Για καλύτερα αποτελέσματα, συνδέστε το Apple TV απευθείας στον δέκτη ή στο soundbar. Η Ενίσχυση διαλόγων και η Νυχτερινή λειτουργία αποκωδικοποιούν τον ήχο όσο είναι ενεργές.",
++    "bitstream.formatsHelp": "Μόνο όσες αποκωδικοποιεί ο δέκτης ή το soundbar· οι υπόλοιπες αποκωδικοποιούνται εδώ. Το DTS-HD χρειάζεται και το DTS. Τα TrueHD και DTS-HD λειτουργούν μόνο σε ορισμένους δέκτες και soundbar, και σε άλλους ακούγονται ως θόρυβος.",
++    "bitstream.hbrLabel": "DTS-HD σε οκτώ κανάλια",
++    "bitstream.hbrHelp": "Στέλνει το DTS-HD ολόκληρο, ως οκτώ κανάλια στα 192 kHz, όπως στέλνεται το TrueHD. Όταν είναι ανενεργό, περνά από δύο κανάλια, και ένα καρέ που δεν χωράει στέλνεται ως πυρήνας DTS. Ορισμένοι δέκτες το αναπαράγουν ως θόρυβο.",
++    "bitstream.off": "Απαιτεί ενεργή τη Διέλευση bitstream.",
++    "bitstream.hbrNeedsDtsHd": "Απαιτεί DTS και DTS-HD στις Μορφές.",
++    "bitstream.warningTitle": "Ενεργοποίηση διέλευσης bitstream;",
++    "bitstream.warning": "Η διέλευση bitstream στέλνει τον ήχο απευθείας στον δέκτη ή στο soundbar μέσω HDMI. Αν ο δέκτης ή το soundbar δεν αποκωδικοποιεί μια συγκεκριμένη μορφή, θα ακουστεί ως δυνατός θόρυβος. Χαμηλώστε την ένταση πριν την ενεργοποιήσετε και απενεργοποιήστε τη διέλευση για κάθε μορφή που ακούγεται ως δυνατός θόρυβος.",
++    "bitstream.warningConfirm": "Ενεργοποίηση",
++    "objectAudio.allPassedThrough": "Η Διέλευση bitstream στέλνει ήδη TrueHD και DTS.",
++    "objectAudio.notPassedThrough": "Με ενεργή τη Διέλευση bitstream, αποδίδει μόνο τις μορφές που δεν έχουν επιλεγεί στις Μορφές.",
++    "tvOutput.needsAutomatic": "Απαιτεί τα Κανάλια σε Αυτόματα.",
++    "objectAudio.off": "Ενεργοποιήστε τον ήχο βάσει αντικειμένων για να επιλέξετε.",
+     "subtitles.styledHelp": "Οι υπότιτλοι με μορφοποίηση, συνηθισμένοι στα anime, διατηρούν τις δικές τους γραμματοσειρές, χρώματα και θέση, εκτός αν είναι ενεργό αυτό, που εφαρμόζει το δικό σου στιλ στους διαλόγους, ενώ οι επιγραφές και τα τραγούδια διατηρούν την εμφάνισή τους. Οι υπότιτλοι Blu-ray και DVD διατηρούν την εμφάνισή τους, στο μέγεθος που επιλέγεις παραπάνω.",
+     "upscaling.animeHelp": "Αναβαθμίζει την εικόνα των anime έως 1080p στο μέγεθος της οθόνης κατά την αναπαραγωγή, με τα δίκτυα γραμμών του Anime4K, για πιο καθαρές γραμμές σε παλαιότερες σειρές και σειρές χαμηλότερης ανάλυσης. Ισχύει για τίτλους που είναι σημειωμένοι ως anime και απαιτεί tvOS 26 ή νεότερο. Τα βίντεο HDR και Dolby Vision, τα βίντεο περίπου στο μέγεθος της οθόνης και τα ζωντανά κανάλια μένουν όπως είναι. Απενεργοποιείται μόνο του για βίντεο που το Apple TV δεν μπορεί να ακολουθήσει. Η αλλαγή κατά τη διάρκεια βίντεο το ανοίγει ξανά από το ίδιο σημείο.",
+     "upscaling.otherLabel": "Αναβάθμιση άλλων βίντεο",
+@@ -244,6 +314,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Altavoces",
+     "objectAudio.layoutHelp": "La distribución para la que se renderiza el audio de objetos. Tu receptor o barra de sonido la adapta a los altavoces que tiene, así que elige 9.1.6 solo para un sistema con altavoces de altura laterales y centrales.",
+     "objectAudio.layout714": "7.1.4, o menos altavoces",
++    "bitstream.label": "(Experimental) Passthrough de bitstream",
++    "bitstream.help": "Envía el audio a tu receptor o barra de sonido sin decodificar. Requiere desactivar la conexión de audio continua, Mejorar diálogos y Reducir sonidos fuertes en los ajustes de audio del Apple TV. Para obtener mejores resultados, conecta el Apple TV directamente a tu receptor o barra de sonido. El realce de diálogos y el modo noche decodifican el sonido mientras están activos.",
++    "bitstream.formatsHelp": "Solo los que decodifica tu receptor o barra de sonido; el resto se decodifica aquí. DTS-HD también necesita DTS. TrueHD y DTS-HD solo funcionan con algunos receptores y barras de sonido, y en otros se oyen como ruido estático.",
++    "bitstream.hbrLabel": "DTS-HD por ocho canales",
++    "bitstream.hbrHelp": "Envía DTS-HD completo, como ocho canales a 192 kHz, igual que se envía TrueHD. Desactivado, va por dos canales, y un fotograma que no cabe va como su núcleo DTS. Algunos receptores lo reproducen como ruido estático.",
++    "bitstream.off": "Necesita el passthrough de bitstream activado.",
++    "bitstream.hbrNeedsDtsHd": "Necesita DTS y DTS-HD en Formatos.",
++    "bitstream.warningTitle": "¿Activar el passthrough de bitstream?",
++    "bitstream.warning": "El passthrough de bitstream envía el audio directamente a tu receptor o barra de sonido por HDMI. Si tu receptor o barra de sonido no decodifica un formato concreto, se oirá como ruido estático fuerte. Baja el volumen antes de activarlo y desactiva el passthrough para cualquier formato que se oiga como ruido estático fuerte.",
++    "bitstream.warningConfirm": "Activar",
++    "objectAudio.allPassedThrough": "El passthrough de bitstream ya envía TrueHD y DTS.",
++    "objectAudio.notPassedThrough": "Con el passthrough de bitstream activado, solo renderiza los formatos que no se han elegido en Formatos.",
++    "tvOutput.needsAutomatic": "Necesita Canales en Automático.",
++    "objectAudio.off": "Activa el audio de objetos para elegir.",
+     "subtitles.styledHelp": "Los subtítulos con estilo, habituales en el anime, conservan sus propias fuentes, colores y posición, salvo que esto esté activado: entonces el diálogo toma tu estilo, y los carteles y las canciones conservan su aspecto. Los subtítulos de Blu-ray y DVD conservan su aspecto, con el tamaño elegido arriba.",
+     "upscaling.animeHelp": "Escala el anime de hasta 1080p a la pantalla mientras se reproduce, con las redes de dibujo lineal de Anime4K, para líneas más nítidas en series antiguas y de menor resolución. Se aplica a los títulos marcados como anime y requiere tvOS 26 o posterior. Los videos HDR y Dolby Vision, los videos de un tamaño parecido al de la pantalla y los canales en vivo se quedan como están. Se desactiva solo en un video que el Apple TV no puede procesar a tiempo. Cambiarlo durante un video lo vuelve a abrir en el mismo punto.",
+     "upscaling.otherLabel": "Escalar otros videos",
+@@ -288,6 +372,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Kaiuttimet",
+     "objectAudio.layoutHelp": "Kaiutinasettelu, jolle objektiääni renderöidään. Vastaanottimesi tai soundbarisi sovittaa sen omiin kaiuttimiinsa, joten valitse 9.1.6 vain järjestelmälle, jossa on leveät ja keskikorkeat kaiuttimet.",
+     "objectAudio.layout714": "7.1.4 tai vähemmän kaiuttimia",
++    "bitstream.label": "(Kokeellinen) Bitstream-läpivienti",
++    "bitstream.help": "Lähettää äänen vastaanottimelle tai soundbarille purkamattomana. Vaatii, että jatkuva ääniyhteys, Paranna dialogia ja Vähennä kovia ääniä ovat pois päältä Apple TV:n ääniasetuksissa. Parhaan tuloksen saat, kun kytket Apple TV:n suoraan vastaanottimeen tai soundbariin. Dialogin korostus ja yötila purkavat äänen, kun ne ovat päällä.",
++    "bitstream.formatsHelp": "Vain ne, jotka vastaanotin tai soundbar purkaa; loput puretaan täällä. DTS-HD tarvitsee myös DTS:n. TrueHD ja DTS-HD toimivat vain joidenkin vastaanottimien ja soundbarien kanssa, ja muissa ne kuuluvat kohinana.",
++    "bitstream.hbrLabel": "DTS-HD kahdeksalla kanavalla",
++    "bitstream.hbrHelp": "Lähettää DTS-HD:n kokonaisena, kahdeksana kanavana 192 kHz:llä, kuten TrueHD lähetetään. Pois päältä se kulkee kahdella kanavalla, ja kehys, joka ei mahdu, lähetetään DTS-ytimenä. Jotkin vastaanottimet toistavat sen kohinana.",
++    "bitstream.off": "Vaatii, että bitstream-läpivienti on päällä.",
++    "bitstream.hbrNeedsDtsHd": "Vaatii DTS:n ja DTS-HD:n kohdassa Formaatit.",
++    "bitstream.warningTitle": "Otetaanko bitstream-läpivienti käyttöön?",
++    "bitstream.warning": "Bitstream-läpivienti lähettää äänen suoraan vastaanottimelle tai soundbarille HDMI:n kautta. Jos vastaanotin tai soundbar ei pura jotakin formaattia, se kuuluu kovana kohinana. Laske äänenvoimakkuutta ennen käyttöönottoa ja poista läpivienti käytöstä jokaiselta formaatilta, joka kuuluu kovana kohinana.",
++    "bitstream.warningConfirm": "Ota käyttöön",
++    "objectAudio.allPassedThrough": "Bitstream-läpivienti lähettää jo TrueHD:n ja DTS:n.",
++    "objectAudio.notPassedThrough": "Kun bitstream-läpivienti on päällä, se renderöi vain formaatit, joita ei ole valittu kohdassa Formaatit.",
++    "tvOutput.needsAutomatic": "Vaatii, että Kanavat on Automaattinen.",
++    "objectAudio.off": "Laita objektiääni päälle valitaksesi.",
+     "subtitles.styledHelp": "Tyyliteltyt tekstitykset, joita on usein animessa, säilyttävät omat fonttinsa, värinsä ja sijaintinsa, ellei tämä ole päällä. Silloin vuoropuhelu saa sinun tyylisi, ja kyltit ja laulut säilyttävät ulkoasunsa. Blu-ray- ja DVD-tekstitykset säilyttävät ulkoasunsa yllä valitussa koossa.",
+     "upscaling.animeHelp": "Skaalaa enintään 1080p:n animen näytölle toiston aikana Anime4K:n viivaverkoilla, jotta viivat näyttävät terävämmiltä vanhemmissa ja matalamman resoluution sarjoissa. Se koskee animeksi merkittyjä nimikkeitä ja vaatii tvOS 26:n tai uudemman. HDR- ja Dolby Vision -videot, näytön kokoiset videot ja live-kanavat pysyvät ennallaan. Poistuu itsestään käytöstä videolla, jota Apple TV ei jaksa pyörittää. Jos vaihdat asetusta videon aikana, video avataan uudelleen samasta kohdasta.",
+     "upscaling.otherLabel": "Skaalaa muuta videota",
+@@ -332,6 +430,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Haut-parleurs",
+     "objectAudio.layoutHelp": "La disposition pour laquelle l'audio objet est rendu. Votre ampli ou votre barre de son l'adapte aux haut-parleurs dont il dispose. Ne choisissez donc 9.1.6 que pour un système avec des haut-parleurs de hauteur latéraux et centraux.",
+     "objectAudio.layout714": "7.1.4, ou moins de haut-parleurs",
++    "bitstream.label": "(Expérimental) Passthrough bitstream",
++    "bitstream.help": "Envoie le son à votre ampli ou barre de son sans le décoder. Nécessite de désactiver la connexion audio continue, Améliorer les dialogues et Réduire les sons forts dans les réglages audio de l'Apple TV. Pour de meilleurs résultats, branchez l'Apple TV directement sur votre ampli ou votre barre de son. L'amplification des dialogues et le mode nuit décodent le son tant qu'ils sont activés.",
++    "bitstream.formatsHelp": "Seulement ceux que votre ampli ou barre de son décode ; le reste est décodé ici. Le DTS-HD nécessite aussi le DTS. Le TrueHD et le DTS-HD ne fonctionnent qu'avec certains amplis et barres de son, et sont lus comme du grésillement sur les autres.",
++    "bitstream.hbrLabel": "DTS-HD sur huit canaux",
++    "bitstream.hbrHelp": "Envoie le DTS-HD complet, en huit canaux à 192 kHz, comme le TrueHD. Désactivé, il passe par deux canaux, et une trame qui ne rentre pas part en cœur DTS. Certains amplis le lisent comme du grésillement.",
++    "bitstream.off": "Nécessite le passthrough bitstream activé.",
++    "bitstream.hbrNeedsDtsHd": "Nécessite DTS et DTS-HD dans Formats.",
++    "bitstream.warningTitle": "Activer le passthrough bitstream ?",
++    "bitstream.warning": "Le passthrough bitstream envoie le son directement à votre ampli ou barre de son en HDMI. Si votre ampli ou barre de son ne décode pas un format donné, il sera lu comme un grésillement fort. Baissez le volume avant de l'activer, et désactivez le passthrough pour tout format lu comme un grésillement fort.",
++    "bitstream.warningConfirm": "Activer",
++    "objectAudio.allPassedThrough": "Le passthrough bitstream envoie déjà le TrueHD et le DTS.",
++    "objectAudio.notPassedThrough": "Avec le passthrough bitstream activé, il ne rend que les formats non choisis dans Formats.",
++    "tvOutput.needsAutomatic": "Nécessite Canaux sur Automatique.",
++    "objectAudio.off": "Activez l'audio objet pour choisir.",
+     "subtitles.styledHelp": "Les sous-titres stylisés, courants dans les animes, gardent leurs propres polices, couleurs et positions, sauf si cette option est activée : les dialogues prennent alors votre style, tandis que les panneaux et les chansons gardent leur apparence. Les sous-titres Blu-ray et DVD gardent leur apparence, à la taille choisie ci-dessus.",
+     "upscaling.animeHelp": "Agrandit les animes jusqu'à 1080p à l'écran pendant la lecture, avec les réseaux de dessins au trait d'Anime4K, pour des lignes plus nettes dans les séries plus anciennes et en basse résolution. S'applique aux titres marqués comme anime et nécessite tvOS 26 ou version ultérieure. Les vidéos HDR et Dolby Vision, les vidéos à peu près de la taille de l'écran et les chaînes en direct restent inchangées. Se désactive de lui-même pour une vidéo que l'Apple TV ne peut pas suivre. Modifier ce réglage pendant une vidéo la rouvre au même endroit.",
+     "upscaling.otherLabel": "Agrandir les autres vidéos",
+@@ -376,6 +488,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "רמקולים",
+     "objectAudio.layoutHelp": "הפריסה שעבורה מעובד השמע מבוסס האובייקטים. המקלט או מקרן הקול מתאימים אותה לרמקולים שמחוברים אליהם, ולכן יש לבחור 9.1.6 רק במערכת עם רמקולים רחבים ורמקולי גובה אמצעיים.",
+     "objectAudio.layout714": "7.1.4, או פחות רמקולים",
++    "bitstream.label": "(ניסיוני) העברת Bitstream ישירה",
++    "bitstream.help": "שולח שמע למקלט או לסאונדבר ללא פענוח. דורש לכבות את ״חיבור שמע רציף״, ״שיפור הדיבור״ ו״הפחתת צלילים חזקים״ בהגדרות השמע של ה־Apple TV. לתוצאות הטובות ביותר, חבר את ה־Apple TV ישירות למקלט או לסאונדבר. הגברת הדיבור ומצב לילה מפענחים את הקול כל עוד הם פועלים.",
++    "bitstream.formatsHelp": "רק אלה שהמקלט או הסאונדבר מפענחים; את השאר מפענחים כאן. DTS-HD דורש גם DTS. ‏TrueHD ו־DTS-HD עובדים רק עם חלק מהמקלטים והסאונדברים, ובאחרים נשמעים כרעש סטטי.",
++    "bitstream.hbrLabel": "DTS-HD בשמונה ערוצים",
++    "bitstream.hbrHelp": "שולח DTS-HD במלואו, כשמונה ערוצים ב־192 קה״ץ, כמו ש־TrueHD נשלח. כשכבוי, הוא עובר בשני ערוצים, ומסגרת שלא נכנסת נשלחת כליבת DTS. חלק מהמקלטים מנגנים אותו כרעש סטטי.",
++    "bitstream.off": "דורש להפעיל העברת Bitstream ישירה.",
++    "bitstream.hbrNeedsDtsHd": "דורש DTS ו־DTS-HD בפורמטים.",
++    "bitstream.warningTitle": "להפעיל העברת Bitstream ישירה?",
++    "bitstream.warning": "העברת Bitstream ישירה שולחת שמע ישירות למקלט או לסאונדבר דרך HDMI. אם המקלט או הסאונדבר לא מפענחים פורמט מסוים, הוא יישמע כרעש סטטי חזק. הנמך את עוצמת הקול לפני ההפעלה, וכבה את ההעברה הישירה לכל פורמט שנשמע כרעש סטטי חזק.",
++    "bitstream.warningConfirm": "הפעל",
++    "objectAudio.allPassedThrough": "העברת Bitstream ישירה כבר שולחת TrueHD ו־DTS.",
++    "objectAudio.notPassedThrough": "כשהעברת Bitstream ישירה פועלת, הוא מעבד רק את הפורמטים שלא נבחרו בפורמטים.",
++    "tvOutput.needsAutomatic": "דורש ערוצים במצב אוטומטי.",
++    "objectAudio.off": "הפעילו שמע מבוסס אובייקטים כדי לבחור.",
+     "subtitles.styledHelp": "כתוביות מעוצבות, הנפוצות באנימה, שומרות על הגופנים, הצבעים והמיקום שלהן, אלא אם אפשרות זו פועלת, ואז הדיאלוג מקבל את הסגנון שנבחר, ואילו שלטים ושירים שומרים על המראה שלהם. כתוביות Blu-ray ו־DVD שומרות על המראה שלהן, בגודל שנבחר למעלה.",
+     "upscaling.animeHelp": "משפר את הרזולוציה של אנימה עד 1080p לגודל המסך בזמן הניגון, עם רשתות הקווים של Anime4K, לקווים חדים יותר בסדרות ישנות וברזולוציה נמוכה. חל על כותרים שמסומנים כאנימה ודורש tvOS 26 ואילך. סרטוני HDR ו־Dolby Vision, סרטונים בערך בגודל המסך וערוצים חיים נשארים כפי שהם. נכבה מעצמו בסרטון ש־Apple TV לא מצליח לעמוד בקצב שלו. שינוי ההגדרה במהלך סרטון פותח אותו מחדש באותה נקודה.",
+     "upscaling.otherLabel": "שיפור רזולוציה לווידאו אחר",
+@@ -420,6 +546,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Speaker",
+     "objectAudio.layoutHelp": "Tata letak yang dipakai untuk merender audio objek. Penerima audio atau soundbar Anda menyesuaikannya dengan speaker yang dimiliki, jadi pilih 9.1.6 hanya untuk sistem dengan speaker tinggi lebar dan tengah.",
+     "objectAudio.layout714": "7.1.4, atau speaker lebih sedikit",
++    "bitstream.label": "(Eksperimental) Passthrough bitstream",
++    "bitstream.help": "Mengirim audio ke receiver atau soundbar tanpa didekode. Memerlukan Koneksi Audio Berkelanjutan, Tingkatkan Dialog, dan Kurangi Suara Keras dimatikan di pengaturan audio Apple TV. Untuk hasil terbaik, sambungkan Apple TV langsung ke receiver atau soundbar. Penguatan dialog dan mode malam mendekode suara selama aktif.",
++    "bitstream.formatsHelp": "Hanya yang didekode oleh receiver atau soundbar; sisanya didekode di sini. DTS-HD juga memerlukan DTS. TrueHD dan DTS-HD hanya berfungsi pada sebagian receiver dan soundbar, dan terdengar sebagai derau statis pada yang lain.",
++    "bitstream.hbrLabel": "DTS-HD lewat delapan saluran",
++    "bitstream.hbrHelp": "Mengirim DTS-HD utuh, sebagai delapan saluran pada 192 kHz, seperti TrueHD dikirim. Jika mati, DTS-HD lewat dua saluran, dan frame yang tidak muat dikirim sebagai inti DTS-nya. Sebagian receiver memutarnya sebagai derau statis.",
++    "bitstream.off": "Memerlukan passthrough bitstream aktif.",
++    "bitstream.hbrNeedsDtsHd": "Memerlukan DTS dan DTS-HD di Format.",
++    "bitstream.warningTitle": "Aktifkan passthrough bitstream?",
++    "bitstream.warning": "Passthrough bitstream mengirim audio langsung ke receiver atau soundbar melalui HDMI. Jika receiver atau soundbar tidak mendekode format tertentu, format itu akan terdengar sebagai derau statis yang keras. Kecilkan volume sebelum mengaktifkan, dan matikan passthrough untuk format apa pun yang terdengar sebagai derau statis yang keras.",
++    "bitstream.warningConfirm": "Aktifkan",
++    "objectAudio.allPassedThrough": "Passthrough bitstream sudah mengirim TrueHD dan DTS.",
++    "objectAudio.notPassedThrough": "Saat passthrough bitstream aktif, fitur ini hanya merender format yang tidak dipilih di Format.",
++    "tvOutput.needsAutomatic": "Memerlukan Saluran pada Otomatis.",
++    "objectAudio.off": "Nyalakan audio objek untuk memilih.",
+     "subtitles.styledHelp": "Subtitel bergaya, yang umum dalam anime, mempertahankan font, warna, dan posisinya sendiri kecuali opsi ini diaktifkan. Jika aktif, dialog memakai gaya Anda, sedangkan tanda dan lagu mempertahankan tampilannya. Subtitel Blu-ray dan DVD mempertahankan tampilannya, pada ukuran yang dipilih di atas.",
+     "upscaling.animeHelp": "Meningkatkan resolusi anime hingga 1080p ke ukuran layar saat diputar, dengan jaringan line-art Anime4K, agar garis lebih tajam pada tayangan lama dan beresolusi rendah. Berlaku untuk judul yang ditandai sebagai anime, dan memerlukan tvOS 26 atau lebih baru. Video HDR dan Dolby Vision, video yang ukurannya hampir sama dengan layar, dan saluran TV langsung tidak diubah. Menonaktifkan diri untuk video yang tidak sanggup diproses Apple TV. Mengubahnya saat video berjalan akan membuka ulang video di posisi yang sama.",
+     "upscaling.otherLabel": "Tingkatkan resolusi video lain",
+@@ -464,6 +604,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Altoparlanti",
+     "objectAudio.layoutHelp": "La disposizione per cui viene renderizzato l'audio a oggetti. Il tuo ricevitore o la tua soundbar la adatta agli altoparlanti che ha, quindi scegli 9.1.6 solo per un sistema con altoparlanti d'altezza laterali e centrali.",
+     "objectAudio.layout714": "7.1.4, o meno altoparlanti",
++    "bitstream.label": "(Sperimentale) Passthrough bitstream",
++    "bitstream.help": "Invia l'audio al ricevitore o alla soundbar senza decodificarlo. Richiede che la connessione audio continua, Migliora dialoghi e Riduci suoni forti siano disattivati nelle impostazioni audio dell'Apple TV. Per risultati migliori, collega l'Apple TV direttamente al ricevitore o alla soundbar. Il potenziamento dei dialoghi e la modalità notte decodificano l'audio mentre sono attivi.",
++    "bitstream.formatsHelp": "Solo quelli che il ricevitore o la soundbar decodifica; il resto viene decodificato qui. DTS-HD richiede anche DTS. TrueHD e DTS-HD funzionano solo con alcuni ricevitori e soundbar, e sugli altri si sentono come rumore statico.",
++    "bitstream.hbrLabel": "DTS-HD su otto canali",
++    "bitstream.hbrHelp": "Invia il DTS-HD intero, come otto canali a 192 kHz, come viene inviato il TrueHD. Disattivato, passa su due canali, e un frame che non ci sta viene inviato come core DTS. Alcuni ricevitori lo riproducono come rumore statico.",
++    "bitstream.off": "Richiede il passthrough bitstream attivo.",
++    "bitstream.hbrNeedsDtsHd": "Richiede DTS e DTS-HD in Formati.",
++    "bitstream.warningTitle": "Attivare il passthrough bitstream?",
++    "bitstream.warning": "Il passthrough bitstream invia l'audio direttamente al ricevitore o alla soundbar via HDMI. Se il ricevitore o la soundbar non decodifica un formato specifico, verrà riprodotto come un forte rumore statico. Abbassa il volume prima di attivarlo e disattiva il passthrough per ogni formato che si sente come un forte rumore statico.",
++    "bitstream.warningConfirm": "Attiva",
++    "objectAudio.allPassedThrough": "Il passthrough bitstream invia già TrueHD e DTS.",
++    "objectAudio.notPassedThrough": "Con il passthrough bitstream attivo, esegue il rendering solo dei formati non scelti in Formati.",
++    "tvOutput.needsAutomatic": "Richiede Canali su Automatico.",
++    "objectAudio.off": "Attiva l'audio a oggetti per scegliere.",
+     "subtitles.styledHelp": "I sottotitoli con stile, comuni negli anime, mantengono font, colori e posizione propri, a meno che questa opzione sia attiva: in tal caso i dialoghi assumono il tuo stile, mentre cartelli e canzoni mantengono il loro aspetto. I sottotitoli Blu-ray e DVD mantengono il loro aspetto, nella dimensione scelta qui sopra.",
+     "upscaling.animeHelp": "Esegue l'upscaling degli anime fino a 1080p alla risoluzione dello schermo durante la riproduzione, con le reti per il tratto delle linee di Anime4K, per linee più nitide nelle serie più vecchie e a bassa risoluzione. Si applica ai titoli contrassegnati come anime e richiede tvOS 26 o successivo. I video HDR e Dolby Vision, i video grandi più o meno quanto lo schermo e i canali in diretta restano invariati. Si disattiva da solo per un video che l'Apple TV non riesce a gestire. Cambiarlo durante un video riapre il video dallo stesso punto.",
+     "upscaling.otherLabel": "Upscaling di altri video",
+@@ -508,6 +662,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Pembesar suara",
+     "objectAudio.layoutHelp": "Susun atur yang digunakan untuk audio objek. Penerima atau bar bunyi anda menyesuaikannya dengan pembesar suara yang ada, jadi pilih 9.1.6 hanya untuk sistem yang mempunyai pembesar suara ketinggian lebar dan tengah.",
+     "objectAudio.layout714": "7.1.4, atau kurang pembesar suara",
++    "bitstream.label": "(Eksperimen) Passthrough bitstream",
++    "bitstream.help": "Menghantar audio ke penerima atau soundbar anda tanpa dinyahkod. Memerlukan Sambungan Audio Berterusan, Tingkatkan Dialog dan Kurangkan Bunyi Kuat dimatikan dalam tetapan audio Apple TV. Untuk hasil terbaik, sambungkan Apple TV terus ke penerima atau soundbar anda. Peningkatan Dialog dan mod malam menyahkod bunyi semasa ia dihidupkan.",
++    "bitstream.formatsHelp": "Hanya yang dinyahkod oleh penerima atau soundbar anda; selebihnya dinyahkod di sini. DTS-HD juga memerlukan DTS. TrueHD dan DTS-HD hanya berfungsi pada sesetengah penerima dan soundbar, dan dimainkan sebagai bunyi statik pada yang lain.",
++    "bitstream.hbrLabel": "DTS-HD melalui lapan saluran",
++    "bitstream.hbrHelp": "Menghantar DTS-HD sepenuhnya, sebagai lapan saluran pada 192 kHz, seperti TrueHD dihantar. Apabila dimatikan, ia melalui dua saluran, dan bingkai yang tidak muat dihantar sebagai teras DTS. Sesetengah penerima memainkannya sebagai bunyi statik.",
++    "bitstream.off": "Memerlukan passthrough bitstream dihidupkan.",
++    "bitstream.hbrNeedsDtsHd": "Memerlukan DTS dan DTS-HD dalam Format.",
++    "bitstream.warningTitle": "Dayakan passthrough bitstream?",
++    "bitstream.warning": "Passthrough bitstream menghantar audio terus ke penerima atau soundbar anda melalui HDMI. Jika penerima atau soundbar anda tidak menyahkod format tertentu, ia akan dimainkan sebagai bunyi statik yang kuat. Perlahankan kelantangan sebelum mendayakannya, dan matikan passthrough untuk mana-mana format yang dimainkan sebagai bunyi statik yang kuat.",
++    "bitstream.warningConfirm": "Hidupkan",
++    "objectAudio.allPassedThrough": "Passthrough bitstream sudah menghantar TrueHD dan DTS.",
++    "objectAudio.notPassedThrough": "Apabila passthrough bitstream dihidupkan, ia hanya memaparkan format yang tidak dipilih dalam Format.",
++    "tvOutput.needsAutomatic": "Memerlukan Saluran pada Automatik.",
++    "objectAudio.off": "Hidupkan audio objek untuk memilih.",
+     "subtitles.styledHelp": "Sarikata berstail, yang biasa dalam anime, mengekalkan fon, warna dan kedudukannya sendiri melainkan tetapan ini dihidupkan, dan dialog mengikut gaya anda, manakala papan tanda dan lagu mengekalkan rupanya. Sarikata Blu-ray dan DVD mengekalkan rupanya, pada saiz yang dipilih di atas.",
+     "upscaling.animeHelp": "Meningkatkan skala anime sehingga 1080p ke saiz skrin semasa dimainkan, dengan rangkaian seni garis Anime4K, untuk garisan lebih tajam dalam siri lama dan beresolusi rendah. Ia terpakai pada tajuk yang ditanda sebagai anime dan memerlukan tvOS 26 atau lebih baharu. Video HDR dan Dolby Vision, video yang hampir sebesar skrin, dan saluran langsung kekal seperti asal. Mematikan diri untuk video yang tidak dapat dikejar oleh Apple TV. Menukarnya semasa video dimainkan akan membuka semula video di kedudukan yang sama.",
+     "upscaling.otherLabel": "Tingkatkan skala video lain",
+@@ -552,6 +720,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Høyttalere",
+     "objectAudio.layoutHelp": "Oppsettet objektlyden rendres for. Receiveren eller soundbaren din tilpasser det til høyttalerne den har, så velg 9.1.6 bare for et system med brede høyttalere og høyttalere for midthøyde.",
+     "objectAudio.layout714": "7.1.4, eller færre høyttalere",
++    "bitstream.label": "(Eksperimentell) Bitstream-gjennomføring",
++    "bitstream.help": "Sender lyd udekodet til receiveren eller lydplanken din. Krever at kontinuerlig lydtilkobling, Forbedre dialog og Reduser høye lyder er slått av i lydinnstillingene på Apple TV. For best resultat kobler du Apple TV direkte til receiveren eller lydplanken. Dialogforsterkning og nattmodus dekoder lyden mens de er på.",
++    "bitstream.formatsHelp": "Bare de som receiveren eller lydplanken dekoder; resten dekodes her. DTS-HD krever også DTS. TrueHD og DTS-HD fungerer bare med noen receivere og lydplanker, og spilles som støy på andre.",
++    "bitstream.hbrLabel": "DTS-HD over åtte kanaler",
++    "bitstream.hbrHelp": "Sender DTS-HD i sin helhet, som åtte kanaler på 192 kHz, slik TrueHD sendes. Av går det over to kanaler, og en ramme som ikke får plass, sendes som DTS-kjernen. Noen receivere spiller det som støy.",
++    "bitstream.off": "Krever at bitstream-gjennomføring er på.",
++    "bitstream.hbrNeedsDtsHd": "Krever DTS og DTS-HD under Formater.",
++    "bitstream.warningTitle": "Vil du slå på bitstream-gjennomføring?",
++    "bitstream.warning": "Bitstream-gjennomføring sender lyd direkte til receiveren eller lydplanken over HDMI. Hvis receiveren eller lydplanken ikke dekoder et bestemt format, spilles det som høy støy. Skru ned volumet før du slår det på, og slå av gjennomføring for alle formater som spilles som høy støy.",
++    "bitstream.warningConfirm": "Slå på",
++    "objectAudio.allPassedThrough": "Bitstream-gjennomføring sender allerede TrueHD og DTS.",
++    "objectAudio.notPassedThrough": "Med bitstream-gjennomføring på gjengir den bare formatene som ikke er valgt under Formater.",
++    "tvOutput.needsAutomatic": "Krever Kanaler på Automatisk.",
++    "objectAudio.off": "Slå på objektlyd for å velge.",
+     "subtitles.styledHelp": "Undertekster med stil, vanlig i anime, beholder sine egne skrifttyper, farger og plassering, med mindre dette er slått på. Da får dialogen din stil, mens skilt og sanger beholder utseendet sitt. Undertekster fra Blu-ray og DVD beholder utseendet sitt, i størrelsen som er valgt ovenfor.",
+     "upscaling.animeHelp": "Skalerer opp anime opptil 1080p til skjermen mens den spilles av, med linjenettverkene til Anime4K, for skarpere linjer i eldre serier og serier med lavere oppløsning. Det gjelder titler som er merket som anime, og krever tvOS 26 eller nyere. Videoer i HDR og Dolby Vision, videoer som er omtrent like store som skjermen, og live-kanaler forblir uendret. Slår seg av for en video som Apple TV ikke henger med på. Hvis du endrer det under en video, åpnes videoen på nytt på samme sted.",
+     "upscaling.otherLabel": "Skaler opp annen video",
+@@ -596,6 +778,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Luidsprekers",
+     "objectAudio.layoutHelp": "De indeling waarvoor objectaudio wordt gerenderd. Je receiver of soundbar past die aan op de luidsprekers die hij heeft. Kies 9.1.6 dus alleen voor een systeem met brede en middelste hoogteluidsprekers.",
+     "objectAudio.layout714": "7.1.4, of minder luidsprekers",
++    "bitstream.label": "(Experimenteel) Bitstream-passthrough",
++    "bitstream.help": "Stuurt audio ongedecodeerd naar je receiver of soundbar. Vereist dat Doorlopende audioverbinding, Dialoog verbeteren en Harde geluiden verminderen uit staan in de audio-instellingen van de Apple TV. Sluit de Apple TV voor het beste resultaat rechtstreeks aan op je receiver of soundbar. Dialoogversterking en nachtmodus decoderen het geluid zolang ze aan staan.",
++    "bitstream.formatsHelp": "Alleen de formaten die je receiver of soundbar decodeert; de rest wordt hier gedecodeerd. DTS-HD heeft ook DTS nodig. TrueHD en DTS-HD werken alleen met sommige receivers en soundbars, en klinken op andere als ruis.",
++    "bitstream.hbrLabel": "DTS-HD over acht kanalen",
++    "bitstream.hbrHelp": "Stuurt DTS-HD in zijn geheel, als acht kanalen op 192 kHz, zoals TrueHD wordt verstuurd. Uit gaat het over twee kanalen, en een frame dat niet past gaat als DTS-kern. Sommige receivers spelen het af als ruis.",
++    "bitstream.off": "Vereist dat bitstream-passthrough aan staat.",
++    "bitstream.hbrNeedsDtsHd": "Vereist DTS en DTS-HD bij Formaten.",
++    "bitstream.warningTitle": "Bitstream-passthrough inschakelen?",
++    "bitstream.warning": "Bitstream-passthrough stuurt audio via HDMI rechtstreeks naar je receiver of soundbar. Als je receiver of soundbar een bepaald formaat niet decodeert, klinkt het als harde ruis. Zet het volume lager voordat je het inschakelt, en zet passthrough uit voor elk formaat dat als harde ruis klinkt.",
++    "bitstream.warningConfirm": "Inschakelen",
++    "objectAudio.allPassedThrough": "Bitstream-passthrough stuurt TrueHD en DTS al door.",
++    "objectAudio.notPassedThrough": "Met bitstream-passthrough aan rendert het alleen de formaten die niet bij Formaten zijn gekozen.",
++    "tvOutput.needsAutomatic": "Vereist Kanalen op Automatisch.",
++    "objectAudio.off": "Zet objectaudio aan om te kiezen.",
+     "subtitles.styledHelp": "Ondertitels met opmaak, vaak bij anime, behouden hun eigen lettertypen, kleuren en plaatsing, tenzij dit is ingeschakeld. Dan krijgt de dialoog jouw stijl, terwijl borden en liedjes hun uiterlijk behouden. Blu-ray- en DVD-ondertitels behouden hun uiterlijk, op de hierboven gekozen grootte.",
+     "upscaling.animeHelp": "Schaalt anime tot 1080p tijdens het afspelen op naar het scherm, met de lijnnetwerken van Anime4K, voor scherpere lijnen in oudere series en series met een lagere resolutie. Dit geldt voor titels die als anime zijn gemarkeerd en vereist tvOS 26 of nieuwer. HDR- en Dolby Vision-video's, video's die ongeveer zo groot zijn als het scherm en live-kanalen blijven ongewijzigd. Schakelt zichzelf uit bij een video die de Apple TV niet bijhoudt. Als je dit tijdens een video wijzigt, wordt de video op dezelfde plek opnieuw geopend.",
+     "upscaling.otherLabel": "Andere video opschalen",
+@@ -640,6 +836,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Głośniki",
+     "objectAudio.layoutHelp": "Układ, pod który renderowany jest dźwięk obiektowy. Odbiornik lub soundbar dopasowuje go do posiadanych głośników, więc 9.1.6 wybieraj tylko dla systemu z głośnikami szerokimi i środkowymi wysokości.",
+     "objectAudio.layout714": "7.1.4 lub mniej głośników",
++    "bitstream.label": "(Eksperymentalne) Przekazywanie bitstreamu",
++    "bitstream.help": "Wysyła dźwięk do amplitunera lub soundbara bez dekodowania. Wymaga wyłączenia ciągłego połączenia audio, poprawy dialogów i redukcji głośnych dźwięków w ustawieniach audio Apple TV. Aby uzyskać najlepsze wyniki, podłącz Apple TV bezpośrednio do amplitunera lub soundbara. Wzmocnienie dialogów i tryb nocny dekodują dźwięk, gdy są włączone.",
++    "bitstream.formatsHelp": "Tylko te, które dekoduje amplituner lub soundbar; resztę dekoduje się tutaj. DTS-HD wymaga też DTS. TrueHD i DTS-HD działają tylko z niektórymi amplitunerami i soundbarami, a na innych brzmią jak szum.",
++    "bitstream.hbrLabel": "DTS-HD przez osiem kanałów",
++    "bitstream.hbrHelp": "Wysyła cały DTS-HD jako osiem kanałów 192 kHz, tak jak wysyłany jest TrueHD. Po wyłączeniu idzie przez dwa kanały, a ramka, która się nie mieści, idzie jako rdzeń DTS. Niektóre amplitunery odtwarzają go jako szum.",
++    "bitstream.off": "Wymaga włączonego przekazywania bitstreamu.",
++    "bitstream.hbrNeedsDtsHd": "Wymaga DTS i DTS-HD w Formatach.",
++    "bitstream.warningTitle": "Włączyć przekazywanie bitstreamu?",
++    "bitstream.warning": "Przekazywanie bitstreamu wysyła dźwięk bezpośrednio do amplitunera lub soundbara przez HDMI. Jeśli amplituner lub soundbar nie dekoduje danego formatu, będzie on brzmiał jak głośny szum. Przycisz dźwięk przed włączeniem i wyłącz przekazywanie dla każdego formatu, który brzmi jak głośny szum.",
++    "bitstream.warningConfirm": "Włącz",
++    "objectAudio.allPassedThrough": "Przekazywanie bitstreamu już wysyła TrueHD i DTS.",
++    "objectAudio.notPassedThrough": "Przy włączonym przekazywaniu bitstreamu renderuje tylko formaty niewybrane w Formatach.",
++    "tvOutput.needsAutomatic": "Wymaga ustawienia Kanały na Automatycznie.",
++    "objectAudio.off": "Włącz dźwięk obiektowy, aby wybrać.",
+     "subtitles.styledHelp": "Stylizowane napisy, popularne w anime, zachowują własne czcionki, kolory i położenie, chyba że ta opcja jest włączona. Wtedy dialogi dostają Twój styl, a napisy ekranowe i piosenki zachowują swój wygląd. Napisy z płyt Blu-ray i DVD zachowują swój wygląd, w rozmiarze wybranym powyżej.",
+     "upscaling.animeHelp": "Podczas odtwarzania poprawia jakość anime o rozdzielczości do 1080p do rozmiaru ekranu, za pomocą sieci Anime4K do linii, aby linie były ostrzejsze w starszych produkcjach i tych o niższej rozdzielczości. Dotyczy tytułów oznaczonych jako anime i wymaga tvOS 26 lub nowszego. Wideo HDR i Dolby Vision, wideo mniej więcej wielkości ekranu oraz kanały na żywo pozostają bez zmian. Wyłącza się samoczynnie dla wideo, z którym Apple TV nie nadąża. Zmiana w trakcie odtwarzania ponownie otwiera wideo w tym samym miejscu.",
+     "upscaling.otherLabel": "Poprawa jakości innego wideo",
+@@ -684,6 +894,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Colunas",
+     "objectAudio.layoutHelp": "A disposição para a qual o áudio de objetos é processado. O seu recetor ou soundbar adapta-a às colunas que tem, por isso escolha 9.1.6 apenas para um sistema com colunas de altura laterais e centrais.",
+     "objectAudio.layout714": "7.1.4, ou menos colunas",
++    "bitstream.label": "(Experimental) Passthrough de bitstream",
++    "bitstream.help": "Envia o áudio para o recetor ou barra de som sem o descodificar. Requer a ligação de áudio contínua, Melhorar diálogos e Reduzir sons altos desativados nas definições de áudio da Apple TV. Para melhores resultados, ligue a Apple TV diretamente ao recetor ou à barra de som. O realce dos diálogos e o modo noturno descodificam o som enquanto estão ativos.",
++    "bitstream.formatsHelp": "Só os que o recetor ou a barra de som descodifica; o resto é descodificado aqui. O DTS-HD também precisa do DTS. O TrueHD e o DTS-HD só funcionam com alguns recetores e barras de som, e noutros ouvem-se como ruído estático.",
++    "bitstream.hbrLabel": "DTS-HD em oito canais",
++    "bitstream.hbrHelp": "Envia o DTS-HD completo, como oito canais a 192 kHz, tal como o TrueHD é enviado. Desativado, vai por dois canais, e um fotograma que não cabe vai como o núcleo DTS. Alguns recetores reproduzem-no como ruído estático.",
++    "bitstream.off": "Requer o passthrough de bitstream ativado.",
++    "bitstream.hbrNeedsDtsHd": "Requer DTS e DTS-HD em Formatos.",
++    "bitstream.warningTitle": "Ativar o passthrough de bitstream?",
++    "bitstream.warning": "O passthrough de bitstream envia o áudio diretamente para o recetor ou barra de som por HDMI. Se o recetor ou a barra de som não descodificar um formato específico, este ouvir-se-á como ruído estático alto. Baixe o volume antes de ativar e desative o passthrough para qualquer formato que se ouça como ruído estático alto.",
++    "bitstream.warningConfirm": "Ativar",
++    "objectAudio.allPassedThrough": "O passthrough de bitstream já envia o TrueHD e o DTS.",
++    "objectAudio.notPassedThrough": "Com o passthrough de bitstream ativado, só renderiza os formatos não escolhidos em Formatos.",
++    "tvOutput.needsAutomatic": "Requer Canais em Automático.",
++    "objectAudio.off": "Ative o áudio de objetos para escolher.",
+     "subtitles.styledHelp": "As legendas com estilo, comuns em anime, mantêm os seus próprios tipos de letra, cores e posição, a menos que esta opção esteja ativada: nesse caso, os diálogos assumem o seu estilo e as placas e as canções mantêm o seu aspeto. As legendas de Blu-ray e DVD mantêm o seu aspeto, no tamanho escolhido acima.",
+     "upscaling.animeHelp": "Amplia anime até 1080p para o ecrã durante a reprodução, com as redes de traço do Anime4K, para linhas mais nítidas em séries mais antigas e de menor resolução. Aplica-se a títulos marcados como anime e requer o tvOS 26 ou posterior. Os vídeos HDR e Dolby Vision, os vídeos com aproximadamente o tamanho do ecrã e os canais em direto ficam como estão. Desativa-se sozinho num vídeo que a Apple TV não consiga acompanhar. Alterá-lo durante um vídeo reabre o vídeo no mesmo ponto.",
+     "upscaling.otherLabel": "Ampliar outros vídeos",
+@@ -728,6 +952,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Caixas de som",
+     "objectAudio.layoutHelp": "O layout para o qual o áudio de objetos é renderizado. Seu receiver ou soundbar o ajusta às caixas de som que tem, então escolha 9.1.6 apenas para um sistema com caixas de altura laterais e centrais.",
+     "objectAudio.layout714": "7.1.4, ou menos caixas de som",
++    "bitstream.label": "(Experimental) Passthrough de bitstream",
++    "bitstream.help": "Envia o áudio para o receiver ou soundbar sem decodificar. Requer a conexão de áudio contínua, Melhorar Diálogos e Reduzir Sons Altos desativados nos ajustes de áudio da Apple TV. Para melhores resultados, conecte a Apple TV diretamente ao receiver ou soundbar. O realce de diálogos e o modo noturno decodificam o som enquanto estão ativados.",
++    "bitstream.formatsHelp": "Só os que o receiver ou soundbar decodifica; o resto é decodificado aqui. O DTS-HD também precisa do DTS. O TrueHD e o DTS-HD só funcionam com alguns receivers e soundbars, e em outros tocam como chiado.",
++    "bitstream.hbrLabel": "DTS-HD em oito canais",
++    "bitstream.hbrHelp": "Envia o DTS-HD inteiro, como oito canais a 192 kHz, do mesmo jeito que o TrueHD é enviado. Desativado, ele vai por dois canais, e um quadro que não cabe vai como o núcleo DTS. Alguns receivers o reproduzem como chiado.",
++    "bitstream.off": "Requer o passthrough de bitstream ativado.",
++    "bitstream.hbrNeedsDtsHd": "Requer DTS e DTS-HD em Formatos.",
++    "bitstream.warningTitle": "Ativar o passthrough de bitstream?",
++    "bitstream.warning": "O passthrough de bitstream envia o áudio diretamente para o receiver ou soundbar via HDMI. Se o receiver ou soundbar não decodificar um formato específico, ele vai tocar como um chiado alto. Abaixe o volume antes de ativar e desative o passthrough para qualquer formato que toque como um chiado alto.",
++    "bitstream.warningConfirm": "Ativar",
++    "objectAudio.allPassedThrough": "O passthrough de bitstream já envia TrueHD e DTS.",
++    "objectAudio.notPassedThrough": "Com o passthrough de bitstream ativado, renderiza só os formatos não escolhidos em Formatos.",
++    "tvOutput.needsAutomatic": "Requer Canais em Automático.",
++    "objectAudio.off": "Ative o áudio de objetos para escolher.",
+     "subtitles.styledHelp": "Legendas estilizadas, comuns em animes, mantêm suas próprias fontes, cores e posição, a menos que esta opção esteja ativada: nesse caso, os diálogos assumem o seu estilo, e as placas e as músicas mantêm a aparência. As legendas de Blu-ray e DVD mantêm a aparência, no tamanho escolhido acima.",
+     "upscaling.animeHelp": "Melhora a imagem de animes de até 1080p para a tela durante a reprodução, com as redes de traços do Anime4K, para linhas mais nítidas em séries mais antigas e de resolução mais baixa. Vale para títulos marcados como anime e requer tvOS 26 ou posterior. Vídeos HDR e Dolby Vision, vídeos com tamanho próximo ao da tela e canais ao vivo permanecem como estão. Desativa-se sozinha em um vídeo que a Apple TV não consegue acompanhar. Alterar a opção durante um vídeo o reabre no mesmo ponto.",
+     "upscaling.otherLabel": "Melhorar a imagem de outros vídeos",
+@@ -772,6 +1010,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Boxe",
+     "objectAudio.layoutHelp": "Configurația pentru care se redă sunetul pe obiecte. Receiverul sau soundbarul o adaptează la boxele pe care le are, așa că alege 9.1.6 doar pentru un sistem cu boxe de înălțime late și centrale.",
+     "objectAudio.layout714": "7.1.4 sau mai puține boxe",
++    "bitstream.label": "(Experimental) Transmitere bitstream",
++    "bitstream.help": "Trimite sunetul către receiver sau soundbar fără decodare. Necesită dezactivarea conexiunii audio continue, a opțiunii Îmbunătățire dialog și a opțiunii Reducere sunete puternice din setările audio ale Apple TV. Pentru rezultate optime, conectează Apple TV direct la receiver sau la soundbar. Amplificarea dialogului și modul de noapte decodează sunetul cât timp sunt activate.",
++    "bitstream.formatsHelp": "Doar cele pe care receiverul sau soundbarul le decodează; restul se decodează aici. DTS-HD are nevoie și de DTS. TrueHD și DTS-HD funcționează doar cu unele receivere și soundbaruri, iar pe altele se aud ca zgomot static.",
++    "bitstream.hbrLabel": "DTS-HD pe opt canale",
++    "bitstream.hbrHelp": "Trimite DTS-HD întreg, ca opt canale la 192 kHz, așa cum se trimite TrueHD. Dezactivat, merge pe două canale, iar un cadru care nu încape merge ca nucleu DTS. Unele receivere îl redau ca zgomot static.",
++    "bitstream.off": "Necesită transmiterea bitstream activată.",
++    "bitstream.hbrNeedsDtsHd": "Necesită DTS și DTS-HD în Formate.",
++    "bitstream.warningTitle": "Activezi transmiterea bitstream?",
++    "bitstream.warning": "Transmiterea bitstream trimite sunetul direct către receiver sau soundbar prin HDMI. Dacă receiverul sau soundbarul nu decodează un anumit format, acesta se va auzi ca un zgomot static puternic. Dă volumul mai încet înainte de activare și dezactivează transmiterea pentru orice format care se aude ca un zgomot static puternic.",
++    "bitstream.warningConfirm": "Activează",
++    "objectAudio.allPassedThrough": "Transmiterea bitstream trimite deja TrueHD și DTS.",
++    "objectAudio.notPassedThrough": "Cu transmiterea bitstream activată, randează doar formatele care nu sunt alese în Formate.",
++    "tvOutput.needsAutomatic": "Necesită Canale pe Automat.",
++    "objectAudio.off": "Activează sunetul pe obiecte pentru a alege.",
+     "subtitles.styledHelp": "Subtitrările formatate, frecvente la anime, își păstrează fonturile, culorile și poziția, cu excepția cazului în care aceasta este activată: atunci dialogurile preiau stilul tău, iar inscripțiile și melodiile își păstrează aspectul. Subtitrările Blu-ray și DVD își păstrează aspectul, la dimensiunea aleasă mai sus.",
+     "upscaling.animeHelp": "Mărește rezoluția animeurilor de până la 1080p la dimensiunea ecranului în timpul redării, cu rețelele pentru linii Anime4K, pentru linii mai clare în producțiile mai vechi și cu rezoluție mai mică. Se aplică titlurilor marcate ca anime și necesită tvOS 26 sau mai nou. Videoclipurile HDR și Dolby Vision, cele aproape la fel de mari ca ecranul și canalele live rămân neschimbate. Se oprește singur pentru un videoclip pe care Apple TV nu îl poate procesa fluent. Schimbarea în timpul redării redeschide videoclipul din același punct.",
+     "upscaling.otherLabel": "Mărește rezoluția altor videoclipuri",
+@@ -816,6 +1068,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Колонки",
+     "objectAudio.layoutHelp": "Раскладка, для которой отображается объектный звук. Ресивер или саундбар подстраивает её под имеющиеся колонки, поэтому выбирайте 9.1.6 только для системы с широкими и средними колонками высоты.",
+     "objectAudio.layout714": "7.1.4 или меньше колонок",
++    "bitstream.label": "(Экспериментально) Передача битстрима",
++    "bitstream.help": "Отправляет звук на ресивер или саундбар без декодирования. Требуется отключить непрерывное аудиоподключение, «Улучшение диалогов» и «Приглушение громких звуков» в настройках звука Apple TV. Для лучшего результата подключите Apple TV напрямую к ресиверу или саундбару. Усиление диалогов и ночной режим декодируют звук, пока они включены.",
++    "bitstream.formatsHelp": "Только те, что декодирует ваш ресивер или саундбар; остальное декодируется здесь. Для DTS-HD нужен и DTS. TrueHD и DTS-HD работают только с некоторыми ресиверами и саундбарами, а на других звучат как шум.",
++    "bitstream.hbrLabel": "DTS-HD по восьми каналам",
++    "bitstream.hbrHelp": "Отправляет DTS-HD целиком, как восемь каналов с частотой 192 кГц, так же как отправляется TrueHD. Если выключено, он идёт по двум каналам, а кадр, который не помещается, идёт как ядро DTS. Некоторые ресиверы воспроизводят его как шум.",
++    "bitstream.off": "Требуется включённая передача битстрима.",
++    "bitstream.hbrNeedsDtsHd": "Требуются DTS и DTS-HD в разделе «Форматы».",
++    "bitstream.warningTitle": "Включить передачу битстрима?",
++    "bitstream.warning": "Передача битстрима отправляет звук напрямую на ресивер или саундбар по HDMI. Если ваш ресивер или саундбар не декодирует какой-либо формат, он будет звучать как громкий шум. Уменьшите громкость перед включением и отключите передачу для любого формата, который звучит как громкий шум.",
++    "bitstream.warningConfirm": "Включить",
++    "objectAudio.allPassedThrough": "Передача битстрима уже отправляет TrueHD и DTS.",
++    "objectAudio.notPassedThrough": "При включённой передаче битстрима обрабатывает только форматы, не выбранные в разделе «Форматы».",
++    "tvOutput.needsAutomatic": "Требуется Каналы: Автоматически.",
++    "objectAudio.off": "Включите объектный звук, чтобы выбрать.",
+     "subtitles.styledHelp": "Стилизованные субтитры, распространённые в аниме, сохраняют свои шрифты, цвета и расположение, если эта функция не включена: тогда диалоги получают ваш стиль, а надписи и песни сохраняют свой вид. Субтитры Blu-ray и DVD сохраняют свой вид в размере, выбранном выше.",
+     "upscaling.animeHelp": "Во время воспроизведения повышает разрешение аниме до 1080p до размера экрана с помощью сетей линий Anime4K, чтобы линии были чётче в старых и малоразрешённых сериалах. Применяется к тайтлам, отмеченным как аниме, и требует tvOS 26 или новее. Видео HDR и Dolby Vision, видео примерно с размером экрана и каналы прямого эфира остаются без изменений. Отключается само для видео, с которым Apple TV не справляется. Переключение во время просмотра заново открывает видео с того же места.",
+     "upscaling.otherLabel": "Повышать разрешение другого видео",
+@@ -860,6 +1126,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Zvočniki",
+     "objectAudio.layoutHelp": "Razporeditev, za katero se izriše objektni zvok. Sprejemnik ali zvočna vrstica jo prilagodi zvočnikom, ki jih ima, zato 9.1.6 izberite le za sistem s širokimi in srednjimi višinskimi zvočniki.",
+     "objectAudio.layout714": "7.1.4 ali manj zvočnikov",
++    "bitstream.label": "(Preizkusno) Prepuščanje bitnega toka",
++    "bitstream.help": "Pošlje zvok sprejemniku ali zvočni vrstici brez dekodiranja. Zahteva izklopljene neprekinjeno zvočno povezavo, izboljšanje dialoga in zmanjšanje glasnih zvokov v zvočnih nastavitvah naprave Apple TV. Za najboljše rezultate povežite Apple TV neposredno s sprejemnikom ali zvočno vrstico. Okrepitev dialoga in nočni način dekodirata zvok, dokler sta vklopljena.",
++    "bitstream.formatsHelp": "Samo tiste, ki jih sprejemnik ali zvočna vrstica dekodira; ostalo se dekodira tukaj. DTS-HD potrebuje tudi DTS. TrueHD in DTS-HD delujeta le z nekaterimi sprejemniki in zvočnimi vrsticami, na drugih pa se slišita kot šum.",
++    "bitstream.hbrLabel": "DTS-HD prek osmih kanalov",
++    "bitstream.hbrHelp": "Pošlje celoten DTS-HD kot osem kanalov pri 192 kHz, tako kot se pošlje TrueHD. Ko je izklopljeno, gre prek dveh kanalov, okvir, ki ne gre vanju, pa se pošlje kot jedro DTS. Nekateri sprejemniki ga predvajajo kot šum.",
++    "bitstream.off": "Zahteva vklopljeno prepuščanje bitnega toka.",
++    "bitstream.hbrNeedsDtsHd": "Zahteva DTS in DTS-HD v Formatih.",
++    "bitstream.warningTitle": "Želite vklopiti prepuščanje bitnega toka?",
++    "bitstream.warning": "Prepuščanje bitnega toka pošlje zvok prek HDMI neposredno sprejemniku ali zvočni vrstici. Če sprejemnik ali zvočna vrstica ne dekodira določenega formata, se bo ta slišal kot glasen šum. Pred vklopom zmanjšajte glasnost in izklopite prepuščanje za vsak format, ki se sliši kot glasen šum.",
++    "bitstream.warningConfirm": "Vklopi",
++    "objectAudio.allPassedThrough": "Prepuščanje bitnega toka že pošilja TrueHD in DTS.",
++    "objectAudio.notPassedThrough": "Ko je prepuščanje bitnega toka vklopljeno, upodablja le formate, ki niso izbrani v Formatih.",
++    "tvOutput.needsAutomatic": "Zahteva Kanale na Samodejno.",
++    "objectAudio.off": "Vklopite objektni zvok, da izberete.",
+     "subtitles.styledHelp": "Stilizirani podnapisi, pogosti pri animeju, obdržijo svoje pisave, barve in položaj, razen če je to vklopljeno: takrat dialogi dobijo vaš slog, napisi in pesmi pa ohranijo svoj videz. Podnapisi Blu-ray in DVD ohranijo svoj videz v velikosti, izbrani zgoraj.",
+     "upscaling.animeHelp": "Med predvajanjem poveča ločljivost animeja do 1080p na velikost zaslona z omrežji za črtno risbo Anime4K, za ostrejše črte v starejših oddajah in oddajah z nižjo ločljivostjo. Velja za naslove, označene kot anime, in zahteva tvOS 26 ali novejši. Videi HDR in Dolby Vision, videi, približno tako veliki kot zaslon, in kanali v živo ostanejo nespremenjeni. Samodejno se izklopi pri videu, ki ga Apple TV ne zmore. Preklop med predvajanjem znova odpre video na istem mestu.",
+     "upscaling.otherLabel": "Povečaj ločljivost drugih videov",
+@@ -904,6 +1184,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Högtalare",
+     "objectAudio.layoutHelp": "Den layout som objektljudet renderas för. Din receiver eller soundbar anpassar den efter de högtalare den har, så välj bara 9.1.6 för ett system med breda högtalare och högtalare för mittenhöjd.",
+     "objectAudio.layout714": "7.1.4, eller färre högtalare",
++    "bitstream.label": "(Experimentell) Bitstream-genomföring",
++    "bitstream.help": "Skickar ljud oavkodat till din receiver eller soundbar. Kräver att kontinuerlig ljudanslutning, Förbättra dialog och Minska höga ljud är avstängda i Apple TV:s ljudinställningar. Anslut Apple TV direkt till din receiver eller soundbar för bästa resultat. Dialogförstärkning och nattläge avkodar ljudet medan de är på.",
++    "bitstream.formatsHelp": "Bara de som din receiver eller soundbar avkodar; resten avkodas här. DTS-HD kräver även DTS. TrueHD och DTS-HD fungerar bara med vissa receivrar och soundbars, och spelas som brus på andra.",
++    "bitstream.hbrLabel": "DTS-HD över åtta kanaler",
++    "bitstream.hbrHelp": "Skickar DTS-HD helt, som åtta kanaler på 192 kHz, på samma sätt som TrueHD skickas. Avstängt går det över två kanaler, och en bildruta som inte får plats skickas som DTS-kärnan. Vissa receivrar spelar det som brus.",
++    "bitstream.off": "Kräver att bitstream-genomföring är på.",
++    "bitstream.hbrNeedsDtsHd": "Kräver DTS och DTS-HD under Format.",
++    "bitstream.warningTitle": "Aktivera bitstream-genomföring?",
++    "bitstream.warning": "Bitstream-genomföring skickar ljud direkt till din receiver eller soundbar via HDMI. Om din receiver eller soundbar inte avkodar ett visst format spelas det som högt brus. Sänk volymen innan du aktiverar det, och stäng av genomföring för alla format som spelas som högt brus.",
++    "bitstream.warningConfirm": "Slå på",
++    "objectAudio.allPassedThrough": "Bitstream-genomföring skickar redan TrueHD och DTS.",
++    "objectAudio.notPassedThrough": "När bitstream-genomföring är på renderar den bara de format som inte är valda under Format.",
++    "tvOutput.needsAutomatic": "Kräver Kanaler på Automatisk.",
++    "objectAudio.off": "Slå på objektljud för att välja.",
+     "subtitles.styledHelp": "Formaterade undertexter, vanliga i anime, behåller sina egna typsnitt, färger och placering, om inte detta är på. Då får dialogen din stil, medan skyltar och sånger behåller sitt utseende. Undertexter från Blu-ray och DVD behåller sitt utseende, i storleken som valts ovan.",
+     "upscaling.animeHelp": "Skalar upp anime upp till 1080p till skärmen medan den spelas, med Anime4K:s linjenätverk, för skarpare linjer i äldre serier och serier med lägre upplösning. Det gäller titlar som är markerade som anime och kräver tvOS 26 eller senare. Videor i HDR och Dolby Vision, videor som är ungefär lika stora som skärmen och livekanaler lämnas oförändrade. Stängs av automatiskt för en video som Apple TV inte hänger med på. Om du ändrar det under en video öppnas videon igen på samma ställe.",
+     "upscaling.otherLabel": "Skala upp annan video",
+@@ -948,6 +1242,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Hoparlörler",
+     "objectAudio.layoutHelp": "Nesne tabanlı sesin işlendiği düzen. Alıcınız veya soundbar'ınız bunu sahip olduğu hoparlörlere uyarlar; bu yüzden 9.1.6'yı yalnızca geniş ve orta yükseklik hoparlörleri olan bir sistemde seçin.",
+     "objectAudio.layout714": "7.1.4 veya daha az hoparlör",
++    "bitstream.label": "(Deneysel) Bitstream aktarımı",
++    "bitstream.help": "Sesi çözmeden alıcınıza veya ses çubuğunuza gönderir. Apple TV'nin ses ayarlarında Sürekli Ses Bağlantısı, Diyaloğu Geliştir ve Yüksek Sesleri Azalt'ın kapalı olmasını gerektirir. En iyi sonuç için Apple TV'yi doğrudan alıcınıza veya ses çubuğunuza bağlayın. Diyalogları güçlendir ve gece modu açıkken sesi çözer.",
++    "bitstream.formatsHelp": "Yalnızca alıcınızın veya ses çubuğunuzun çözdükleri; geri kalanı burada çözülür. DTS-HD için DTS de gerekir. TrueHD ve DTS-HD yalnızca bazı alıcılarda ve ses çubuklarında çalışır, diğerlerinde parazit olarak çalınır.",
++    "bitstream.hbrLabel": "Sekiz kanal üzerinden DTS-HD",
++    "bitstream.hbrHelp": "DTS-HD'yi TrueHD gibi, 192 kHz'de sekiz kanal olarak eksiksiz gönderir. Kapalıyken iki kanal üzerinden gider ve sığmayan bir kare DTS çekirdeği olarak gider. Bazı alıcılar onu parazit olarak çalar.",
++    "bitstream.off": "Bitstream aktarımının açık olmasını gerektirir.",
++    "bitstream.hbrNeedsDtsHd": "Biçimler'de DTS ve DTS-HD gerektirir.",
++    "bitstream.warningTitle": "Bitstream aktarımı açılsın mı?",
++    "bitstream.warning": "Bitstream aktarımı, sesi HDMI üzerinden doğrudan alıcınıza veya ses çubuğunuza gönderir. Alıcınız veya ses çubuğunuz belirli bir biçimi çözmüyorsa, o biçim yüksek bir parazit olarak çalınır. Açmadan önce sesi kısın ve yüksek parazit olarak çalınan her biçim için aktarımı kapatın.",
++    "bitstream.warningConfirm": "Aç",
++    "objectAudio.allPassedThrough": "Bitstream aktarımı TrueHD ve DTS'yi zaten gönderiyor.",
++    "objectAudio.notPassedThrough": "Bitstream aktarımı açıkken yalnızca Biçimler'de seçilmemiş biçimleri işler.",
++    "tvOutput.needsAutomatic": "Kanallar'ın Otomatik olmasını gerektirir.",
++    "objectAudio.off": "Seçmek için nesne tabanlı sesi açın.",
+     "subtitles.styledHelp": "Animelerde sık görülen biçimlendirilmiş altyazılar, bu ayar açık olmadıkça kendi yazı tiplerini, renklerini ve konumlarını korur. Ayar açıksa diyaloglar sizin stilinizi alır; tabelalar ve şarkılar görünümlerini korur. Blu-ray ve DVD altyazıları görünümlerini, yukarıda seçilen boyutta korur.",
+     "upscaling.animeHelp": "1080p'ye kadar olan animeyi oynatılırken Anime4K'nın çizgi sanatı ağlarıyla ekran boyutuna yükseltir; eski ve düşük çözünürlüklü dizilerde çizgiler daha keskin görünür. Anime olarak işaretlenmiş yapımlara uygulanır ve tvOS 26 veya üzeri gerekir. HDR ve Dolby Vision videolar, ekranla yaklaşık aynı boyuttaki videolar ve canlı kanallar olduğu gibi kalır. Apple TV'nin yetişemediği videoda kendiliğinden kapanır. Video sırasında değiştirmek videoyu bulunduğu yerden yeniden açar.",
+     "upscaling.otherLabel": "Diğer videoları yükselt",
+@@ -992,6 +1300,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "Loa",
+     "objectAudio.layoutHelp": "Bố cục mà âm thanh đối tượng được kết xuất cho. Bộ thu hoặc loa thanh của bạn sẽ điều chỉnh theo số loa nó có, vì vậy chỉ chọn 9.1.6 cho hệ thống có loa rộng và loa độ cao giữa.",
+     "objectAudio.layout714": "7.1.4, hoặc ít loa hơn",
++    "bitstream.label": "(Thử nghiệm) Truyền thẳng bitstream",
++    "bitstream.help": "Gửi âm thanh đến bộ thu hoặc loa thanh mà không giải mã. Cần tắt Kết nối âm thanh liên tục, Tăng cường lời thoại và Giảm âm thanh lớn trong cài đặt âm thanh của Apple TV. Để có kết quả tốt nhất, hãy cắm Apple TV trực tiếp vào bộ thu hoặc loa thanh. Tăng cường hội thoại và chế độ ban đêm sẽ giải mã âm thanh khi đang bật.",
++    "bitstream.formatsHelp": "Chỉ những định dạng mà bộ thu hoặc loa thanh giải mã được; phần còn lại được giải mã tại đây. DTS-HD cũng cần DTS. TrueHD và DTS-HD chỉ hoạt động với một số bộ thu và loa thanh, và phát ra tiếng rè trên các thiết bị khác.",
++    "bitstream.hbrLabel": "DTS-HD qua tám kênh",
++    "bitstream.hbrHelp": "Gửi trọn vẹn DTS-HD dưới dạng tám kênh ở 192 kHz, giống như cách gửi TrueHD. Khi tắt, nó đi qua hai kênh, và khung nào không vừa sẽ được gửi dưới dạng lõi DTS. Một số bộ thu phát nó thành tiếng rè.",
++    "bitstream.off": "Cần bật Truyền thẳng bitstream.",
++    "bitstream.hbrNeedsDtsHd": "Cần chọn DTS và DTS-HD trong Định dạng.",
++    "bitstream.warningTitle": "Bật truyền thẳng bitstream?",
++    "bitstream.warning": "Truyền thẳng bitstream gửi âm thanh trực tiếp đến bộ thu hoặc loa thanh qua HDMI. Nếu bộ thu hoặc loa thanh không giải mã được một định dạng nào đó, định dạng đó sẽ phát ra tiếng rè lớn. Hãy giảm âm lượng trước khi bật và tắt truyền thẳng cho bất kỳ định dạng nào phát ra tiếng rè lớn.",
++    "bitstream.warningConfirm": "Bật",
++    "objectAudio.allPassedThrough": "Truyền thẳng bitstream đã gửi TrueHD và DTS.",
++    "objectAudio.notPassedThrough": "Khi bật Truyền thẳng bitstream, tính năng này chỉ kết xuất các định dạng không được chọn trong Định dạng.",
++    "tvOutput.needsAutomatic": "Cần đặt Kênh thành Tự động.",
++    "objectAudio.off": "Bật âm thanh đối tượng để chọn.",
+     "subtitles.styledHelp": "Phụ đề có kiểu, phổ biến trong anime, giữ phông chữ, màu sắc và vị trí riêng trừ khi bật tùy chọn này, khi đó lời thoại sẽ theo kiểu của bạn, còn biển hiệu và bài hát vẫn giữ nguyên giao diện. Phụ đề Blu-ray và DVD giữ nguyên giao diện, ở kích thước đã chọn ở trên.",
+     "upscaling.animeHelp": "Phóng to anime tối đa 1080p lên kích thước màn hình khi phát, bằng các mạng nét vẽ của Anime4K, cho nét vẽ sắc hơn ở các phim cũ và có độ phân giải thấp. Áp dụng cho các nội dung được đánh dấu là anime và cần tvOS 26 trở lên. Video HDR và Dolby Vision, video có kích thước gần bằng màn hình và các kênh trực tiếp được giữ nguyên. Tự tắt với video mà Apple TV không xử lý kịp. Chuyển đổi trong khi đang xem sẽ mở lại video tại vị trí hiện tại.",
+     "upscaling.otherLabel": "Phóng to video khác",
+@@ -1036,6 +1358,20 @@ const TEXT = {
+     "objectAudio.layoutLabel": "扬声器",
+     "objectAudio.layoutHelp": "对象音频渲染所使用的布局。你的接收器或条形音箱会根据自身的扬声器进行适配，因此只有系统配有宽声场和中置高度扬声器时才选择 9.1.6。",
+     "objectAudio.layout714": "7.1.4，或更少扬声器",
++    "bitstream.label": "（实验性）比特流直通",
++    "bitstream.help": "将音频不经解码直接发送到你的功放或回音壁。需要在 Apple TV 的音频设置中关闭“连续音频连接”、“增强对白”和“降低大音量”。为获得最佳效果，请将 Apple TV 直接连接到你的功放或回音壁。对白增强和夜间模式开启时会解码声音。",
++    "bitstream.formatsHelp": "只选你的功放或回音壁能解码的格式；其余格式在此解码。DTS-HD 也需要 DTS。TrueHD 和 DTS-HD 只在部分功放和回音壁上有效，在其他设备上会播放为杂音。",
++    "bitstream.hbrLabel": "通过八声道发送 DTS-HD",
++    "bitstream.hbrHelp": "像发送 TrueHD 一样，以 192 kHz 八声道完整发送 DTS-HD。关闭时，它通过两个声道发送，放不下的帧以 DTS 核心发送。部分功放会将其播放为杂音。",
++    "bitstream.off": "需要开启比特流直通。",
++    "bitstream.hbrNeedsDtsHd": "需要在“格式”中选择 DTS 和 DTS-HD。",
++    "bitstream.warningTitle": "开启比特流直通？",
++    "bitstream.warning": "比特流直通通过 HDMI 将音频直接发送到你的功放或回音壁。如果你的功放或回音壁无法解码某种格式，它会播放为很响的杂音。开启前请先调低音量，并为任何播放为很响杂音的格式关闭直通。",
++    "bitstream.warningConfirm": "开启",
++    "objectAudio.allPassedThrough": "比特流直通已在发送 TrueHD 和 DTS。",
++    "objectAudio.notPassedThrough": "开启比特流直通时，它只渲染未在“格式”中选择的格式。",
++    "tvOutput.needsAutomatic": "需要将频道设为自动。",
++    "objectAudio.off": "打开对象音频后才能选择。",
+     "subtitles.styledHelp": "动漫中常见的样式化字幕会保留自己的字体、颜色和位置，开启此选项后，对白会采用你设置的样式，标牌和歌曲则保留原有外观。蓝光和 DVD 字幕保留原有外观，大小按上方所选设置。",
+     "upscaling.animeHelp": "播放时将最高 1080p 的动漫放大至屏幕尺寸，使用 Anime4K 的线条艺术网络，让旧作和低分辨率节目的线条更清晰。适用于标记为动漫的内容，需要 tvOS 26 或更高版本。HDR 和 Dolby Vision 视频、与屏幕大小相近的视频以及直播频道保持不变。如果 Apple TV 处理不过来，会自动关闭。在视频播放期间切换会从当前位置重新打开视频。",
+     "upscaling.otherLabel": "放大其他视频",
+diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
+index 068f7d5..16aa44f 100644
+--- a/packages/web/src/lib/settings/index.ts
++++ b/packages/web/src/lib/settings/index.ts
+@@ -471,6 +471,15 @@ const gesture = record(GESTURES, (name) =>
+   device<boolean>(`aiostreams-web-controls-gesture-${name}`, true)
+ );
+ 
++/**
++ * The formats the Apple TV app's bitstream passthrough sends whole (AIOStreamsTVOS), apart from the other
++ * apps' passthrough formats. All on at first; turning passthrough on warns that a format the receiver
++ * doesn't decode plays as static.
++ */
++const bitstreamFormat = record(PASSTHROUGH_FORMATS, (format) =>
++  device<boolean>(`aiostreams-web-audio-bitstream-${format}`, true)
++);
++
+ const passthroughFormat = record(PASSTHROUGH_FORMATS, (format) =>
+   device<boolean>(
+     `aiostreams-web-audio-passthrough-${format}`,
+@@ -984,6 +993,24 @@ export const settings = {
+       '7.1.4',
+       OBJECT_AUDIO_LAYOUTS
+     ),
++    /**
++     * The Apple TV app sends AC-3, E-AC-3, DTS, TrueHD and DTS-HD to an HDMI receiver undecoded (AetherEngine's experimental
++     * bitstream passthrough), for the formats in `bitstreamFormats`. `objectAudio` renders the rest.
++     */
++    bitstreamPassthrough: device<boolean>(
++      'aiostreams-web-audio-bitstream-passthrough',
++      false
++    ),
++    bitstreamFormat,
++    bitstreamFormats: group(bitstreamFormat),
++    /**
++     * DTS-HD over eight channels at 192 kHz (HDMI high bit rate) in place of two (AIOStreamsTVOS). On by
++     * default, as two channels can't carry a DTS-HD peak.
++     */
++    bitstreamDtsHdHbr: device<boolean>(
++      'aiostreams-web-audio-bitstream-dtshd-hbr',
++      true
++    ),
+   },
+   subtitle: {
+     ...subtitleLook,

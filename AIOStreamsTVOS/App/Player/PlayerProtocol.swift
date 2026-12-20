@@ -136,9 +136,15 @@ struct PlayerSettings: Equatable {
     var objectAudio = false
     /// The page's Speakers choice under it: 7.1.4 (the default) or 9.1.6, the two beds DTS:X renders into.
     var objectAudioLayout: SpatialSpeakerLayout = .l714
-    /// The page's (Experimental) Bitstream passthrough switch (tvOS only, patches/web/0165): AC-3, E-AC-3 and DTS (DTS-HD as its core) go
-    /// to an HDMI receiver undecoded (`AetherPlayer.options`). The page never sends it with `objectAudio`.
+    /// The page's (Experimental) Bitstream passthrough switch (tvOS only, patches/web/0165): the formats in
+    /// `bitstreamFormats` go to an HDMI receiver undecoded (`AetherPlayer.options`). With `objectAudio` on too, the
+    /// engine decides per track: a format passed through goes whole, the rest gets its objects rendered.
     var bitstreamPassthrough = false
+    /// The formats it sends whole, in mpv's names (patches/web/0165): `ac3`, `eac3`, `dts`, `dts-hd` (DTS-HD and
+    /// its DTS core), `truehd`. A page from before Formats sends none, and gets the switch's old three.
+    var bitstreamFormats: [String] = ["ac3", "eac3", "dts"]
+    /// DTS-HD over eight channels at 192 kHz (HDMI high bit rate) in place of two (patches/web/0165).
+    var bitstreamDtsHdHbr = false
     /// The page's upscaling for what plays (`upscalingOn` in the web app's lib/playback/upscaling.ts): for a
     /// title it takes for anime (an AniList, Kitsu, MyAnimeList or AniDB id on it, its season or its show)
     /// its Anime upscaling, for anything else its Upscale other video (patches/web/0033), or as its
@@ -172,6 +178,9 @@ struct PlayerSettings: Equatable {
     /// from when it was tuned to, in minutes, to rewind and fast forward in; 0 keeps none. From the next
     /// channel tuned to (`AetherPlayer.options`).
     var liveRewindMinutes = 30.0
+    /// The page's Software player cache (patches/web/0168), this device's own: where the engine's software player
+    /// keeps the packets it has read ahead and played. Automatic is purgeable memory on tvOS (`AetherPlayer.options`).
+    var softwarePacketCache: SoftwarePacketCacheStorage = .automatic
 }
 
 enum PlayerProtocol {
@@ -260,8 +269,12 @@ enum PlayerProtocol {
         settings.nightMode = message.flag("nightMode") == true
         settings.objectAudio = message.flag("objectAudio") == true
         settings.objectAudioLayout = message.text("objectAudioLayout") == "9.1.6" ? .l916 : .l714
-        // One or the other: object audio decodes what passthrough would send whole, so it wins a message with both.
-        settings.bitstreamPassthrough = message.flag("bitstreamPassthrough") == true && !settings.objectAudio
+        // Both can be on: passthrough sends its formats whole, object audio renders the rest (patches/web/0165).
+        settings.bitstreamPassthrough = message.flag("bitstreamPassthrough") == true
+        if let formats = message["bitstreamFormats"] as? [Any] {
+            settings.bitstreamFormats = formats.compactMap { $0 as? String }.filter { passthroughFormats.contains($0) }
+        }
+        settings.bitstreamDtsHdHbr = message.flag("bitstreamDtsHdHbr") == true
         settings.upscaling = message.flag("upscaling") == true
         settings.upscalingAnime = message.flag("upscalingAnime") == true
         settings.dolbyVisionFel = message.flag("dolbyVisionFel") == true
@@ -277,6 +290,11 @@ enum PlayerProtocol {
         // Only the page's own choices (`LIVE_REWIND_MINUTES`); anything else is its default half hour.
         let rewind = message.number("liveRewindMinutes") ?? 30
         settings.liveRewindMinutes = liveRewindChoices.contains(rewind) ? rewind : 30
+        switch message.text("softwareCache") {
+        case "memory": settings.softwarePacketCache = .memory
+        case "disk": settings.softwarePacketCache = .disk
+        default: settings.softwarePacketCache = .automatic
+        }
         // The page still sends its Cache size (`cacheMb`); the player always buffers as Automatic.
         return settings
     }
