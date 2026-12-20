@@ -66,6 +66,9 @@ final class PlayerChannel {
     /// The page's Live TV rewind: how far back a live channel is kept, in minutes, read at the next live
     /// load; 0 keeps none. A half hour until the page says, as its own default is.
     private var liveRewindMinutes: Double = 30
+    /// The page's Software player cache: where the engine's software player keeps the packets it has read
+    /// ahead and played, read at the next load. Automatic is a disk store on iOS, as the engine's default is.
+    private var softwarePacketCache: SoftwarePacketCacheStorage = .automatic
     /// The live channel playing was loaded with a rewind window (`liveRewindMinutes` wasn't 0).
     private var rewindsLive = false
     /// A live channel's rewind window, in whole seconds, as the page was last told (`liveRangeChanged`).
@@ -1006,6 +1009,9 @@ final class PlayerChannel {
             if let on = JSON.flag(message["hardwareDecoding"]) { hardwareDecoding = on }
             if let on = JSON.flag(message["upscaling"]) { setUpscaling(on) }
             if let minutes = JSON.number(message["liveRewindMinutes"]) { liveRewindMinutes = max(minutes, 0) }
+            if let cache = message["softwareCache"] as? String {
+                softwarePacketCache = cache == "memory" ? .memory : cache == "disk" ? .disk : .automatic
+            }
         case "now-playing":
             let item = message["item"] as? [String: Any]
             nowPlaying.setItem(item)
@@ -1173,6 +1179,8 @@ final class PlayerChannel {
         // The page's Hardware decoding switch, for video that shows artefacts or stays black: off decodes in
         // software on the engine's software player, as on the Apple TV.
         if !hardwareDecoding { options.preferredDecodePath = .software }
+        // The page's Software player cache: memory, disk, or the engine's own pick (disk on iOS).
+        options.softwarePacketCacheStorage = softwarePacketCache
         // Anime upscaling: the page asks for it on a title it knows is anime, with its setting on. A trailer
         // stays as it is.
         let trailer = JSON.flag(message["trailer"]) == true

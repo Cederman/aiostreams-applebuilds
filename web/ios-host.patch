@@ -613,20 +613,21 @@ index f538848..2c86a25 100644
    );
  }
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index a094579..8b6f85f 100644
+index a094579..ad3aa3a 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
-@@ -45,7 +45,9 @@ import {
+@@ -45,7 +45,10 @@ import {
    SEEK_STEPS,
    VOLUME_STEPS,
    CACHE_SIZES,
 +  LIVE_REWIND_MINUTES,
    type CacheSize,
++  type SoftwareCache,
 +  type LiveRewindMinutes,
    type PlayerBack,
    type PlayerEngine,
    type PipWindow,
-@@ -73,9 +75,11 @@ export function PlayerSection() {
+@@ -73,9 +76,11 @@ export function PlayerSection() {
        {!host.play && <PlayerCard />}
        {!host.play && <StartingCard />}
        {!host.play && <StreamingCard />}
@@ -639,7 +640,17 @@ index a094579..8b6f85f 100644
        {host.name === 'desktop' && (
          <SettingsCard name="mpv" title="mpv">
            <SettingsRow
-@@ -286,7 +290,8 @@ function PlayerCard() {
+@@ -158,6 +163,9 @@ function PlayerCard() {
+   const [engine, setEngine] = useSetting(settings.player.engine);
+   const browserEngine = engine === 'browser' ? engine : 'webgpu';
+   const [cacheSize, setCacheSize] = useSetting(settings.player.cacheSize);
++  const [softwareCache, setSoftwareCache] = useSetting(
++    settings.player.softwareCache
++  );
+   const [back, setBack] = useSetting(settings.player.back);
+   const [pipWindow, setPipWindow] = useSetting(
+     settings.player.pictureInPicture
+@@ -286,7 +294,8 @@ function PlayerCard() {
            onValueChange={(v) => setQuality(Number(v))}
          />
        )}
@@ -649,7 +660,28 @@ index a094579..8b6f85f 100644
          <Select
            label={t`Cache size`}
            help={t`How much of the video the player holds in memory: ahead, to ride out a slow connection, and behind, to seek back at once. Automatic sizes it from this device's memory.`}
-@@ -354,6 +359,31 @@ function LeavingCard() {
+@@ -295,6 +304,20 @@ function PlayerCard() {
+           onValueChange={(v) => setCacheSize(v as CacheSize)}
+         />
+       )}
++      {/* The iOS app's software player keeps its packets in memory or on disk. */}
++      {currentHost().name === 'ios-app' && own && (
++        <Select
++          label={t`Software player cache`}
++          help={t`For anything that plays on the software player: Upscaled video, AV1 on a device without an AV1 decoder, VP9, interlaced video, and every video when hardware decoding is turned off.`}
++          options={[
++            { value: 'auto', label: t`Automatic` },
++            { value: 'memory', label: t`Memory` },
++            { value: 'disk', label: t`Disk` },
++          ]}
++          value={softwareCache}
++          onValueChange={(v) => setSoftwareCache(v as SoftwareCache)}
++        />
++      )}
+       {canMinimise() && own && (
+         <Select
+           label={t`Back in the player`}
+@@ -354,6 +377,31 @@ function LeavingCard() {
    );
  }
  
@@ -681,7 +713,7 @@ index a094579..8b6f85f 100644
  function ControlsCard() {
    const [seekStep, setSeekStep] = useSetting(settings.controls.seekStep);
    const [volumeStep, setVolumeStep] = useSetting(settings.controls.volumeStep);
-@@ -395,6 +425,7 @@ function ControlsCard() {
+@@ -395,6 +443,7 @@ function ControlsCard() {
          onValueChange={(v) => setHoldRate(Number(v))}
        />
        {!currentHost().tv && <GestureSettings />}
@@ -689,7 +721,7 @@ index a094579..8b6f85f 100644
        <Switch
          side="right"
          label={t`Show the time`}
-@@ -413,6 +444,36 @@ function ControlsCard() {
+@@ -413,6 +462,36 @@ function ControlsCard() {
    );
  }
  
@@ -726,7 +758,7 @@ index a094579..8b6f85f 100644
  function VideoCard() {
    const host = currentHost();
    const shell = !!shellHost();
-@@ -424,6 +485,9 @@ function VideoCard() {
+@@ -424,6 +503,9 @@ function VideoCard() {
      settings.video.hardwareDecoding
    );
    const [dolbyVision, setDolbyVision] = useSetting(settings.video.dolbyVision);
@@ -736,7 +768,7 @@ index a094579..8b6f85f 100644
    const [upscaling, setUpscaling] = useSetting(settings.video.upscaling);
    const [superResolution, setSuperResolution] = useSetting(
      settings.video.superResolution
-@@ -463,6 +527,15 @@ function VideoCard() {
+@@ -463,6 +545,15 @@ function VideoCard() {
            onValueChange={setDolbyVision}
          />
        )}
@@ -2268,7 +2300,7 @@ index 0000000..bed30d9
 +  },
 +};
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e961c7d..f52a16a 100644
+index e961c7d..34606b5 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
 @@ -33,6 +33,7 @@ import {
@@ -2372,7 +2404,7 @@ index e961c7d..f52a16a 100644
      togglePictureInPicture:
        external || !shell.pip ? undefined : () => shell.send({ type: 'pip' }),
      ownText(id) {
-@@ -567,9 +598,17 @@ export function playerSettings() {
+@@ -567,9 +598,19 @@ export function playerSettings() {
      dolbyVision: video.dolbyVision.read(),
      dialogueBoost: audio.dialogueBoost.read(),
      nightMode: audio.nightMode.read(),
@@ -2386,6 +2418,8 @@ index e961c7d..f52a16a 100644
 +      liveRewindMinutes: video.liveRewind.read(),
 +      // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
 +      dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
++      // Where the software player keeps what it has read: auto, memory or disk.
++      softwareCache: settings.player.softwareCache.read(),
 +    }),
      ...(android
        ? {
@@ -2691,13 +2725,17 @@ index 1cc1a4c..6a5b018 100644
    };
  }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15db..5bcb4b6 100644
+index c5c15db..9b32877 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -276,6 +276,10 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
+@@ -276,6 +276,14 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
  export const CACHE_SIZES = ['auto', '128', '256', '512', '1000'] as const;
  export type CacheSize = (typeof CACHE_SIZES)[number];
  
++/** Where the iOS app's software player keeps the packets it has read. */
++export const SOFTWARE_CACHES = ['auto', 'memory', 'disk'] as const;
++export type SoftwareCache = (typeof SOFTWARE_CACHES)[number];
++
 +/** How far back the iOS app keeps a live channel to rewind into, in minutes; 0 keeps none. */
 +export const LIVE_REWIND_MINUTES = [0, 15, 30, 60, 120] as const;
 +export type LiveRewindMinutes = (typeof LIVE_REWIND_MINUTES)[number];
@@ -2705,7 +2743,7 @@ index c5c15db..5bcb4b6 100644
  export const onPhone = () =>
    appBridge()?.platform === 'android' && !appBridge()?.tv;
  
-@@ -446,6 +450,8 @@ const discord = record(DISCORD_EVENTS, (event) =>
+@@ -446,6 +454,8 @@ const discord = record(DISCORD_EVENTS, (event) =>
   */
  export const settings = {
    interface: {
@@ -2714,7 +2752,7 @@ index c5c15db..5bcb4b6 100644
      /** A catalog's locale, or `auto` for the system's language. */
      language: synced<string>(
        'language',
-@@ -703,6 +709,22 @@ export const settings = {
+@@ -703,6 +713,22 @@ export const settings = {
      shortcuts: deviceLists('aiostreams-web-controls-shortcuts', [
        'aiostreams-web-shortcuts',
      ]),
@@ -2737,7 +2775,19 @@ index c5c15db..5bcb4b6 100644
      thumbnails: device<boolean>('aiostreams-web-controls-thumbnails', true),
      timeLeft: device<boolean>('aiostreams-web-controls-time-left', false),
      clock: device<boolean>('aiostreams-web-controls-clock', true),
-@@ -823,6 +845,26 @@ export const settings = {
+@@ -724,6 +750,11 @@ export const settings = {
+       'auto',
+       CACHE_SIZES
+     ),
++    softwareCache: device<SoftwareCache>(
++      'aiostreams-web-player-software-cache',
++      'auto',
++      SOFTWARE_CACHES
++    ),
+     quality: device<number>('aiostreams-web-player-quality', 0, QUALITIES),
+     back: device<PlayerBack>(
+       'aiostreams-web-player-back',
+@@ -823,6 +854,26 @@ export const settings = {
        false
      ),
      hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
@@ -2764,7 +2814,7 @@ index c5c15db..5bcb4b6 100644
    },
    audio: {
      channels: device<AudioChannels>(
-@@ -864,6 +906,10 @@ export const settings = {
+@@ -864,6 +915,10 @@ export const settings = {
        undefined,
        ['aiostreams-app-night-mode']
      ),
