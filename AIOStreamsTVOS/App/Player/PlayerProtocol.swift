@@ -140,10 +140,10 @@ struct PlayerSettings: Equatable {
     /// `bitstreamFormats` go to an HDMI receiver undecoded (`AetherPlayer.options`). With `objectAudio` on too, the
     /// engine decides per track: a format passed through goes whole, the rest gets its objects rendered.
     var bitstreamPassthrough = false
-    /// The formats it sends whole, in mpv's names (patches/web/0167): `ac3`, `eac3`, `dts`, `dts-hd` (DTS-HD and
-    /// its DTS core), `truehd`. A page from before that patch sends none, and gets the switch's old three.
+    /// The formats it sends whole, in mpv's names (patches/web/0165): `ac3`, `eac3`, `dts`, `dts-hd` (DTS-HD and
+    /// its DTS core), `truehd`. A page from before Formats sends none, and gets the switch's old three.
     var bitstreamFormats: [String] = ["ac3", "eac3", "dts"]
-    /// DTS-HD over eight channels at 192 kHz (HDMI high bit rate) in place of two (patches/web/0167).
+    /// DTS-HD over eight channels at 192 kHz (HDMI high bit rate) in place of two (patches/web/0165).
     var bitstreamDtsHdHbr = false
     /// The page's upscaling for what plays (`upscalingOn` in the web app's lib/playback/upscaling.ts): for a
     /// title it takes for anime (an AniList, Kitsu, MyAnimeList or AniDB id on it, its season or its show)
@@ -269,7 +269,7 @@ enum PlayerProtocol {
         settings.nightMode = message.flag("nightMode") == true
         settings.objectAudio = message.flag("objectAudio") == true
         settings.objectAudioLayout = message.text("objectAudioLayout") == "9.1.6" ? .l916 : .l714
-        // Both can be on: passthrough sends its formats whole, object audio renders the rest (patches/web/0167).
+        // Both can be on: passthrough sends its formats whole, object audio renders the rest (patches/web/0165).
         settings.bitstreamPassthrough = message.flag("bitstreamPassthrough") == true
         if let formats = message["bitstreamFormats"] as? [Any] {
             settings.bitstreamFormats = formats.compactMap { $0 as? String }.filter { passthroughFormats.contains($0) }

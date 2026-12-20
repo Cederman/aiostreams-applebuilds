@@ -661,7 +661,7 @@ final class AetherPlayer {
         // mode), and keeps the renderer at full volume while it sends bursts. Not for a trailer, which plays muted in
         // a box and would move the TV's receiver onto a format change for it. Only with Audio channels on Automatic,
         // as Object audio: a channel limit is shaping, which decodes anyway.
-        // The page's Formats under it (patches/web/0167) pick the codecs that go whole. TrueHD and DTS-HD go as eight
+        // The page's Formats under it (patches/web/0165) pick the codecs that go whole. TrueHD and DTS-HD go as eight
         // channels at 192 kHz through Remote IO, which locks on some receivers (a Samsung HW-Q990F) and plays as static
         // on others (two Denons, AE#1302); the page warns of that as the switch is turned on. DTS-HD goes in stereo, a frame that
         // doesn't fit as its core, unless the page's DTS-HD over eight channels is on.
