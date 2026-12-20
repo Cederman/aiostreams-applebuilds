@@ -16,14 +16,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // socket2, which don't set it, and Rust's runtime only ignores the signal for a program's own
         // main, not a library linked into an app. Ignored, such a write fails with EPIPE instead.
         signal(SIGPIPE, SIG_IGN)
-        // Test build (AE#1302): two-channel bursts (AC-3, E-AC-3, DTS) through Remote IO too, as TrueHD's eight
-        // channels are. DD+ on the sample-buffer renderer buzzed for a few seconds at each start, play after a
-        // pause and seek on a Samsung HW-Q990F, where TrueHD through Remote IO started clean. Set before the
-        // engine reads it at its first load.
-        setenv("AETHER_BITSTREAM_REMOTEIO", "1", 1)
-        // With the renderer left out, DD+ still clicked once at each of those points. Zeros in place of pause
-        // bursts, at a run's start and in Remote IO's idle frames, as TrueHD gets.
-        setenv("AETHER_BITSTREAM_START_FILL", "zeros", 1)
         // Declared, not activated: the player activates it per video, so the HDMI route opens at full width.
         AudioOutput.declare()
         return true
