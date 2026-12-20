@@ -661,14 +661,13 @@ final class AetherPlayer {
         // mode), and keeps the renderer at full volume while it sends bursts. Not for a trailer, which plays muted in
         // a box and would move the TV's receiver onto a format change for it. Only with Audio channels on Automatic,
         // as Object audio: a channel limit is shaping, which decodes anyway.
-        options.audioBitstreamPassthrough = asksPassthrough(request)
-        // The engine's lossless option (`audioBitstreamPassthroughLossless`: TrueHD as Dolby MAT over eight channels at
-        // 192 kHz, DTS-HD whole) stays off, so TrueHD decodes as before and DTS-HD goes as its core. Tried on a Samsung
-        // soundbar on the Apple TV's own HDMI: the eight channels reached it as "Multichannel PCM" with no sound, and
-        // DTS-HD as its core anyway. tvOS's audio server runs the sample-buffer renderer's queue through its mixer
-        // and a time-stretcher at rate 1, which a player writing the same eight channels through Remote IO avoids.
-        // A Denon receiver on the Apple TV's own HDMI showed the same for TrueHD (AetherEngine#1302), and two Sonos
-        // soundbars behind a TV stayed silent on DTS-HD bursts.
+        // Test build (AE#1302): every codec goes whole, TrueHD and DTS-HD included, as eight channels at 192 kHz through
+        // Remote IO. Engine 7.84+ (upstream d5fdf7ae) plays that route in the default session mode and names the HDMI
+        // output as the media clock (Remote IO property 2024), which is what got TrueHD and DTS-HD to lock on a Samsung
+        // HW-Q990F on the first play after a restart. Before that, the eight channels reached the bar as "Multichannel
+        // PCM" with no sound. A Denon took no eight-channel burst at all, and a Sonos decodes no DTS-HD, so `main`
+        // should keep these two behind their own switch.
+        options.audioBitstreamPassthroughCodecs = asksPassthrough(request) ? Set(BitstreamCodec.allCases) : []
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:
