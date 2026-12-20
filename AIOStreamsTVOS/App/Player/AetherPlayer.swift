@@ -786,6 +786,11 @@ final class AetherPlayer {
         // pictures. Not in picture in picture, while paused, seeking or buffering, nor on AirPlay; it needs
         // `pictureInPictureActive` set from the window's start to its end or failure (`setPictureInPicture`).
         options.nativeVideoFrameRecovery = true
+        // The page's Software player cache (patches/web/0168): the engine's software player keeps its packets in
+        // purgeable memory on tvOS (96 MB ahead, up to 128 MB played) unless it's set to disk, which holds more but
+        // whose writes measured stalling the demuxer during a fast download. Native playback keeps its segments on
+        // disk either way. Read at each load.
+        options.softwarePacketCacheStorage = settings.softwarePacketCache
         return options
     }
 

@@ -178,6 +178,9 @@ struct PlayerSettings: Equatable {
     /// from when it was tuned to, in minutes, to rewind and fast forward in; 0 keeps none. From the next
     /// channel tuned to (`AetherPlayer.options`).
     var liveRewindMinutes = 30.0
+    /// The page's Software player cache (patches/web/0168), this device's own: where the engine's software player
+    /// keeps the packets it has read ahead and played. Automatic is purgeable memory on tvOS (`AetherPlayer.options`).
+    var softwarePacketCache: SoftwarePacketCacheStorage = .automatic
 }
 
 enum PlayerProtocol {
@@ -287,6 +290,11 @@ enum PlayerProtocol {
         // Only the page's own choices (`LIVE_REWIND_MINUTES`); anything else is its default half hour.
         let rewind = message.number("liveRewindMinutes") ?? 30
         settings.liveRewindMinutes = liveRewindChoices.contains(rewind) ? rewind : 30
+        switch message.text("softwareCache") {
+        case "memory": settings.softwarePacketCache = .memory
+        case "disk": settings.softwarePacketCache = .disk
+        default: settings.softwarePacketCache = .automatic
+        }
         // The page still sends its Cache size (`cacheMb`); the player always buffers as Automatic.
         return settings
     }

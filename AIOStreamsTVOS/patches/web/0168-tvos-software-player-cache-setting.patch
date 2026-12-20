@@ -1,0 +1,99 @@
+diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
+index e2b7434..2a76052 100644
+--- a/packages/web/src/app/settings/player.tsx
++++ b/packages/web/src/app/settings/player.tsx
+@@ -49,6 +49,7 @@ import {
+   HDR_TONE_MAPS,
+   LIVE_REWIND_MINUTES,
+   type CacheSize,
++  type SoftwareCache,
+   type HdrToneMap,
+   type LiveRewindMinutes,
+   type PlayerBack,
+@@ -165,6 +166,9 @@ function PlayerCard() {
+   const [engine, setEngine] = useSetting(settings.player.engine);
+   const browserEngine = engine === 'browser' ? engine : 'webgpu';
+   const [cacheSize, setCacheSize] = useSetting(settings.player.cacheSize);
++  const [softwareCache, setSoftwareCache] = useSetting(
++    settings.player.softwareCache
++  );
+   const [back, setBack] = useSetting(settings.player.back);
+   const [pipWindow, setPipWindow] = useSetting(
+     settings.player.pictureInPicture
+@@ -303,6 +307,20 @@ function PlayerCard() {
+           onValueChange={(v) => setCacheSize(v as CacheSize)}
+         />
+       )}
++      {/* The Apple TV app's software player keeps its packets in memory or on disk (AIOStreamsTVOS). */}
++      {appleTv() && own && (
++        <Select
++          label={tvText('player.softwareCacheLabel')}
++          help={tvText('player.softwareCacheHelp')}
++          options={[
++            { value: 'auto', label: tvText('player.softwareCacheAuto') },
++            { value: 'memory', label: tvText('player.softwareCacheMemory') },
++            { value: 'disk', label: tvText('player.softwareCacheDisk') },
++          ]}
++          value={softwareCache}
++          onValueChange={(v) => setSoftwareCache(v as SoftwareCache)}
++        />
++      )}
+       {canMinimise() && own && (
+         <Select
+           label={t`Back in the player`}
+diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
+index be218b3..dba3de3 100644
+--- a/packages/web/src/lib/hosts/shell/player.ts
++++ b/packages/web/src/lib/hosts/shell/player.ts
+@@ -620,6 +620,8 @@ export function playerSettings() {
+       // The formats it sends whole, as mpv names them, and DTS-HD over eight channels.
+       bitstreamFormats: formatList(audio.bitstreamFormats.read()),
+       bitstreamDtsHdHbr: audio.bitstreamDtsHdHbr.read(),
++      // Where the software player keeps what it has read: auto, memory or disk.
++      softwareCache: settings.player.softwareCache.read(),
+       upscalingAnime: upscalingAnime(),
+       // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
+       dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
+diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
+index 478b846..b16e8ad 100644
+--- a/packages/web/src/lib/hosts/shell/tvos-text.ts
++++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
+@@ -34,6 +34,11 @@ const TEXT = {
+     "bitstream.warningTitle": "Enable bitstream passthrough?",
+     "bitstream.warning": "Bitstream passthrough sends audio directly to your receiver or soundbar over HDMI. If your receiver or soundbar doesn't decode a specific format, it will play as loud static. Turn your volume down before enabling, and turn off passthrough for any format that plays as loud static.",
+     "bitstream.warningConfirm": "Turn on",
++    "player.softwareCacheLabel": "Software player cache",
++    "player.softwareCacheHelp": "For anything that plays on the software player: Upscaled video, AV1, VP9, interlaced video, bitstream passthrough, and every video when hardware decoding is turned off.",
++    "player.softwareCacheAuto": "Automatic",
++    "player.softwareCacheMemory": "Memory",
++    "player.softwareCacheDisk": "Disk",
+     "objectAudio.allPassedThrough": "Bitstream passthrough already sends TrueHD and DTS.",
+     "objectAudio.notPassedThrough": "With Bitstream passthrough on, it renders only the formats not picked in Formats.",
+     "tvOutput.needsAutomatic": "Needs Channels on Automatic.",
+diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
+index 16aa44f..25be0f5 100644
+--- a/packages/web/src/lib/settings/index.ts
++++ b/packages/web/src/lib/settings/index.ts
+@@ -305,6 +305,10 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
+ export const CACHE_SIZES = ['auto', '128', '256', '512', '1000'] as const;
+ export type CacheSize = (typeof CACHE_SIZES)[number];
+ 
++/** Where the Apple TV app's software player keeps the packets it has read (AIOStreamsTVOS). */
++export const SOFTWARE_CACHES = ['auto', 'memory', 'disk'] as const;
++export type SoftwareCache = (typeof SOFTWARE_CACHES)[number];
++
+ export const onPhone = () =>
+   appBridge()?.platform === 'android' && !appBridge()?.tv;
+ 
+@@ -792,6 +796,11 @@ export const settings = {
+       'auto',
+       CACHE_SIZES
+     ),
++    softwareCache: device<SoftwareCache>(
++      'aiostreams-web-player-software-cache',
++      'auto',
++      SOFTWARE_CACHES
++    ),
+     quality: device<number>('aiostreams-web-player-quality', 0, QUALITIES),
+     back: device<PlayerBack>(
+       'aiostreams-web-player-back',
