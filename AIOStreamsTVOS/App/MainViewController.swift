@@ -533,6 +533,9 @@ final class MainViewController: UIViewController, RemoteReceiver {
         guard updateChecked, pageReady else { return }
         guard let version = updateFound else { return }
         updateFound = nil
+        // Turned off in Settings > About > Update notices (wizaarddlabs/aiostreams-applebuilds#28), which the
+        // page has told by now (`pageReady`).
+        guard UserDefaults.standard.object(forKey: "update.notice") as? Bool ?? true else { return }
         guard presentedViewController == nil, player?.playing != true else { return }
         UpdateCheck.markShown(version)
         // In the page's language, as the page has loaded by now (`pageReady`).
@@ -805,6 +808,9 @@ final class MainViewController: UIViewController, RemoteReceiver {
             leaveApp()
         case "tvos-storage":
             storage.apply(message)
+        case "tvos-update-notice":
+            // Settings > About > Update notices, kept for the next launch's notice (`offerUpdate`).
+            if let on = message.flag("on") { UserDefaults.standard.set(on, forKey: "update.notice") }
         case "tvos-artwork-cache":
             // The page's cache settings, as the bridge reads them (ArtworkCache).
             let limit = message.number("limit").map { Int(min(max($0, 0), 1e13)) } ?? ArtworkCache.defaultLimit

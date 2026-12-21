@@ -1108,6 +1108,39 @@ enum BridgeScript {
   } catch {}
 
   /*
+   * The page's Settings > About > Update notices (patches/web/0169), told to the app as the page
+   * starts and as it changes: the app offers a newer release as it opens only while it's on
+   * (wizaarddlabs/aiostreams-applebuilds#28). The page keeps it as JSON, absent while on.
+   */
+  try {
+    const UPDATE_NOTICE = 'aiostreams-web-app-update-notice';
+    let toldNotice = null;
+    const tellNotice = () => {
+      let on = true;
+      try {
+        on = JSON.parse(localStorage.getItem(UPDATE_NOTICE) ?? 'true') !== false;
+      } catch {}
+      if (on === toldNotice) return;
+      toldNotice = on;
+      post({ type: 'tvos-update-notice', on });
+    };
+    const proto = Storage.prototype;
+    const { setItem, removeItem, clear } = proto;
+    proto.setItem = function (key, value) {
+      setItem.call(this, key, value);
+      if (String(key) === UPDATE_NOTICE) tellNotice();
+    };
+    proto.removeItem = function (key) {
+      removeItem.call(this, key);
+      if (String(key) === UPDATE_NOTICE) tellNotice();
+    };
+    proto.clear = function () {
+      clear.call(this);
+      tellNotice();
+    };
+    tellNotice();
+  } catch {}
+  /*
    * The app's artwork cache, which the page's Settings > Cache decides (ArtworkCache.swift): the page's
    * own saved artwork comes back as blob URLs, which this WebKit doesn't draw, so the page saves none
    * (patches/web/0071) and the app keeps what it fetches. Its "Save what you browse" and Artwork

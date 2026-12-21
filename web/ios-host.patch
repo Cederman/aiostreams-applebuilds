@@ -481,6 +481,61 @@ index 0e7b0ea..bc6db8e 100644
              shell.app,
            ],
            ...(shell.player && !shell.mpv
+diff --git a/packages/web/src/app/settings/apps.tsx b/packages/web/src/app/settings/apps.tsx
+index aafae60..a805187 100644
+--- a/packages/web/src/app/settings/apps.tsx
++++ b/packages/web/src/app/settings/apps.tsx
+@@ -162,20 +162,39 @@ function DiscordCard() {
+   );
+ }
+ 
++/** The iOS app's notice of a newer release as it opens. */
++function UpdateNoticeCard() {
++  const [on, setOn] = useSetting(settings.app.updateNotice);
++  return (
++    <SettingsCard name="updates" title={t`Updates`} holds="device">
++      <Switch
++        side="right"
++        label={t`Update notices`}
++        help={t`Tells you when a newer version of the app is out, as it opens.`}
++        value={on}
++        onValueChange={setOn}
++      />
++    </SettingsCard>
++  );
++}
++
+ export function AppSection() {
+   const app = currentHost().settings;
+   return (
+-    <SettingsCard>
+-      <SettingsRow label={t`App settings`} help={app?.help}>
+-        <Button
+-          intent="gray-outline"
+-          className="w-full rounded-full sm:w-auto"
+-          onClick={app?.open}
+-        >
+-          <Trans>Open</Trans>
+-        </Button>
+-      </SettingsRow>
+-    </SettingsCard>
++    <>
++      {currentHost().name === 'ios-app' && <UpdateNoticeCard />}
++      <SettingsCard>
++        <SettingsRow label={t`App settings`} help={app?.help}>
++          <Button
++            intent="gray-outline"
++            className="w-full rounded-full sm:w-auto"
++            onClick={app?.open}
++          >
++            <Trans>Open</Trans>
++          </Button>
++        </SettingsRow>
++      </SettingsCard>
++    </>
+   );
+ }
+ 
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
 index 21efbfa..62c9439 100644
 --- a/packages/web/src/app/settings/audio.tsx
@@ -2211,10 +2266,10 @@ index 6910077..3fe54d0 100644
  }
 diff --git a/packages/web/src/lib/hosts/shell/ios.ts b/packages/web/src/lib/hosts/shell/ios.ts
 new file mode 100644
-index 0000000..bed30d9
+index 0000000..44cfca1
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/ios.ts
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,96 @@
 +import type { Host } from '..';
 +import { appBridge, ask } from './bridge';
 +import { appEngine, keepSubtitleFont } from './player';
@@ -2240,6 +2295,17 @@ index 0000000..bed30d9
 +  };
 +  sendHaptics();
 +  const stopHaptics = onSettingsChange(sendHaptics);
++  // Settings > iOS app > Update notices, to the app, which offers a newer release as it opens and
++  // keeps the choice for the next launch.
++  let updateNotice: boolean | undefined;
++  const sendUpdateNotice = () => {
++    const on = settings.app.updateNotice.read();
++    if (on === updateNotice) return;
++    updateNotice = on;
++    appBridge()?.send({ type: 'update-notice', on });
++  };
++  sendUpdateNotice();
++  const stopUpdateNotice = onSettingsChange(sendUpdateNotice);
 +  const unsubscribe = appBridge()?.subscribe((m) => {
 +    if (m.type === 'fullscreen') {
 +      fullscreen = m.value;
@@ -2252,6 +2318,7 @@ index 0000000..bed30d9
 +  return () => {
 +    unsubscribe?.();
 +    stopHaptics();
++    stopUpdateNotice();
 +  };
 +}
 +
@@ -2279,7 +2346,7 @@ index 0000000..bed30d9
 +  // A tab of its own for the app's diagnostics, which Open shares from the system's share sheet.
 +  settings: {
 +    label: 'iOS app',
-+    description: 'Diagnostics for a problem report',
++    description: 'Update notices, and diagnostics for a problem report',
 +    help: "Shares the app's log and device details, for a problem report.",
 +    open: () => appBridge()?.send({ type: 'share-diagnostics' }),
 +  },
@@ -2725,7 +2792,7 @@ index 1cc1a4c..6a5b018 100644
    };
  }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15db..9b32877 100644
+index c5c15db..e871420 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
 @@ -276,6 +276,14 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
@@ -2825,6 +2892,15 @@ index c5c15db..9b32877 100644
      /** Positive plays the sound later than the picture. */
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
+@@ -900,6 +955,8 @@ export const settings = {
+         ['aiostreams-desktop-update-channel']
+       )
+     ),
++    /** The iOS app's notice of a newer release as it opens. */
++    updateNotice: device<boolean>('aiostreams-web-app-update-notice', true),
+     pip: device<boolean>('aiostreams-web-app-pip', true, undefined, [
+       'aiostreams-android-pip',
+     ]),
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
 index 094299f..a6507b5 100644
 --- a/packages/web/src/locales/ar.po

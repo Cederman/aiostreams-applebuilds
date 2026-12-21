@@ -381,6 +381,9 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
             if let kind = message["kind"] as? String { Haptics.shared.play(kind) }
         case "haptics":
             if let on = JSON.flag(message["on"]) { Haptics.shared.enabled = on }
+        case "update-notice":
+            // Settings > iOS app > Update notices, kept for the next launch, which offers a newer release.
+            if let on = JSON.flag(message["on"]) { UserDefaults.standard.set(on, forKey: "update.notice") }
         case "app-info":
             bridge.send([
                 "type": "app-info",
@@ -561,7 +564,10 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     /// A newer release, once for each version: where to get it, or later.
     private func offerUpdate() async {
+        // Not when turned off in Settings > iOS app > Update notices, read once the check is back, by when
+        // the page has told the app of a change.
         guard DemoMode.storageScript == nil, let version = await UpdateCheck.newer(),
+              UserDefaults.standard.object(forKey: "update.notice") as? Bool ?? true,
               UserDefaults.standard.string(forKey: "update.offered") != version,
               presentedViewController == nil else { return }
         UserDefaults.standard.set(version, forKey: "update.offered")
