@@ -6,7 +6,12 @@ import PackageDescription
  * AetherEngine, for the app to link, pinned to one commit: the engine ships
  * its FFmpeg build with it, and the app is tested against one.
  *
- * The commit is the app's fork's `main` (mickey2266/AetherEngine, a51c061a): upstream's main after 7.84.0
+ * The commit is the app's fork's `main` (mickey2266/AetherEngine, c5724a71): upstream's 7.85.0 prep (e8c8a134,
+ * untagged) merged into the fork's commits. Since the last pin it adds software 7.1's side and rear surround kept
+ * in order (#1309), an item that dies before its first frame revived at the session's position (AE#1338), a seek
+ * after the end leaving .ended (AE#1353), SDR frames on the software route in the colour space of their tags, and
+ * line-art upscaling modes and frame capture (AE#1317, AE#1318), which the app doesn't use. Before it, the fork's
+ * `main` (90b5ed47) followed a51c061a: upstream's main after 7.84.0
  * (9fd083d2, unreleased) merged into the fork's commits below. It adds live catch-up to the edge after a stall
  * or an outage (AE#1304, on by default for live through the loopback), unidentified audio tracks left out of
  * the list (AE#1301), the scrub's HDR tone mapper freed off the main actor (AE#1307), FFmpegBuild 4.2.2 and
@@ -69,7 +74,7 @@ let package = Package(
         .library(name: "AetherHost", targets: ["AetherHost"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "90b5ed4756b2a9ec53726d25762b77b8c2bedc3f",
+        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "c5724a71ccda9d3cf284cb1c785fcc9537f6e8b0",
                  traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves"]),
     ],
     targets: [

@@ -133,7 +133,7 @@ enum AppInfo {
 
     /// What the app ships besides the page, in the page's own list's shape.
     static var licenses: [String: Any] {
-        let lgpl = "GNU Lesser General Public License v3.0, with the AetherEngine App Store / DRM exception. https://github.com/mickey2266/AetherEngine/blob/a51c061a6333d45645f256dc04cdb5f247d40b43/LICENSE"
+        let lgpl = "GNU Lesser General Public License v3.0, with the AetherEngine App Store / DRM exception. https://github.com/mickey2266/AetherEngine/blob/c5724a71ccda9d3cf284cb1c785fcc9537f6e8b0/LICENSE"
         let ffmpeg = "GNU Lesser General Public License v2.1 or later. Built by FFmpegBuild, whose LICENSES folder lists every component: https://github.com/superuser404notfound/FFmpegBuild/tree/main/LICENSES"
         let mit = { (holder: String) in """
         MIT License
