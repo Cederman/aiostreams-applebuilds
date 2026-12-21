@@ -12,18 +12,18 @@ index 66981cc..2a817cf 100644
            intent="gray-subtle"
            className="rounded-full"
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index 96545f5..64abfb5 100644
+index 5670931..cf7a312 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -345,6 +345,7 @@ function nearest(
+@@ -366,6 +366,7 @@ function nearest(
      : candidates(root, from, rect, dir);
    for (const el of els) {
      if (el === from || el.contains(from) || from.contains(el)) continue;
 +    if (skippedDown(el, from, dir)) continue;
      const to = rectOf(el);
      const way = distance(rect, to, dir);
-     if (way) scored.push({ ...way, el, rect: to });
-@@ -544,6 +545,13 @@ function entry(to: HTMLElement, from: HTMLElement): HTMLElement {
+     if (way && (way.inLine || !list || list.contains(el)))
+@@ -566,6 +567,13 @@ function entry(to: HTMLElement, from: HTMLElement): HTMLElement {
    }
    const group = to.closest(GROUP);
    if (!group || group.contains(from)) return to;
@@ -37,7 +37,7 @@ index 96545f5..64abfb5 100644
    // From another group, as from one row to the next, the one beside it.
    if (from.closest(GROUP) && !to.closest('[data-nav-resume]')) return to;
    const last = lastIn.get(group);
-@@ -589,6 +597,18 @@ function wrapped(from: HTMLElement, dir: Direction): HTMLElement | null {
+@@ -611,6 +619,18 @@ function wrapped(from: HTMLElement, dir: Direction): HTMLElement | null {
  const GROUP = '[data-nav-group]';
  const lastIn = new WeakMap<Element, HTMLElement>();
  
@@ -56,7 +56,7 @@ index 96545f5..64abfb5 100644
  /**
   * Whether focus came onto a `data-nav-down=start` box, as a page header's pickers, from a pick:
   * back from a picker's list, which lies outside the page, or put back as the page drew again. Come
-@@ -607,7 +627,8 @@ export function arrived(el: Element, from: EventTarget | null): void {
+@@ -629,7 +649,8 @@ export function arrived(el: Element, from: EventTarget | null): void {
  }
  
  export function remember(el: Element): void {
@@ -66,7 +66,7 @@ index 96545f5..64abfb5 100644
    for (let group = el.closest(GROUP); group;) {
      lastIn.set(group, el);
      group = group.parentElement?.closest(GROUP) ?? null;
-@@ -1130,7 +1151,8 @@ export function move(dir: Direction): boolean {
+@@ -1173,7 +1194,8 @@ export function move(dir: Direction): boolean {
    const back =
      lastMove?.to === from &&
      lastMove.dir === OPPOSITE[dir] &&
@@ -76,7 +76,7 @@ index 96545f5..64abfb5 100644
        ? lastMove.from
        : null;
    // Down from a box marked `data-nav-down=start`, as a page header's pickers, the page's start,
-@@ -1160,6 +1182,22 @@ export function move(dir: Direction): boolean {
+@@ -1203,6 +1225,22 @@ export function move(dir: Direction): boolean {
      const inside = nearest(within, from, dir);
      if (inside && entered.contains(inside)) near = inside;
    }
@@ -96,6 +96,6 @@ index 96545f5..64abfb5 100644
 +      if (short && long && short.gap < long.gap) near = between;
 +    }
 +  }
-   near ??= nearest(within, from, dir);
+   near ??= intoPanel(from, dir) ?? nearest(within, from, dir);
    // Sideways off the end of the pills under a page header to its pickers, and back (AIOStreamsTVOS).
    if (!near && within === root) near = acrossHeader(from, dir);

@@ -1,9 +1,9 @@
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index 61c9d13..27d8db4 100644
+index 06e0263..5670931 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -677,6 +677,29 @@ function first(root: Element): HTMLElement | null {
-   return (box && enterAt(box)) ?? el ?? null;
+@@ -721,6 +721,29 @@ function intoPanel(from: HTMLElement, dir: Direction): HTMLElement | null {
+   return toward ? firstIn(panel) : null;
  }
  
 +/**

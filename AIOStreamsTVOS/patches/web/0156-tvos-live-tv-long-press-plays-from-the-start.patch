@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/live-tv/_components/guide.tsx b/packages/web/src/app/live-tv/_components/guide.tsx
-index bf0135a..ade6127 100644
+index 38b6513..f4da728 100644
 --- a/packages/web/src/app/live-tv/_components/guide.tsx
 +++ b/packages/web/src/app/live-tv/_components/guide.tsx
 @@ -6,7 +6,12 @@ import { useSession } from '@/lib/jellyfin/session';
@@ -16,7 +16,7 @@ index bf0135a..ade6127 100644
  import type { BaseItemDto } from '@/lib/jellyfin/types';
  import { CachedImage } from '@/components/cached-image';
  import { OVERSCAN, useKeyFocus } from '@/features/live-tv/channel-list';
-@@ -169,6 +174,8 @@ export function Guide({
+@@ -173,6 +178,8 @@ export function Guide({
    playingId,
    onFocus,
    onPlay,
@@ -25,7 +25,7 @@ index bf0135a..ade6127 100644
    onRange,
    onLeaveUp,
    reminded,
-@@ -183,6 +190,10 @@ export function Guide({
+@@ -187,6 +194,10 @@ export function Guide({
    playingId?: string;
    onFocus(focus: GuideFocus): void;
    onPlay(channel: BaseItemDto, programme?: BaseItemDto): void;
@@ -36,7 +36,7 @@ index bf0135a..ade6127 100644
    onRange(first: number, last: number): void;
    /** Up from the first row, which the page sends on to what is above. */
    onLeaveUp(): void;
-@@ -393,6 +404,8 @@ export function Guide({
+@@ -397,6 +408,8 @@ export function Guide({
        role="grid"
        tabIndex={0}
        data-focus="own"
@@ -45,7 +45,7 @@ index bf0135a..ade6127 100644
        aria-label={t`Guide`}
        aria-rowcount={total}
        // One surface with the sticky channels and times that hide what scrolls under them.
-@@ -413,7 +426,28 @@ export function Guide({
+@@ -417,7 +430,28 @@ export function Guide({
          const channel = channels[at?.row ?? focus.row];
          if (!channel || !openMenu) return;
          e.preventDefault();
@@ -76,10 +76,10 @@ index bf0135a..ade6127 100644
      >
        <div
 diff --git a/packages/web/src/app/live-tv/page.tsx b/packages/web/src/app/live-tv/page.tsx
-index 8ebd08e..d3851fa 100644
+index 184e8f9..4523915 100644
 --- a/packages/web/src/app/live-tv/page.tsx
 +++ b/packages/web/src/app/live-tv/page.tsx
-@@ -295,7 +295,32 @@ export function LiveTvPage({
+@@ -297,7 +297,32 @@ export function LiveTvPage({
        });
      else picker.play(channel);
    };
@@ -112,7 +112,7 @@ index 8ebd08e..d3851fa 100644
      if (docked && playingId === channel.Id) expandPlayback();
      else play(channel);
    };
-@@ -381,6 +406,8 @@ export function LiveTvPage({
+@@ -383,6 +408,8 @@ export function LiveTvPage({
      numbers.type(e.key);
    };
    const fromStart = (programme: BaseItemDto) => {
@@ -121,7 +121,7 @@ index 8ebd08e..d3851fa 100644
      if (canPreview())
        playDocked({ itemId: programme.Id!, sourceId: '', startMs: 0 });
      else picker.play(programme);
-@@ -393,8 +420,13 @@ export function LiveTvPage({
+@@ -395,8 +422,13 @@ export function LiveTvPage({
    };
    // One on now plays its channel, an earlier one from its start where the
    // channel keeps it, and a later one sets a reminder.
@@ -136,7 +136,7 @@ index 8ebd08e..d3851fa 100644
        watch(channel);
      else if (startOf(programme) > now) remind(programme);
      else if (caughtUp(programme)) fromStart(programme);
-@@ -547,7 +579,7 @@ export function LiveTvPage({
+@@ -549,7 +581,7 @@ export function LiveTvPage({
                channel={shown}
                programme={programme}
                now={now}
@@ -145,7 +145,7 @@ index 8ebd08e..d3851fa 100644
                onWatch={() => watch(shown)}
                onFromStart={() => programme && fromStart(programme)}
                reminded={reminders.has(programme?.Id)}
-@@ -577,9 +609,11 @@ export function LiveTvPage({
+@@ -579,9 +611,11 @@ export function LiveTvPage({
                  dayStart={dayStart}
                  now={now}
                  placed={focusFrom}
@@ -158,7 +158,7 @@ index 8ebd08e..d3851fa 100644
                  onRange={onRange}
                  onLeaveUp={leaveGuideUp}
                  reminded={reminded}
-@@ -606,10 +640,12 @@ export function LiveTvPage({
+@@ -608,10 +642,12 @@ export function LiveTvPage({
          schedules={schedules}
          now={now}
          placed={focusFrom}
@@ -172,7 +172,7 @@ index 8ebd08e..d3851fa 100644
          onRange={onRange}
        />
      )
-@@ -657,7 +693,7 @@ export function LiveTvPage({
+@@ -659,7 +695,7 @@ export function LiveTvPage({
                  channel={shown}
                  programmes={shownProgrammes}
                  now={now}
@@ -356,10 +356,10 @@ index d2c708f..d4e1bd1 100644
  export function useGuideRange() {
    const { client } = useSession();
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index da57ac6..edb9b66 100644
+index 902699e..c6ba370 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
-@@ -51,6 +51,8 @@ const TEXT = {
+@@ -48,6 +48,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minutes",
      "liveRewind.hour": "1 hour",
      "liveRewind.twoHours": "2 hours",
@@ -368,7 +368,7 @@ index da57ac6..edb9b66 100644
    },
    "ar": {
      "row.seeAll": "عرض الكل",
-@@ -95,6 +97,8 @@ const TEXT = {
+@@ -89,6 +91,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} دقيقة",
      "liveRewind.hour": "ساعة واحدة",
      "liveRewind.twoHours": "ساعتان",
@@ -377,7 +377,7 @@ index da57ac6..edb9b66 100644
    },
    "ca": {
      "row.seeAll": "Mostra-ho tot",
-@@ -139,6 +143,8 @@ const TEXT = {
+@@ -130,6 +134,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minuts",
      "liveRewind.hour": "1 hora",
      "liveRewind.twoHours": "2 hores",
@@ -386,7 +386,7 @@ index da57ac6..edb9b66 100644
    },
    "de": {
      "row.seeAll": "Alle anzeigen",
-@@ -183,6 +189,8 @@ const TEXT = {
+@@ -171,6 +177,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} Minuten",
      "liveRewind.hour": "1 Stunde",
      "liveRewind.twoHours": "2 Stunden",
@@ -395,7 +395,7 @@ index da57ac6..edb9b66 100644
    },
    "el": {
      "row.seeAll": "Προβολή όλων",
-@@ -227,6 +235,8 @@ const TEXT = {
+@@ -212,6 +220,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} λεπτά",
      "liveRewind.hour": "1 ώρα",
      "liveRewind.twoHours": "2 ώρες",
@@ -404,7 +404,7 @@ index da57ac6..edb9b66 100644
    },
    "es": {
      "row.seeAll": "Ver todo",
-@@ -271,6 +281,8 @@ const TEXT = {
+@@ -253,6 +263,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minutos",
      "liveRewind.hour": "1 hora",
      "liveRewind.twoHours": "2 horas",
@@ -413,7 +413,7 @@ index da57ac6..edb9b66 100644
    },
    "fi": {
      "row.seeAll": "Näytä kaikki",
-@@ -315,6 +327,8 @@ const TEXT = {
+@@ -294,6 +306,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minuuttia",
      "liveRewind.hour": "1 tunti",
      "liveRewind.twoHours": "2 tuntia",
@@ -422,7 +422,7 @@ index da57ac6..edb9b66 100644
    },
    "fr": {
      "row.seeAll": "Tout voir",
-@@ -359,6 +373,8 @@ const TEXT = {
+@@ -335,6 +349,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minutes",
      "liveRewind.hour": "1 heure",
      "liveRewind.twoHours": "2 heures",
@@ -431,7 +431,7 @@ index da57ac6..edb9b66 100644
    },
    "he": {
      "row.seeAll": "הצג הכול",
-@@ -403,6 +419,8 @@ const TEXT = {
+@@ -376,6 +392,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} דקות",
      "liveRewind.hour": "שעה אחת",
      "liveRewind.twoHours": "שעתיים",
@@ -440,7 +440,7 @@ index da57ac6..edb9b66 100644
    },
    "id": {
      "row.seeAll": "Lihat semua",
-@@ -447,6 +465,8 @@ const TEXT = {
+@@ -417,6 +435,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} menit",
      "liveRewind.hour": "1 jam",
      "liveRewind.twoHours": "2 jam",
@@ -449,7 +449,7 @@ index da57ac6..edb9b66 100644
    },
    "it": {
      "row.seeAll": "Mostra tutto",
-@@ -491,6 +511,8 @@ const TEXT = {
+@@ -458,6 +478,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minuti",
      "liveRewind.hour": "1 ora",
      "liveRewind.twoHours": "2 ore",
@@ -458,7 +458,7 @@ index da57ac6..edb9b66 100644
    },
    "ms": {
      "row.seeAll": "Lihat semua",
-@@ -535,6 +557,8 @@ const TEXT = {
+@@ -499,6 +521,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minit",
      "liveRewind.hour": "1 jam",
      "liveRewind.twoHours": "2 jam",
@@ -467,7 +467,7 @@ index da57ac6..edb9b66 100644
    },
    "nb": {
      "row.seeAll": "Se alle",
-@@ -579,6 +603,8 @@ const TEXT = {
+@@ -540,6 +564,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minutter",
      "liveRewind.hour": "1 time",
      "liveRewind.twoHours": "2 timer",
@@ -476,7 +476,7 @@ index da57ac6..edb9b66 100644
    },
    "nl": {
      "row.seeAll": "Alles bekijken",
-@@ -623,6 +649,8 @@ const TEXT = {
+@@ -581,6 +607,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minuten",
      "liveRewind.hour": "1 uur",
      "liveRewind.twoHours": "2 uur",
@@ -485,7 +485,7 @@ index da57ac6..edb9b66 100644
    },
    "pl": {
      "row.seeAll": "Zobacz wszystko",
-@@ -667,6 +695,8 @@ const TEXT = {
+@@ -622,6 +650,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minut",
      "liveRewind.hour": "1 godzina",
      "liveRewind.twoHours": "2 godziny",
@@ -494,7 +494,7 @@ index da57ac6..edb9b66 100644
    },
    "pt": {
      "row.seeAll": "Ver tudo",
-@@ -711,6 +741,8 @@ const TEXT = {
+@@ -663,6 +693,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minutos",
      "liveRewind.hour": "1 hora",
      "liveRewind.twoHours": "2 horas",
@@ -503,7 +503,7 @@ index da57ac6..edb9b66 100644
    },
    "pt-BR": {
      "row.seeAll": "Ver tudo",
-@@ -755,6 +787,8 @@ const TEXT = {
+@@ -704,6 +736,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minutos",
      "liveRewind.hour": "1 hora",
      "liveRewind.twoHours": "2 horas",
@@ -512,7 +512,7 @@ index da57ac6..edb9b66 100644
    },
    "ro": {
      "row.seeAll": "Vezi tot",
-@@ -799,6 +833,8 @@ const TEXT = {
+@@ -745,6 +779,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minute",
      "liveRewind.hour": "1 oră",
      "liveRewind.twoHours": "2 ore",
@@ -521,7 +521,7 @@ index da57ac6..edb9b66 100644
    },
    "ru": {
      "row.seeAll": "Показать все",
-@@ -843,6 +879,8 @@ const TEXT = {
+@@ -786,6 +822,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} минут",
      "liveRewind.hour": "1 час",
      "liveRewind.twoHours": "2 часа",
@@ -530,7 +530,7 @@ index da57ac6..edb9b66 100644
    },
    "sl": {
      "row.seeAll": "Prikaži vse",
-@@ -887,6 +925,8 @@ const TEXT = {
+@@ -827,6 +865,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minut",
      "liveRewind.hour": "1 ura",
      "liveRewind.twoHours": "2 uri",
@@ -539,7 +539,7 @@ index da57ac6..edb9b66 100644
    },
    "sv": {
      "row.seeAll": "Visa alla",
-@@ -931,6 +971,8 @@ const TEXT = {
+@@ -868,6 +908,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} minuter",
      "liveRewind.hour": "1 timme",
      "liveRewind.twoHours": "2 timmar",
@@ -548,7 +548,7 @@ index da57ac6..edb9b66 100644
    },
    "tr": {
      "row.seeAll": "Tümünü gör",
-@@ -975,6 +1017,8 @@ const TEXT = {
+@@ -909,6 +951,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} dakika",
      "liveRewind.hour": "1 saat",
      "liveRewind.twoHours": "2 saat",
@@ -557,7 +557,7 @@ index da57ac6..edb9b66 100644
    },
    "zh-Hans": {
      "row.seeAll": "查看全部",
-@@ -1019,6 +1063,8 @@ const TEXT = {
+@@ -950,6 +994,8 @@ const TEXT = {
      "liveRewind.minutes": "{n} 分钟",
      "liveRewind.hour": "1 小时",
      "liveRewind.twoHours": "2 小时",

@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index 0c1d963..986d35b 100644
+index a4ee30f..fa0400c 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
-@@ -470,7 +470,13 @@ function VideoCard() {
+@@ -466,7 +466,13 @@ function VideoCard() {
          <Switch
            side="right"
            label={t`Anime upscaling`}

@@ -1,16 +1,16 @@
 diff --git a/packages/web/src/features/player/controls.tsx b/packages/web/src/features/player/controls.tsx
-index 10da74b..706bb17 100644
+index 3998300..8851146 100644
 --- a/packages/web/src/features/player/controls.tsx
 +++ b/packages/web/src/features/player/controls.tsx
-@@ -19,6 +19,7 @@ import { cn } from '@aiostreams/ui/core/styling';
+@@ -20,6 +20,7 @@ import { touchScreen, tvLayout } from '@/lib/device';
  import { clock, clockTime, itemSubtitle, itemTitle } from '@/lib/format';
  import { currentHost } from '@/lib/hosts';
- import { appBridge, appleTv } from '@/lib/hosts/shell/bridge';
+ import { appleTv } from '@/lib/hosts/shell/bridge';
 +import type { Chapter } from '@/lib/playback/chapters';
  import type { PlayerController } from '@/lib/playback/controller';
  import { settings, useSetting } from '@/lib/settings';
  import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
-@@ -72,6 +73,7 @@ import { createLive, useLive, type LiveWriter } from '@/lib/live-value';
+@@ -78,6 +79,7 @@ import {
  const IDLE_MS = 5000;
  const BRIEF_IDLE_MS = 1500;
  export const NO_SEGMENTS: Segment[] = [];
@@ -18,9 +18,9 @@ index 10da74b..706bb17 100644
  
  /** Presses closer than this are a held key's repeats. */
  const HELD_GAP_MS = 250;
-@@ -223,8 +225,11 @@ export function PlayerControls({
-   const [clock] = useSetting(settings.controls.clock);
-   const [burstSeek, seekingTo] = useBurstSeek(player);
+@@ -238,8 +240,11 @@ export function PlayerControls({
+     return () => stops.forEach((stop) => stop());
+   }, [scrub, seekingTo, shownAt]);
    const [seekPicture, setSeekPicture] = React.useState(true);
 +  // A channel the player keeps a rewind window of seeks inside it (AIOStreamsTVOS).
 +  const rewind = live ? state.liveRange : undefined;
@@ -31,7 +31,7 @@ index 10da74b..706bb17 100644
      setSeekPicture(picture);
      burstSeek(deltaMs);
      showSeekFlash(deltaMs);
-@@ -234,6 +239,7 @@ export function PlayerControls({
+@@ -249,6 +254,7 @@ export function PlayerControls({
    const held = React.useRef({ at: 0, repeats: 0 });
    const skippedFrom = React.useRef(0);
    const remoteStep = (deltaMs: number, repeat: boolean) => {
@@ -39,23 +39,23 @@ index 10da74b..706bb17 100644
      const { state, playhead, thumbnails, togglePlay } = latest.current;
      const now = performance.now();
      const h = held.current;
-@@ -254,12 +260,13 @@ export function PlayerControls({
+@@ -269,12 +275,13 @@ export function PlayerControls({
        last?.fromMs ??
        (state.paused ? playhead.positionMs : skippedFrom.current);
      const to = Math.max(
 -      0,
 +      floorMs,
-       (last?.toMs ?? seekingTo ?? playhead.positionMs) + deltaMs * steps
+       (last?.toMs ?? seekingTo.get() ?? playhead.positionMs) + deltaMs * steps
      );
 +    const endMs = rewind?.endMs ?? state.durationMs;
-     scrubbing.current = {
+     scrub.set({
        fromMs,
 -      toMs: state.durationMs ? Math.min(state.durationMs, to) : to,
 +      toMs: endMs ? Math.min(endMs, to) : to,
        resume: last ? last.resume : !state.paused,
-     };
-     setScrub(scrubbing.current);
-@@ -413,7 +420,7 @@ export function PlayerControls({
+     });
+     return true;
+@@ -421,7 +428,7 @@ export function PlayerControls({
      // A remote's arrows skip with the controls hidden, and the seek bar's with them up.
      back: !touch &&
        !tv &&
@@ -64,7 +64,7 @@ index 10da74b..706bb17 100644
          name: 'back',
          label: plural(stepSeconds, {
            one: 'Back # second',
-@@ -424,7 +431,7 @@ export function PlayerControls({
+@@ -432,7 +439,7 @@ export function PlayerControls({
        },
      forward: !touch &&
        !tv &&
@@ -73,9 +73,9 @@ index 10da74b..706bb17 100644
          name: 'forward',
          label: plural(stepSeconds, {
            one: 'Forward # second',
-@@ -680,14 +687,40 @@ export function PlayerControls({
+@@ -681,14 +688,40 @@ export function PlayerControls({
              feed={strip}
-             atMs={scrub.toMs}
+             at={shownAt}
              stepMs={seekStep * 1000}
 -            durationMs={state.durationMs}
 +            startMs={floorMs}
@@ -98,8 +98,8 @@ index 10da74b..706bb17 100644
 +                  durationMs={rewind.endMs}
 +                  segments={NO_SEGMENTS}
 +                  chapters={NO_CHAPTERS}
-+                  previewMs={shownAt}
-+                  previewPicture={!strip && (!!scrub || seekPicture)}
++                  preview={shownAt}
++                  previewPicture={!strip && (!!scrubbing || seekPicture)}
 +                  handle={touch}
 +                  thumbnails={player.thumbnails}
 +                  onSeek={player.seek}
@@ -211,27 +211,27 @@ index d8cb0b5..954cd2d 100644
    );
  }
 diff --git a/packages/web/src/features/player/scrub-strip.tsx b/packages/web/src/features/player/scrub-strip.tsx
-index 6b84a76..89b505d 100644
+index ac75697..e68d613 100644
 --- a/packages/web/src/features/player/scrub-strip.tsx
 +++ b/packages/web/src/features/player/scrub-strip.tsx
-@@ -15,11 +15,16 @@ export function ScrubStrip({
+@@ -16,11 +16,16 @@ export function ScrubStrip({
    feed,
-   atMs,
+   at,
    stepMs,
 +  startMs = 0,
 +  fromEnd = false,
    durationMs,
  }: {
    feed: ThumbnailFeed;
-   atMs: number;
+   at: Live<number | null>;
    stepMs: number;
 +  /** A live channel's rewind window, as the seek bar's (AIOStreamsTVOS). */
 +  startMs?: number;
 +  fromEnd?: boolean;
    durationMs: number;
  }) {
-   const half = (TILES - 1) / 2;
-@@ -27,7 +32,10 @@ export function ScrubStrip({
+   const atMs = useLive(at) ?? 0;
+@@ -29,7 +34,10 @@ export function ScrubStrip({
      { length: TILES },
      (_, i) => atMs + (i - half) * stepMs
    );
@@ -243,7 +243,7 @@ index 6b84a76..89b505d 100644
    const wanted = positions.filter(inside).join(',');
    React.useEffect(
      () => feed.wantRow(wanted.split(',').map(Number), atMs),
-@@ -104,7 +112,7 @@ export function ScrubStrip({
+@@ -106,7 +114,7 @@ export function ScrubStrip({
                    picked ? 'text-white' : 'text-gray-400'
                  )}
                >
@@ -253,10 +253,10 @@ index 6b84a76..89b505d 100644
              </div>
            );
 diff --git a/packages/web/src/features/player/seek-bar.tsx b/packages/web/src/features/player/seek-bar.tsx
-index 96bbc13..379efc6 100644
+index 7959fec..a61c01b 100644
 --- a/packages/web/src/features/player/seek-bar.tsx
 +++ b/packages/web/src/features/player/seek-bar.tsx
-@@ -19,6 +19,8 @@ export const arrowDirection = (key: string) =>
+@@ -20,6 +20,8 @@ export const arrowDirection = (key: string) =>
  
  export function SeekBar({
    playhead,
@@ -265,7 +265,7 @@ index 96bbc13..379efc6 100644
    durationMs,
    segments,
    chapters,
-@@ -31,6 +33,13 @@ export function SeekBar({
+@@ -32,6 +34,13 @@ export function SeekBar({
    onTogglePlay,
  }: {
    playhead: Playhead;
@@ -279,7 +279,7 @@ index 96bbc13..379efc6 100644
    durationMs: number;
    segments: Segment[];
    chapters: Chapter[];
-@@ -51,14 +60,20 @@ export function SeekBar({
+@@ -53,14 +62,20 @@ export function SeekBar({
    const bar = React.useRef<HTMLDivElement>(null);
    const [hover, setHover] = React.useState<number | null>(null);
    const [drag, setDrag] = React.useState<number | null>(null);
@@ -304,7 +304,7 @@ index 96bbc13..379efc6 100644
    const shown = drag ?? previewMs ?? positionMs;
    const previewPeek = previewPicture ? previewMs : null;
    // A skip lands about when its picture does, so the picture outlasts it.
-@@ -82,10 +97,10 @@ export function SeekBar({
+@@ -84,10 +99,10 @@ export function SeekBar({
        ref={bar}
        role="slider"
        aria-label={t`Seek`}
@@ -317,7 +317,7 @@ index 96bbc13..379efc6 100644
        tabIndex={0}
        data-ui="seek-bar"
        // A timeline runs left to right in every language.
-@@ -127,7 +142,7 @@ export function SeekBar({
+@@ -129,7 +144,7 @@ export function SeekBar({
              className="absolute inset-y-0 bg-white/30"
              style={{
                left: percent(r.startMs),
@@ -326,7 +326,7 @@ index 96bbc13..379efc6 100644
              }}
            />
          ))}
-@@ -139,7 +154,7 @@ export function SeekBar({
+@@ -141,7 +156,7 @@ export function SeekBar({
              className="absolute inset-y-0 bg-amber-300/60"
              style={{
                left: percent(s.startMs),
@@ -335,7 +335,7 @@ index 96bbc13..379efc6 100644
              }}
            />
          ))}
-@@ -192,11 +207,12 @@ export function SeekBar({
+@@ -194,11 +209,12 @@ export function SeekBar({
                className="w-full rounded-md bg-black shadow-lg ring-1 ring-white/15"
              />
            )}
@@ -351,23 +351,23 @@ index 96bbc13..379efc6 100644
            )}
          </div>
 diff --git a/packages/web/src/lib/hosts/shell/bridge.ts b/packages/web/src/lib/hosts/shell/bridge.ts
-index c6b0bf4..b7c5b7b 100644
+index fcfbdc5..a0e1a68 100644
 --- a/packages/web/src/lib/hosts/shell/bridge.ts
 +++ b/packages/web/src/lib/hosts/shell/bridge.ts
-@@ -54,6 +54,8 @@ export type ShellMessage =
+@@ -56,6 +56,8 @@ export type ShellMessage =
        subtitle?: string | null;
        fullscreen?: boolean;
        passthrough?: boolean;
 +      /** A live source's rewind window, on the position's axis; null while it keeps none (the Apple TV app). */
 +      liveRange?: TimeRange | null;
        external?: boolean;
-     }
-   | { type: 'player-tracks'; tracks: AppTrack[]; external?: boolean }
+       /** From a player whose subtitles the page draws. */
+       videoWidth?: number;
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index ce80e71..4502ad3 100644
+index 8ee2441..3b6b4f5 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
-@@ -233,6 +233,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -229,6 +229,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
                ...(m.passthrough !== undefined && {
                  passthrough: m.passthrough,
                }),
@@ -379,18 +379,18 @@ index ce80e71..4502ad3 100644
              });
              if (idle === undefined || !adopting) return;
              adopting = false;
-@@ -363,6 +368,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -358,6 +363,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
      },
      setSubtitleDelay: (subtitleDelayMs) =>
        send('player-set', { subtitleDelayMs }),
 +    // The Apple TV app keeps a live channel's last half hour, and goes back to its edge in it.
 +    seekToLive:
 +      external || !appleTv() ? undefined : () => send('player-live-edge'),
-     skipAhead:
-       external || appBridge()?.platform !== 'android'
-         ? undefined
+     skipAhead: has('skips')
+       ? (skips) => send('player-skips', { segments: skips })
+       : undefined,
 diff --git a/packages/web/src/lib/playback/controller.ts b/packages/web/src/lib/playback/controller.ts
-index 88821a9..b6ff8a4 100644
+index 3424698..72ba13c 100644
 --- a/packages/web/src/lib/playback/controller.ts
 +++ b/packages/web/src/lib/playback/controller.ts
 @@ -7,7 +7,7 @@ import type { SubtitleStyle, VideoFit } from '@/lib/settings';
@@ -413,7 +413,7 @@ index 88821a9..b6ff8a4 100644
 +  liveRange?: TimeRange | null;
  }
  
- /** What some players add to what a browser's video can do. */
+ /**
 diff --git a/packages/web/src/lib/playback/engine.ts b/packages/web/src/lib/playback/engine.ts
 index 29010aa..649b6b7 100644
 --- a/packages/web/src/lib/playback/engine.ts
@@ -436,7 +436,7 @@ index 29010aa..649b6b7 100644
    skipAhead?(skips: PlannedSkip[]): void;
    setStyle?(style: EngineStyle): void;
 diff --git a/packages/web/src/lib/playback/use-player.ts b/packages/web/src/lib/playback/use-player.ts
-index 1cc1a4c..015e6b7 100644
+index a348cbb..f3a72de 100644
 --- a/packages/web/src/lib/playback/use-player.ts
 +++ b/packages/web/src/lib/playback/use-player.ts
 @@ -510,11 +510,13 @@ export function usePlayer(

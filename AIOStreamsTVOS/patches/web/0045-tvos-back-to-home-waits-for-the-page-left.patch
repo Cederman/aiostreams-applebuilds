@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/components/shell/page-stack.tsx b/packages/web/src/components/shell/page-stack.tsx
-index 9c95cb3..29feaac 100644
+index 81195d7..63cc2b0 100644
 --- a/packages/web/src/components/shell/page-stack.tsx
 +++ b/packages/web/src/components/shell/page-stack.tsx
 @@ -8,6 +8,7 @@ import {

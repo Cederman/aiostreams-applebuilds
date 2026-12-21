@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 2da36ced2..31a9812ae 100644
+index dfbc759..b4863cb 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -540,6 +540,30 @@ html[data-flat-liquid][data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -537,6 +537,30 @@ html[data-flat-liquid][data-art-wash][data-art-glass='liquid']:not(.playing)
    -webkit-backdrop-filter: blur(10px) saturate(1.8);
    backdrop-filter: blur(10px) saturate(1.8);
  }

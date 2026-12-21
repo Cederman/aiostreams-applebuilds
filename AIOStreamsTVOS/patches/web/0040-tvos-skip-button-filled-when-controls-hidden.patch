@@ -1,17 +1,16 @@
 diff --git a/packages/web/src/features/player/controls.tsx b/packages/web/src/features/player/controls.tsx
-index 7afb469..10da74b 100644
+index a514e89..3998300 100644
 --- a/packages/web/src/features/player/controls.tsx
 +++ b/packages/web/src/features/player/controls.tsx
-@@ -18,7 +18,7 @@ import { LoadingSpinner } from '@aiostreams/ui/loading-spinner';
- import { cn } from '@aiostreams/ui/core/styling';
+@@ -19,6 +19,7 @@ import { cn } from '@aiostreams/ui/core/styling';
+ import { touchScreen, tvLayout } from '@/lib/device';
  import { clock, clockTime, itemSubtitle, itemTitle } from '@/lib/format';
  import { currentHost } from '@/lib/hosts';
--import { appBridge } from '@/lib/hosts/shell/bridge';
-+import { appBridge, appleTv } from '@/lib/hosts/shell/bridge';
++import { appleTv } from '@/lib/hosts/shell/bridge';
  import type { PlayerController } from '@/lib/playback/controller';
  import { settings, useSetting } from '@/lib/settings';
  import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
-@@ -917,7 +917,12 @@ function SkipSegment({
+@@ -918,7 +919,12 @@ function SkipSegment({
      >
        <PlayerAction
          primary

@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/components/shell/art-wash.tsx b/packages/web/src/components/shell/art-wash.tsx
-index f7d9ace91..2c3ead697 100644
+index f7d9ace..2c3ead6 100644
 --- a/packages/web/src/components/shell/art-wash.tsx
 +++ b/packages/web/src/components/shell/art-wash.tsx
 @@ -3,7 +3,7 @@ import { cn } from '@aiostreams/ui/core/styling';
@@ -25,7 +25,7 @@ index f7d9ace91..2c3ead697 100644
          type: 'tvos-wash-look',
          opacity: 1,
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index 51686bbb1..7af04967b 100644
+index 51686bb..7af0496 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -128,10 +128,28 @@ interface Look {

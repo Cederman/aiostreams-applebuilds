@@ -1,26 +1,16 @@
 diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
-index 2afae1c..e724d6a 100644
+index f1d3438..a90b823 100644
 --- a/packages/web/src/app/settings/about.tsx
 +++ b/packages/web/src/app/settings/about.tsx
 @@ -10,6 +10,7 @@ import { usageStatsText } from '@/components/shell/usage-stats';
- import { currentHost } from '@/lib/hosts';
+ import { currentHost, inBrowser } from '@/lib/hosts';
  import { useShellInfo, type ShellInfo } from '@/lib/hosts/shell';
  import { appleTv } from '@/lib/hosts/shell/bridge';
 +import { tvText } from '@/lib/hosts/shell/tvos-text';
  import { serverAddress } from '@/lib/jellyfin/servers';
  import { useServerInfo } from '@/lib/jellyfin/server-info';
  import { LicensesSetting } from './_components/licenses';
-@@ -61,8 +62,7 @@ export function AboutSection() {
-       ? ([
-           [
-             appleTv()
--              ? // eslint-disable-next-line lingui/no-unlocalized-strings -- the Apple TV app's own build, untranslated
--                'tvOS app'
-+              ? tvText('about.tvosApp')
-               : shell.platform === 'android'
-                 ? t`Android app`
-                 : t`Desktop app`,
-@@ -195,53 +195,53 @@ function credits(
+@@ -187,53 +188,53 @@ function credits(
  
  /*
   * What plays and decodes video in the Apple TV app, which plays with AetherEngine rather than mpv.
@@ -86,26 +76,29 @@ index 2afae1c..e724d6a 100644
    },
  ];
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index 3080683..f36f944 100644
+index d98158a..3507489 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
-@@ -7,6 +7,7 @@ import { currentHost } from '@/lib/hosts';
- import { useShellInfo, shellHost } from '@/lib/hosts/shell';
- import { appleTv } from '@/lib/hosts/shell/bridge';
+@@ -6,6 +6,8 @@ import { Slider } from '@aiostreams/ui/slider';
+ import { currentHost } from '@/lib/hosts';
+ import { useShellInfo } from '@/lib/hosts/shell';
  import { useAudioDevices } from '@/lib/hosts/shell/desktop';
++import { appleTv } from '@/lib/hosts/shell/bridge';
 +import { tvText } from '@/lib/hosts/shell/tvos-text';
  import { audioTypes, type AudioType } from '@/lib/playback/audio-tracks';
  import {
    audioLanguages,
-@@ -145,6 +146,7 @@ function OutputCard() {
-   const layer = useSettingsLayer();
-   // An Apple TV copies Dolby Digital (Plus) and decodes the rest, whatever is asked.
-   const tvos = appleTv();
+@@ -141,6 +143,9 @@ function OutputCard() {
+   const passes = options.includes('passthrough');
+   const auto = options.includes('passthrough-auto');
+   const passing = passes && passthrough !== 'off';
++  // The Apple TV app's object audio (AIOStreamsTVOS).
++  const tvos = appleTv();
 +  const objectText = objectAudioText();
-   const passing = !tvos && passthrough !== 'off';
    return (
      <SettingsCard name="output" title={t`Output`} holds="device">
-@@ -210,19 +212,19 @@ function OutputCard() {
+       {options.includes('audio-device') && !layer && <AudioDeviceSelect />}
+@@ -208,19 +213,19 @@ function OutputCard() {
        {tvos && audioChannels === 'auto' && (
          <Switch
            side="right"
@@ -130,7 +123,7 @@ index 3080683..f36f944 100644
            }))}
            value={objectLayout}
            onValueChange={(v) => setObjectLayout(v as ObjectAudioLayout)}
-@@ -233,21 +235,20 @@ function OutputCard() {
+@@ -231,21 +236,20 @@ function OutputCard() {
  }
  
  /*
@@ -163,18 +156,20 @@ index 3080683..f36f944 100644
  function AudioDeviceSelect() {
    const [audioDevice, setAudioDevice] = useSetting(settings.audio.device);
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index d646178..c544f58 100644
+index debccd2..f9ed7e6 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
-@@ -28,6 +28,7 @@ import {
+@@ -27,7 +27,8 @@ import {
+   removeMpvShader,
    saveMpvConfig,
  } from '@/lib/hosts/shell/android';
- import { appBridge, appleTv, type VideoOutput } from '@/lib/hosts/shell/bridge';
+-import type { VideoOutput } from '@/lib/hosts/shell/bridge';
++import { appleTv, type VideoOutput } from '@/lib/hosts/shell/bridge';
 +import { tvText } from '@/lib/hosts/shell/tvos-text';
  import {
    CUSTOM_LINK,
    LAUNCHED_PLAYERS,
-@@ -476,9 +477,9 @@ function VideoCard() {
+@@ -472,9 +473,9 @@ function VideoCard() {
            label={t`Anime upscaling`}
            help={
              // The Apple TV app upscales anime with the engine's Anime4K line-art scaler, not the official app's anime shaders (AIOStreamsTVOS).
@@ -186,7 +181,7 @@ index d646178..c544f58 100644
                : t`Sharpens the lines and cleans up the compression in anime as it plays, most of all in older and lower-resolution shows. It applies to titles marked as anime. With a keyboard, U in the player switches it for what's playing. Uses more power, and turns itself off for a video this device can't keep up with. HDR videos, and videos about as large as the screen, stay as they are.`
            }
            value={upscaling}
-@@ -555,15 +556,15 @@ function VideoCard() {
+@@ -551,15 +552,15 @@ function VideoCard() {
  
  /**
   * The Apple TV app's upscaling of everything else (`settings.video.upscalingOther`, AIOStreamsTVOS).
@@ -205,7 +200,7 @@ index d646178..c544f58 100644
        value={other}
        onValueChange={setOther}
      />
-@@ -572,15 +573,15 @@ function OtherUpscalingSwitch() {
+@@ -568,15 +569,15 @@ function OtherUpscalingSwitch() {
  
  /**
   * The Apple TV app's Dolby Vision Profile 7 FEL switch (`settings.video.dolbyVisionFel`, AIOStreamsTVOS).
@@ -224,7 +219,7 @@ index d646178..c544f58 100644
        value={fel}
        onValueChange={setFel}
      />
-@@ -589,17 +590,17 @@ function DolbyVisionFelSwitch() {
+@@ -585,17 +586,17 @@ function DolbyVisionFelSwitch() {
  
  /**
   * The Apple TV app's HDR10 tone mapping (`settings.video.hdrToneMap`, AIOStreamsTVOS): the engine maps an
@@ -247,10 +242,10 @@ index d646178..c544f58 100644
        value={toneMap}
        onValueChange={(v) => setToneMap(v as HdrToneMap)}
 diff --git a/packages/web/src/app/settings/subtitles.tsx b/packages/web/src/app/settings/subtitles.tsx
-index 1ba1bed..844e256 100644
+index 381f959..d85efdf 100644
 --- a/packages/web/src/app/settings/subtitles.tsx
 +++ b/packages/web/src/app/settings/subtitles.tsx
-@@ -34,6 +34,7 @@ import {
+@@ -35,6 +35,7 @@ import {
  import { ColorInput } from '@aiostreams/ui/color-input';
  import { currentHost } from '@/lib/hosts';
  import { appleTv } from '@/lib/hosts/shell/bridge';
@@ -258,7 +253,7 @@ index 1ba1bed..844e256 100644
  import { SettingsCard } from './_components/settings-card';
  import {
    DeviceOnly,
-@@ -86,11 +87,9 @@ const fontOptions = (
+@@ -87,11 +88,9 @@ const fontOptions = (
  
  /**
   * What the switch does in the Apple TV app (AIOStreamsTVOS), which honours it, and sizes Blu-ray and
@@ -272,7 +267,7 @@ index 1ba1bed..844e256 100644
  
  const subtitleTypeOptions = (): { value: SubtitleType; label: string }[] => [
    { value: 'normal', label: t`Full` },
-@@ -322,7 +321,7 @@ export function SubtitlesSection() {
+@@ -323,7 +322,7 @@ export function SubtitlesSection() {
            label={t`Apply to styled subtitles too`}
            help={
              appleTv()
@@ -281,9 +276,33 @@ index 1ba1bed..844e256 100644
                : t`Styled subtitles, common in anime, keep their own fonts and colours unless this is on. Blu-ray and DVD subtitles always keep their look and never grow past their own size. Only in the desktop app.`
            }
            value={overrideStyled}
+diff --git a/packages/web/src/lib/hosts/shell/android.ts b/packages/web/src/lib/hosts/shell/android.ts
+index f4f0115..a59f97e 100644
+--- a/packages/web/src/lib/hosts/shell/android.ts
++++ b/packages/web/src/lib/hosts/shell/android.ts
+@@ -4,6 +4,7 @@ import { onSettingsChange, settings, type PlayerEngine } from '@/lib/settings';
+ import { appHost, appNowPlaying } from './app-host';
+ import { backGesture, backPressed } from './back-slide';
+ import { appBridge, appRenderer, appleTv, ask } from './bridge';
++import { tvText } from './tvos-text';
+ import { shellCrashReports } from './reports';
+ import { shellDownloads } from './downloads';
+ import { leaveOnSecondBack } from './leave';
+@@ -130,9 +131,8 @@ export const androidHost = appHost({
+     return {
+       id: tv ? 'android-tv' : 'android',
+       get label() {
+-        // The Apple TV app's own build, untranslated (AIOStreamsTVOS).
+-        // eslint-disable-next-line lingui/no-unlocalized-strings -- the Apple TV app's own name
+-        return appleTv() ? 'tvOS app' : t`Android app`;
++        // The Apple TV app's own name, in its own catalog (`tvText`, AIOStreamsTVOS).
++        return appleTv() ? tvText('about.tvosApp') : t`Android app`;
+       },
+       // How the server lists sign-ins. The Apple TV app says it is the Android app on a TV (see
+       // `AppFacts.appleTv`), but is named as itself.
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
 new file mode 100644
-index 0000000..1f39f27
+index 0000000..0b363c9
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
 @@ -0,0 +1,588 @@

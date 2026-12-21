@@ -61,16 +61,16 @@ index e200de1..6f68e4e 100644
        tabIndex={0}
        data-focus="own"
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index a2f709b..4cfdeb9 100644
+index bb0267f..868ad4d 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
 @@ -1,4 +1,4 @@
 -import { drift, glideBy, glideTo, headedTo } from './glide';
 +import { drift, glideBy, glideTo, headedTo, jumpTo } from './glide';
+ import { noteMove } from './pace';
  import { pageRtl } from '@/lib/direction';
  
- export type Direction = 'up' | 'down' | 'left' | 'right';
-@@ -1015,6 +1015,68 @@ export function focusOn(el: HTMLElement): void {
+@@ -1012,6 +1012,68 @@ export function focusOn(el: HTMLElement): void {
  let lastMove: { from: HTMLElement; to: HTMLElement; dir: Direction } | null =
    null;
  
@@ -161,13 +161,13 @@ index 69afbff..459a409 100644
  export function glideBy(box: Element, dx: number, dy: number): void {
    const [left, top] = headedTo(box);
 diff --git a/packages/web/src/lib/input/index.ts b/packages/web/src/lib/input/index.ts
-index 1c5916c..b9938f0 100644
+index bbaaf61..98dc7ed 100644
 --- a/packages/web/src/lib/input/index.ts
 +++ b/packages/web/src/lib/input/index.ts
-@@ -29,6 +29,7 @@ export {
- } from './dispatch';
+@@ -30,6 +30,7 @@ export {
  export {
    activate,
+   firstIn,
 +  backToTop,
    focusOn,
    isTextField,

@@ -77,18 +77,18 @@ index d4f20da..e56cafc 100644
        description={t`Enter the code the other device shows.`}
      >
 diff --git a/packages/web/src/app/settings/page.tsx b/packages/web/src/app/settings/page.tsx
-index 2bebe9f..d52b551 100644
+index 59fb77e..ee5ffff 100644
 --- a/packages/web/src/app/settings/page.tsx
 +++ b/packages/web/src/app/settings/page.tsx
-@@ -39,6 +39,7 @@ import { currentHost } from '@/lib/hosts';
- import { shellHost } from '@/lib/hosts/shell';
- import { appleTv } from '@/lib/hosts/shell/bridge';
+@@ -39,6 +39,7 @@ import { touchScreen, tvLayout } from '@/lib/device';
+ import { currentHost, type Host } from '@/lib/hosts';
+ import { pickOnFocus } from '@/lib/input';
  import { navigate, to } from '@/lib/paths';
 +import { useRestoreFocus } from '@/lib/input';
  import { pageOpening } from '@/lib/page-open';
  import { canPlayWithWebGpu } from '@/lib/playback/player-choice';
  import { useLatest } from '@/hooks/use-latest';
-@@ -709,6 +710,8 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
+@@ -734,6 +735,8 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
      [all, whose.target, layer]
    );
    const donation = useDisclosure(false);
@@ -97,7 +97,7 @@ index 2bebe9f..d52b551 100644
    const wide = useMediaQuery('(min-width: 1024px)');
    const [query, setQuery] = React.useState('');
    const typed = React.useMemo(() => searchWords(query), [query]);
-@@ -747,7 +750,11 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
+@@ -772,7 +775,11 @@ export function SettingsPage({ tab, who }: { tab: string; who: string }) {
        ) : (
          <NarrowSettings {...shared} picked={picked} />
        )}
@@ -111,13 +111,13 @@ index 2bebe9f..d52b551 100644
    );
  }
 diff --git a/packages/web/src/app/settings/streaming.tsx b/packages/web/src/app/settings/streaming.tsx
-index abcd598..f8bf89f 100644
+index 9ea2e46..057b474 100644
 --- a/packages/web/src/app/settings/streaming.tsx
 +++ b/packages/web/src/app/settings/streaming.tsx
-@@ -10,6 +10,7 @@ import { Textarea } from '@aiostreams/ui/textarea';
- import { formatBytes, formatSpeed } from '@aiostreams/ui/core/format';
+@@ -11,6 +11,7 @@ import { formatBytes, formatSpeed } from '@aiostreams/ui/core/format';
+ import { touchScreen } from '@/lib/device';
  import { currentHost } from '@/lib/hosts';
- import { appBridge, appleTv } from '@/lib/hosts/shell/bridge';
+ import { appleTv } from '@/lib/hosts/shell/bridge';
 +import { useRestoreFocus } from '@/lib/input';
  import {
    settings,

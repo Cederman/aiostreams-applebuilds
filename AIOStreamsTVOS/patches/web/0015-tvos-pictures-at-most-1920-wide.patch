@@ -1,8 +1,16 @@
 diff --git a/packages/web/src/lib/artwork/urls.ts b/packages/web/src/lib/artwork/urls.ts
-index 51262ed..7810f0b 100644
+index 2c233f9..9e7e424 100644
 --- a/packages/web/src/lib/artwork/urls.ts
 +++ b/packages/web/src/lib/artwork/urls.ts
-@@ -24,6 +24,12 @@ function deviceWidth(css: number): number {
+@@ -1,6 +1,7 @@
+ import { tvLayout } from '@/lib/device';
+ import type { JellyfinClient } from '@/lib/jellyfin/client';
+ import type { BaseItemDto } from '@/lib/jellyfin/types';
++import { currentHost } from '@/lib/hosts';
+ 
+ /** `maxWidth` is the widest the image is drawn at, in CSS pixels. */
+ type Size = { maxWidth?: number };
+@@ -24,6 +25,12 @@ function deviceWidth(css: number): number {
  const RESOLUTIONS = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4];
  /** As decoding bigger artwork stutters a TV. */
  const TV_MAX_RATIO = 2;
@@ -15,8 +23,8 @@ index 51262ed..7810f0b 100644
  
  /** Amazon's WebView reports twice its ratio, which CSS resolution gets right. */
  function resolution(reported: number): number {
-@@ -52,7 +58,10 @@ function drawn() {
-       ratio: currentHost().tv
+@@ -52,7 +59,10 @@ function drawn() {
+       ratio: tvLayout()
          ? Math.min(TV_MAX_RATIO, (screen.width * dppx) / innerWidth || dppx)
          : dppx,
 -      screenPx: Math.max(screen.width, screen.height) * dppx || Infinity,

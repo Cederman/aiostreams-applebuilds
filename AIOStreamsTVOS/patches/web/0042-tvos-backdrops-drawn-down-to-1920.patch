@@ -68,10 +68,10 @@ index 3f53049..0f0c9b3 100644
      (el: HTMLImageElement | null) => {
        view.current = el;
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index a8b3df7..ed1492d 100644
+index dacf357..023d802 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
-@@ -11,6 +11,7 @@ import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
+@@ -12,6 +12,7 @@ import { tvLayout } from '@/lib/device';
  import { useSession } from '@/lib/jellyfin/session';
  import { settings, useSetting } from '@/lib/settings';
  import { currentHost } from '@/lib/hosts';
@@ -79,7 +79,7 @@ index a8b3df7..ed1492d 100644
  import { usePageShown } from '@/lib/page-shown';
  import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
  import { focusOn, keyboardFocus, useAction } from '@/lib/input';
-@@ -184,6 +185,7 @@ function Backdrops({
+@@ -185,6 +186,7 @@ function Backdrops({
          <CachedImage
            key={`loading ${loading}`}
            src={loading}
@@ -87,7 +87,7 @@ index a8b3df7..ed1492d 100644
            alt=""
            // Decoded before its layer fades in, which would otherwise start with nothing drawn.
            onLoad={(e) =>
-@@ -200,6 +202,7 @@ function Backdrops({
+@@ -201,6 +203,7 @@ function Backdrops({
            key={layer.id}
            data-ui="hero-backdrop"
            src={layer.src}
@@ -95,7 +95,7 @@ index a8b3df7..ed1492d 100644
            alt=""
            onAnimationEnd={(e) => {
              if (e.target !== e.currentTarget) return;
-@@ -696,6 +699,25 @@ export function Hero({
+@@ -697,6 +700,25 @@ export function Hero({
      if (el && swipeable) return claimSideSwipes(el);
    }, [loading, swipeable]);
  
@@ -121,7 +121,7 @@ index a8b3df7..ed1492d 100644
    React.useEffect(() => setIndex(0), [featured.length]);
    React.useEffect(() => {
      if (
-@@ -707,10 +729,16 @@ export function Hero({
+@@ -708,10 +730,16 @@ export function Hero({
        featured.length < 2
      )
        return;

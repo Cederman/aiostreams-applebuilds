@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/settings/subtitles.tsx b/packages/web/src/app/settings/subtitles.tsx
-index a2c347c..1ba1bed 100644
+index 3c11581..381f959 100644
 --- a/packages/web/src/app/settings/subtitles.tsx
 +++ b/packages/web/src/app/settings/subtitles.tsx
-@@ -33,6 +33,7 @@ import {
+@@ -34,6 +34,7 @@ import {
  } from '@/lib/settings';
  import { ColorInput } from '@aiostreams/ui/color-input';
  import { currentHost } from '@/lib/hosts';
@@ -10,7 +10,7 @@ index a2c347c..1ba1bed 100644
  import { SettingsCard } from './_components/settings-card';
  import {
    DeviceOnly,
-@@ -83,6 +84,14 @@ const fontOptions = (
+@@ -84,6 +85,14 @@ const fontOptions = (
    ...(fontFile ? [{ value: 'file' as const, label: fontFile }] : []),
  ];
  
@@ -25,7 +25,7 @@ index a2c347c..1ba1bed 100644
  const subtitleTypeOptions = (): { value: SubtitleType; label: string }[] => [
    { value: 'normal', label: t`Full` },
    { value: 'sdh', label: t`SDH, with sounds described` },
-@@ -311,7 +320,11 @@ export function SubtitlesSection() {
+@@ -312,7 +321,11 @@ export function SubtitlesSection() {
          <Switch
            side="right"
            label={t`Apply to styled subtitles too`}

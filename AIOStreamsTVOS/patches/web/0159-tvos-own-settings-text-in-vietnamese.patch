@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index 05f7435..809b4f6 100644
+index 39eb080..686e45a 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
 @@ -976,6 +976,50 @@ const TEXT = {

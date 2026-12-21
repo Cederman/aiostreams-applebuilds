@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/live-tv/_components/guide.tsx b/packages/web/src/app/live-tv/_components/guide.tsx
-index 7d22986..59080af 100644
+index 7d22986..19795bf 100644
 --- a/packages/web/src/app/live-tv/_components/guide.tsx
 +++ b/packages/web/src/app/live-tv/_components/guide.tsx
-@@ -79,14 +79,79 @@ export function GuidePlaceholder({ className }: { className?: string }) {
+@@ -79,14 +79,83 @@ export function GuidePlaceholder({ className }: { className?: string }) {
    );
  }
  
@@ -64,7 +64,11 @@ index 7d22986..59080af 100644
 + * channels, is drawn from there with its ring, which otherwise ran out under
 + * the channel column and along the rows beside it.
 + */
-+function cellBox(x: number, w: number, focused: boolean) {
++function cellBox(
++  x: number,
++  w: number,
++  focused: boolean
++): { left: number | string; width: number | string } {
 +  if (!focused)
 +    return { left: CHANNEL_COLUMN + x + 2, width: Math.max(0, w - 4) };
 +  // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS
@@ -84,7 +88,7 @@ index 7d22986..59080af 100644
  /**
   * A day of programmes, channels down and time across. The grid keeps focus
   * itself and moves over its data with the keys, so a press reads no boxes.
-@@ -183,12 +248,12 @@ export function Guide({
+@@ -183,12 +252,12 @@ export function Guide({
    }, [dayStart]);
  
    const focusChannel = channels[focus.row];
@@ -103,7 +107,7 @@ index 7d22986..59080af 100644
    const focusSpan = React.useRef({ start: focusStart, end: focusEnd });
    focusSpan.current = { start: focusStart, end: focusEnd };
  
-@@ -225,20 +290,19 @@ export function Guide({
+@@ -225,20 +294,19 @@ export function Guide({
    const go = (row: number, at = focus.at) =>
      setFocus({ row: Math.max(0, Math.min(total - 1, row)), at });
    const step = (sign: number) => {
@@ -129,7 +133,7 @@ index 7d22986..59080af 100644
    };
    const onKeyDown = (e: React.KeyboardEvent) => {
      if (e.altKey || e.ctrlKey || e.metaKey) return;
-@@ -440,16 +504,53 @@ const GuideRow = React.memo(function GuideRow({
+@@ -440,16 +508,53 @@ const GuideRow = React.memo(function GuideRow({
    const dayEnd = dayStart + DAY;
    const logo = channel && posterUrl(client, channel, { maxWidth: 96 });
    const cells: React.ReactNode[] = [];
@@ -187,7 +191,7 @@ index 7d22986..59080af 100644
      cells.push(
        <div
          key={p.Id}
-@@ -474,14 +575,17 @@ const GuideRow = React.memo(function GuideRow({
+@@ -474,14 +579,17 @@ const GuideRow = React.memo(function GuideRow({
          )}
          style={
            {
@@ -208,7 +212,7 @@ index 7d22986..59080af 100644
            <p className="truncate text-sm font-semibold">{p.Name}</p>
            <p
              className={cn(
-@@ -554,14 +658,17 @@ const GuideRow = React.memo(function GuideRow({
+@@ -554,14 +662,17 @@ const GuideRow = React.memo(function GuideRow({
            )}
            style={
              {

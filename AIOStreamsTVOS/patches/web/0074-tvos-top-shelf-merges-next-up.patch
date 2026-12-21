@@ -28,10 +28,10 @@ index 5608971..c1b1ff4 100644
    const { refetch: refetchNextUp } = nextUp;
    React.useEffect(() => {
 diff --git a/packages/web/src/lib/hosts/index.ts b/packages/web/src/lib/hosts/index.ts
-index d489b66..4f365e7 100644
+index b913d52..ab90f95 100644
 --- a/packages/web/src/lib/hosts/index.ts
 +++ b/packages/web/src/lib/hosts/index.ts
-@@ -125,8 +125,11 @@ export interface Host {
+@@ -257,8 +257,11 @@ export interface Host {
    }): Promise<string | null>;
    /** Saves a file the page made, for a web view that drops download links. */
    saveFile?(name: string, type: string, text: string): void;
@@ -46,19 +46,10 @@ index d489b66..4f365e7 100644
    subtitleFont?(
      file: { name: string; data: ArrayBuffer } | null
 diff --git a/packages/web/src/lib/hosts/shell/android.ts b/packages/web/src/lib/hosts/shell/android.ts
-index b8cee96..3146edf 100644
+index 3b2517f..f4f0115 100644
 --- a/packages/web/src/lib/hosts/shell/android.ts
 +++ b/packages/web/src/lib/hosts/shell/android.ts
-@@ -3,7 +3,7 @@ import { toast } from 'sonner';
- import type { Host } from '..';
- import { onSettingsChange, settings, type PlayerEngine } from '@/lib/settings';
- import { backGesture, backPressed } from './back-slide';
--import { appBridge, ask } from './bridge';
-+import { appBridge, appleTv, ask } from './bridge';
- import { shellDownloads } from './downloads';
- import { shellStreams } from './streams';
- import {
-@@ -111,8 +111,13 @@ const listen: NonNullable<Host['listen']> = ({ hearing, signal }) =>
+@@ -108,8 +108,13 @@ const listen: NonNullable<Host['listen']> = ({ hearing, signal }) =>
      bridge?.send({ type: 'voice-search' });
    });
  

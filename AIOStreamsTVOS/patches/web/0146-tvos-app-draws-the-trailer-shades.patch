@@ -1,10 +1,10 @@
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index cdc149f05..8cf26b9c7 100644
+index 1bb56a4..555aa6d 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
 @@ -6,6 +6,7 @@ import { LuChevronUp } from 'react-icons/lu';
  import { cn } from '@aiostreams/ui/core/styling';
- import { currentHost } from '@/lib/hosts';
+ import { tvLayout } from '@/lib/device';
  import { appleTv } from '@/lib/hosts/shell/bridge';
 +import { useAppShades } from '@/lib/hosts/shell/app-backdrop';
  import { focusOn, keyboardFocus, useAction, usingKeys } from '@/lib/input';
@@ -29,10 +29,10 @@ index cdc149f05..8cf26b9c7 100644
                'absolute inset-0 transition-opacity duration-500',
                // The app draws the art beneath the page, so nothing of the page's covers these
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index 30440d14f..1bae239a7 100644
+index 5550126..d8c2cfc 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
-@@ -16,6 +16,7 @@ import {
+@@ -17,6 +17,7 @@ import {
    ArtStandIn,
    CORNER_FADE,
    useAppBackdrop,
@@ -40,7 +40,7 @@ index 30440d14f..1bae239a7 100644
  } from '@/lib/hosts/shell/app-backdrop';
  import { usePageShown } from '@/lib/page-shown';
  import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
-@@ -626,6 +627,9 @@ function HeroTrailer({
+@@ -627,6 +628,9 @@ function HeroTrailer({
  }) {
    const [spot, setSpot] = React.useState<HTMLDivElement | null>(null);
    const [shown, setShown] = React.useState(false);
@@ -50,7 +50,7 @@ index 30440d14f..1bae239a7 100644
    return (
      <div
        ref={setSpot}
-@@ -634,6 +638,7 @@ function HeroTrailer({
+@@ -635,6 +639,7 @@ function HeroTrailer({
        className="pointer-events-none absolute end-0 top-0 aspect-[2.39/1] h-full"
      >
        <div
@@ -59,7 +59,7 @@ index 30440d14f..1bae239a7 100644
            'absolute -inset-px',
            // The app draws the art beneath the page, so nothing of the page's covers these until the
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index cfc0d8238..145f6b3f7 100644
+index cfc0d82..145f6b3 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -1476,3 +1476,207 @@ export function useAppPageArt() {

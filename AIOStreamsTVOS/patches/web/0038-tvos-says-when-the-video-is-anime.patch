@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e787117..7d08fd5 100644
+index 4f1a58d..c0ecbc8 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
-@@ -14,7 +14,7 @@ import {
+@@ -15,7 +15,7 @@ import {
    subtitleScale,
  } from '@/lib/subtitles/style';
  import { parseChapters } from '@/lib/playback/chapters';
@@ -11,14 +11,14 @@ index e787117..7d08fd5 100644
  import type { Span } from '@/lib/subtitles/align';
  import {
    ownTrackLabel,
-@@ -570,6 +570,7 @@ export function playerSettings() {
+@@ -577,6 +577,7 @@ export function playerSettings() {
      ...(appleTv() && {
        objectAudio: audio.objectAudio.read(),
        objectAudioLayout: audio.objectAudioLayout.read(),
 +      upscalingAnime: upscalingAnime(),
      }),
-     ...(android
-       ? {
+     frameRate: video.frameRate.read(),
+     tunneling: video.tunneling.read(),
 diff --git a/packages/web/src/lib/playback/upscaling.ts b/packages/web/src/lib/playback/upscaling.ts
 index 16f93ee..e12c99f 100644
 --- a/packages/web/src/lib/playback/upscaling.ts

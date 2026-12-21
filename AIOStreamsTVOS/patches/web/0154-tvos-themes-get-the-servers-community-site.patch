@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app.tsx b/packages/web/src/app.tsx
-index 041c46d..821a576 100644
+index f0c5918..75b49f0 100644
 --- a/packages/web/src/app.tsx
 +++ b/packages/web/src/app.tsx
 @@ -24,6 +24,7 @@ import { navigate, to } from './lib/paths';
@@ -10,7 +10,7 @@ index 041c46d..821a576 100644
    useServerInfoQuery,
  } from './lib/jellyfin/server-info';
  import {
-@@ -318,6 +319,11 @@ function Session({
+@@ -324,6 +325,11 @@ function Session({
    React.useEffect(() => {
      document.title = info.name || 'AIOStreams';
    }, [info.name]);

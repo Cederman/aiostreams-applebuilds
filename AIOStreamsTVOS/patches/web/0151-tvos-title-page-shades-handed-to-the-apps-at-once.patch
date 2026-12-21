@@ -54,7 +54,7 @@ index 84cda6d..c2a7e9b 100644
      >
        {wash && !moving ? (
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index 8cf26b9..e0ff668 100644
+index 555aa6d..8596961 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
 @@ -50,7 +50,8 @@ export function useItemTrailer(item: BaseItemDto | undefined) {
@@ -83,10 +83,10 @@ index 8cf26b9..e0ff668 100644
 +  return { shown, appShades: shadesFor, context, preview, hint };
  }
 diff --git a/packages/web/src/app/item/page.tsx b/packages/web/src/app/item/page.tsx
-index afafc76..af55729 100644
+index 9a7c0b6..b8657a9 100644
 --- a/packages/web/src/app/item/page.tsx
 +++ b/packages/web/src/app/item/page.tsx
-@@ -112,6 +112,7 @@ export function ItemPage({
+@@ -113,6 +113,7 @@ export function ItemPage({
              : null
          }
          trailer={trailer.shown}

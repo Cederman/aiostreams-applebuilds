@@ -1,17 +1,17 @@
 diff --git a/packages/web/src/app/settings/theme.tsx b/packages/web/src/app/settings/theme.tsx
-index e54e44d..76509db 100644
+index 08e98c2..ea26733 100644
 --- a/packages/web/src/app/settings/theme.tsx
 +++ b/packages/web/src/app/settings/theme.tsx
-@@ -22,7 +22,7 @@ import {
+@@ -23,7 +23,7 @@ import {
    type ArtPage,
    type GlassSurface,
  } from '@/lib/settings';
 -import { canRefract } from '@/components/shell/glass-surface';
 +import { canPickLiquid } from '@/components/shell/glass-surface';
  import { useServerInfo } from '@/lib/jellyfin/server-info';
- import { currentHost } from '@/lib/hosts';
  import { focusOn, keyboardFocus } from '@/lib/input';
-@@ -190,11 +190,13 @@ export function ThemeSection() {
+ import { SettingsCard } from './_components/settings-card';
+@@ -191,11 +191,13 @@ export function ThemeSection() {
            options={[
              { value: 'solid', label: t`Solid` },
              { value: 'frosted', label: t`Frosted glass` },
@@ -28,19 +28,20 @@ index e54e44d..76509db 100644
          />
          {artBackground.length > 0 && surface !== 'solid' && (
 diff --git a/packages/web/src/components/shell/glass-surface.tsx b/packages/web/src/components/shell/glass-surface.tsx
-index 577ceba..a872e42 100644
+index c2c8929..46560c7 100644
 --- a/packages/web/src/components/shell/glass-surface.tsx
 +++ b/packages/web/src/components/shell/glass-surface.tsx
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  import React from 'react';
  import { cn } from '@aiostreams/ui/core/styling';
+ import { currentHost } from '@/lib/hosts';
 +import { appleTv } from '@/lib/hosts/shell/bridge';
  import { settings, useSetting } from '@/lib/settings';
  
- /** Only Chromium draws an SVG filter over what's behind an element. */
-@@ -8,6 +9,19 @@ export const canRefract =
+ /** Only Chromium and our renderer draw an SVG filter over what's behind an element. */
+@@ -9,6 +10,19 @@ export const canRefract =
    CSS.supports('backdrop-filter', 'url(#a)') &&
-   /Chrome\//.test(navigator.userAgent);
+   (!!currentHost().renderer?.active || /Chrome\//.test(navigator.userAgent));
  
 +/**
 + * The Apple TV app's WebKit draws no SVG filter behind an element, so its liquid glass is the
@@ -58,7 +59,7 @@ index 577ceba..a872e42 100644
  interface Lens {
    start: string;
    end: string;
-@@ -178,7 +192,13 @@ export function GlassSurface({
+@@ -179,7 +193,13 @@ export function GlassSurface({
    return (
      <div
        ref={ref}
@@ -74,10 +75,10 @@ index 577ceba..a872e42 100644
        style={
          map ? { ...style, backdropFilter: `blur(2px) url(#${id})` } : style
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 44d50a3..51e723c 100644
+index 6786a1a..b95dc5c 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -509,6 +509,34 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -506,6 +506,34 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }

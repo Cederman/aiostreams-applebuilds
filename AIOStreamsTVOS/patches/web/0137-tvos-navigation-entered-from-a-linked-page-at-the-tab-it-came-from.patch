@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index 658423006..0ea42e3e3 100644
+index a83bc7f..c0d7ea5 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -870,7 +870,17 @@ function acrossHeader(from: HTMLElement, dir: Direction): HTMLElement | null {
+@@ -913,7 +913,17 @@ function acrossHeader(from: HTMLElement, dir: Direction): HTMLElement | null {
  
  function enterAt(box: HTMLElement): HTMLElement | null {
    const named = box.querySelectorAll<HTMLElement>(box.dataset.navEnter!);
@@ -22,7 +22,7 @@ index 658423006..0ea42e3e3 100644
  
  /** How far a box must scroll to show `rect` with some room around it. */
 diff --git a/packages/web/src/lib/input/return.ts b/packages/web/src/lib/input/return.ts
-index 299e61317..f1e36bf86 100644
+index 299e613..f1e36bf 100644
 --- a/packages/web/src/lib/input/return.ts
 +++ b/packages/web/src/lib/input/return.ts
 @@ -120,6 +120,19 @@ function find(spot: Spot): HTMLElement | null {

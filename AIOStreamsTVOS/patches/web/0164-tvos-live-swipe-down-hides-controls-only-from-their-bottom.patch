@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/features/player/keys.ts b/packages/web/src/features/player/keys.ts
-index 78f1b5e..295c498 100644
+index dd84b5f..2fcaba6 100644
 --- a/packages/web/src/features/player/keys.ts
 +++ b/packages/web/src/features/player/keys.ts
-@@ -226,8 +226,8 @@ export function usePlayerKeys(keys: PlayerKeys): void {
+@@ -227,8 +227,8 @@ export function usePlayerKeys(keys: PlayerKeys): void {
  
      /*
       * On a channel, a swipe up or down on the Apple TV remote's clickpad shows the controls while they
@@ -13,7 +13,7 @@ index 78f1b5e..295c498 100644
       * tells a swipe's arrow from a click's (`__aioTV.swiping`, AIOStreamsTVOS).
       */
      const swiped = () =>
-@@ -244,10 +244,29 @@ export function usePlayerKeys(keys: PlayerKeys): void {
+@@ -245,10 +245,29 @@ export function usePlayerKeys(keys: PlayerKeys): void {
        }
        if (id !== 'player.volumeDown') return false;
        const el = keyboardFocus();

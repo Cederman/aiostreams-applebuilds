@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
-index e724d6a..4eb1fbe 100644
+index a90b823..8db76be 100644
 --- a/packages/web/src/app/settings/about.tsx
 +++ b/packages/web/src/app/settings/about.tsx
 @@ -19,6 +19,9 @@ import { DOCS_URL } from './_components/common';

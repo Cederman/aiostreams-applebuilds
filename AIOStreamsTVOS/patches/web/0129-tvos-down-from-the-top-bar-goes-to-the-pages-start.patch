@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/components/shell/nav/top-tabs.tsx b/packages/web/src/components/shell/nav/top-tabs.tsx
-index 10ddd69..bbc7acd 100644
+index e431db3..ed8ee2b 100644
 --- a/packages/web/src/components/shell/nav/top-tabs.tsx
 +++ b/packages/web/src/components/shell/nav/top-tabs.tsx
 @@ -283,6 +283,10 @@ export function TopTabs({

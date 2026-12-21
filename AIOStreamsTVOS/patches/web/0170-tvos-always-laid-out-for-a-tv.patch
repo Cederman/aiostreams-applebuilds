@@ -1,0 +1,76 @@
+diff --git a/packages/web/src/app/settings/interface.tsx b/packages/web/src/app/settings/interface.tsx
+index b5fd808..6dc7760 100644
+--- a/packages/web/src/app/settings/interface.tsx
++++ b/packages/web/src/app/settings/interface.tsx
+@@ -1,6 +1,7 @@
+ import { t } from '@lingui/core/macro';
+ import { Select } from '@aiostreams/ui/select';
+ import { touchScreen, tvLayout } from '@/lib/device';
++import { appleTv } from '@/lib/hosts/shell/bridge';
+ import { dateFormat } from '@/lib/format';
+ import { HIDDEN_LOCALES, LOCALES, localeName, systemLocale } from '@/lib/i18n';
+ import {
+@@ -65,20 +66,23 @@ function NavigationCard() {
+     (tv ? tvNavigation : touch ? touchNavigation : desktopNavigation) === 'top';
+   return (
+     <SettingsCard name="navigation" title={t`Navigation`} holds="device">
+-      <Select
+-        label={t`TV layout`}
+-        help={t`Larger, for reading from across the room and moving around with a remote or controller. Automatic uses it on TVs and games consoles. The app reloads to change it.`}
+-        options={[
+-          { value: 'auto', label: t`Automatic` },
+-          { value: 'on', label: t`On` },
+-          { value: 'off', label: t`Off` },
+-        ]}
+-        value={layout}
+-        onValueChange={(value) => {
+-          setLayout(value as TvLayout);
+-          location.reload();
+-        }}
+-      />
++      {/* The Apple TV app is always laid out for a TV (lib/device.ts, AIOStreamsTVOS). */}
++      {!appleTv() && (
++        <Select
++          label={t`TV layout`}
++          help={t`Larger, for reading from across the room and moving around with a remote or controller. Automatic uses it on TVs and games consoles. The app reloads to change it.`}
++          options={[
++            { value: 'auto', label: t`Automatic` },
++            { value: 'on', label: t`On` },
++            { value: 'off', label: t`Off` },
++          ]}
++          value={layout}
++          onValueChange={(value) => {
++            setLayout(value as TvLayout);
++            location.reload();
++          }}
++        />
++      )}
+       <Select
+         label={t`Start on`}
+         help={t`The page the app opens on. A link still opens what it points to.`}
+diff --git a/packages/web/src/lib/device.ts b/packages/web/src/lib/device.ts
+index 5896f71..655b0a8 100644
+--- a/packages/web/src/lib/device.ts
++++ b/packages/web/src/lib/device.ts
+@@ -1,5 +1,6 @@
+ import { useMediaQuery } from '@aiostreams/ui/hooks/media-query';
+ import { currentHost } from '@/lib/hosts';
++import { appleTv } from '@/lib/hosts/shell/bridge';
+ import { settings } from '@/lib/settings';
+ 
+ const TOUCH = '(pointer: coarse)';
+@@ -14,7 +15,13 @@ export function tvLayout(): boolean {
+   if (laidOut === undefined) {
+     const chosen = settings.interface.tvLayout.read();
+     const host = currentHost();
+-    laidOut = chosen === 'auto' ? !!(host.tv || host.console) : chosen === 'on';
++    // Always on in the Apple TV app, which has only a remote and a controller to move with, and
++    // offers no choice of it (AIOStreamsTVOS).
++    laidOut = appleTv()
++      ? true
++      : chosen === 'auto'
++        ? !!(host.tv || host.console)
++        : chosen === 'on';
+   }
+   return laidOut;
+ }

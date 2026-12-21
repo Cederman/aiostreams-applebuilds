@@ -110,7 +110,7 @@ index ca5148a..66981cc 100644
        {cards}
      </MediaRow>
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index c9025b4..9eb14a7 100644
+index 1279d86..41de451 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
 @@ -9,6 +9,7 @@ import { i18n } from '@lingui/core';
@@ -298,7 +298,7 @@ index c9025b4..9eb14a7 100644
      "credit.ffmpeg": "读取所有文件，并解码 Apple TV 没有解码器的格式。",
      "credit.dav1d": "在 FFmpeg 中解码 AV1。",
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 51368d0..b862e8d 100644
+index 41b385f..dfbc759 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
 @@ -13,8 +13,11 @@

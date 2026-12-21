@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/item/_components/backdrop.tsx b/packages/web/src/app/item/_components/backdrop.tsx
-index 494f76ddc..d6fbaa34d 100644
+index 494f76d..d6fbaa3 100644
 --- a/packages/web/src/app/item/_components/backdrop.tsx
 +++ b/packages/web/src/app/item/_components/backdrop.tsx
 @@ -5,6 +5,8 @@ import { useTrailersOn } from '@/features/trailers/preview';
@@ -43,13 +43,13 @@ index 494f76ddc..d6fbaa34d 100644
        data-ui="item-backdrop"
        data-band={band || undefined}
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index 77400d684..cdc149f05 100644
+index 8c9297e..1bb56a4 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
 @@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
  import { LuChevronUp } from 'react-icons/lu';
  import { cn } from '@aiostreams/ui/core/styling';
- import { currentHost } from '@/lib/hosts';
+ import { tvLayout } from '@/lib/device';
 +import { appleTv } from '@/lib/hosts/shell/bridge';
  import { focusOn, keyboardFocus, useAction, usingKeys } from '@/lib/input';
  import { trailersOf } from '@/lib/playback/trailers';
@@ -66,10 +66,10 @@ index 77400d684..cdc149f05 100644
            >
              <div className="absolute inset-0 bg-gradient-to-r from-[--background] to-transparent rtl:bg-gradient-to-l" />
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index ed1492d5d..a2861b010 100644
+index 023d802..5a17b18 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
-@@ -12,6 +12,10 @@ import { useSession } from '@/lib/jellyfin/session';
+@@ -13,6 +13,10 @@ import { useSession } from '@/lib/jellyfin/session';
  import { settings, useSetting } from '@/lib/settings';
  import { currentHost } from '@/lib/hosts';
  import { appleTv } from '@/lib/hosts/shell/bridge';
@@ -80,7 +80,7 @@ index ed1492d5d..a2861b010 100644
  import { usePageShown } from '@/lib/page-shown';
  import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
  import { focusOn, keyboardFocus, useAction } from '@/lib/input';
-@@ -626,7 +630,15 @@ function HeroTrailer({
+@@ -627,7 +631,15 @@ function HeroTrailer({
        // Wide, so a trailer's own bars are cropped away, even where that runs past the hero's start.
        className="pointer-events-none absolute end-0 top-0 aspect-[2.39/1] h-full"
      >
@@ -97,7 +97,7 @@ index ed1492d5d..a2861b010 100644
          {fades && (
            <>
              <div className="absolute inset-y-0 start-0 w-2/5 bg-[--background] [mask-image:linear-gradient(to_right,black,rgb(0_0_0/0.6)_30%,transparent)] rtl:[mask-image:linear-gradient(to_left,black,rgb(0_0_0/0.6)_30%,transparent)]" />
-@@ -784,6 +796,15 @@ export function Hero({
+@@ -785,6 +797,15 @@ export function Hero({
      chosen && (focused || paused) ? (featured[index] ?? null) : null,
      false
    );
@@ -113,7 +113,7 @@ index ed1492d5d..a2861b010 100644
  
    if (loading) return <HeroSkeleton />;
    if (!featured[index]) return null;
-@@ -829,6 +850,7 @@ export function Hero({
+@@ -830,6 +851,7 @@ export function Hero({
      >
        {trailer.box}
        <div
@@ -121,7 +121,7 @@ index ed1492d5d..a2861b010 100644
          data-ui="hero-art"
          // Fades out at its edge, where some GPUs draw the art's last row past
          // the shade. Not on the art's own box, which moves as the page scrolls.
-@@ -848,7 +870,9 @@ export function Hero({
+@@ -849,7 +871,9 @@ export function Hero({
                className={cn(slideClass(role), role && 'z-[1]')}
              >
                <BackdropFrame className="max-w-[calc(26rem*2.6)] sm:max-w-[calc(30rem*2.6)] lg:max-w-[calc(var(--hero-height)*2.6)]">
@@ -132,7 +132,7 @@ index ed1492d5d..a2861b010 100644
                </BackdropFrame>
              </div>
            ))}
-@@ -939,6 +963,18 @@ function FollowBackdrop({
+@@ -940,6 +964,18 @@ function FollowBackdrop({
      'transition-opacity duration-700',
      trailer.shown && 'opacity-0'
    );
@@ -151,7 +151,7 @@ index ed1492d5d..a2861b010 100644
    const box = (
      <div className="absolute inset-x-0 top-0 h-[var(--hero-h)]">
        {trailer.box}
-@@ -952,6 +988,7 @@ function FollowBackdrop({
+@@ -953,6 +989,7 @@ function FollowBackdrop({
            {box}
          </div>
          <div
@@ -159,7 +159,7 @@ index ed1492d5d..a2861b010 100644
            aria-hidden
            data-ui="hero-corner"
            // Masks rather than shades, which leave a seam beside the fading layers.
-@@ -961,7 +998,7 @@ function FollowBackdrop({
+@@ -962,7 +999,7 @@ function FollowBackdrop({
            )}
          >
            <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_45%,rgb(0_0_0/0.4)_75%,transparent)]">
@@ -168,7 +168,7 @@ index ed1492d5d..a2861b010 100644
            </div>
          </div>
        </>
-@@ -972,9 +1009,9 @@ function FollowBackdrop({
+@@ -973,9 +1010,9 @@ function FollowBackdrop({
        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
      >
        {box}
@@ -181,7 +181,7 @@ index ed1492d5d..a2861b010 100644
        </div>
        <Shade />
 diff --git a/packages/web/src/components/shell/art-wash.tsx b/packages/web/src/components/shell/art-wash.tsx
-index 7beb8a8cc..2b6bf7f11 100644
+index 7beb8a8..2b6bf7f 100644
 --- a/packages/web/src/components/shell/art-wash.tsx
 +++ b/packages/web/src/components/shell/art-wash.tsx
 @@ -2,23 +2,114 @@ import React from 'react';
@@ -311,7 +311,7 @@ index 7beb8a8cc..2b6bf7f11 100644
      <div
        data-ui="art-wash"
 diff --git a/packages/web/src/components/shell/layout.tsx b/packages/web/src/components/shell/layout.tsx
-index 30432e475..1af4a5444 100644
+index a2ba497..65783c7 100644
 --- a/packages/web/src/components/shell/layout.tsx
 +++ b/packages/web/src/components/shell/layout.tsx
 @@ -75,6 +75,7 @@ import {
@@ -343,7 +343,7 @@ index 30432e475..1af4a5444 100644
    );
  }
 diff --git a/packages/web/src/features/trailers/preview.tsx b/packages/web/src/features/trailers/preview.tsx
-index e118a7d1d..fb52a1601 100644
+index e118a7d..fb52a16 100644
 --- a/packages/web/src/features/trailers/preview.tsx
 +++ b/packages/web/src/features/trailers/preview.tsx
 @@ -10,6 +10,7 @@ import {
@@ -470,7 +470,7 @@ index e118a7d1d..fb52a1601 100644
    React.useEffect(
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 new file mode 100644
-index 000000000..05bc605d1
+index 0000000..05bc605
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -0,0 +1,376 @@

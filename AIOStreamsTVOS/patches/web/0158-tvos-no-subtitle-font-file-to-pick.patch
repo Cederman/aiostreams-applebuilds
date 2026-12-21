@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/settings/subtitles.tsx b/packages/web/src/app/settings/subtitles.tsx
-index 844e256..274f1d2 100644
+index d85efdf..6d12afe 100644
 --- a/packages/web/src/app/settings/subtitles.tsx
 +++ b/packages/web/src/app/settings/subtitles.tsx
-@@ -211,19 +211,22 @@ export function SubtitlesSection() {
+@@ -212,19 +212,22 @@ export function SubtitlesSection() {
            value={shownFont(style)}
            onValueChange={(v) => setFont(v as SubtitleFont)}
          />
@@ -36,5 +36,5 @@ index 844e256..274f1d2 100644
 +          </DeviceOnly>
 +        )}
          <ColorInput
-           picker={!currentHost().tv}
+           picker={!tvLayout()}
            label={t`Colour`}

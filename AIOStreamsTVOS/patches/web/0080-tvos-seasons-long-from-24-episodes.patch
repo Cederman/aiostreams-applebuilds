@@ -1,8 +1,16 @@
 diff --git a/packages/web/src/components/media/episodes.tsx b/packages/web/src/components/media/episodes.tsx
-index d0b3378..1172115 100644
+index 9e7933a..4ba1899 100644
 --- a/packages/web/src/components/media/episodes.tsx
 +++ b/packages/web/src/components/media/episodes.tsx
-@@ -509,6 +509,11 @@ function EpisodeListItem({
+@@ -38,6 +38,7 @@ import { ScrollRoot } from '@/hooks/use-in-view';
+ import { fadeIn } from './fade-in';
+ import { NearCell, scrollParent } from './near-cell';
+ import type { BaseItemDto } from '@/lib/jellyfin/types';
++import { currentHost } from '@/lib/hosts';
+ 
+ function episodeNumber(episode: BaseItemDto): string | null {
+   const from = episode.IndexNumber;
+@@ -509,6 +510,11 @@ function EpisodeListItem({
  }
  
  const LONG_LIST = 60;
@@ -14,7 +22,7 @@ index d0b3378..1172115 100644
  const FIRST_EPISODES = 24;
  const AROUND_ANCHOR = 12;
  
-@@ -527,7 +532,7 @@ export function EpisodeList({
+@@ -527,7 +533,7 @@ export function EpisodeList({
    /** Side by side on wide screens. */
    columns?: boolean;
  }) {

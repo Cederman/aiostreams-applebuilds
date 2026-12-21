@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/features/player/mini-player.tsx b/packages/web/src/features/player/mini-player.tsx
-index c526e74..4c70f75 100644
+index fdd77ed..788d40a 100644
 --- a/packages/web/src/features/player/mini-player.tsx
 +++ b/packages/web/src/features/player/mini-player.tsx
-@@ -758,6 +758,9 @@ function DockedPlayer({
+@@ -756,6 +756,9 @@ function DockedPlayer({
        radius,
        bottomRadius: radius,
        subtitles: true,

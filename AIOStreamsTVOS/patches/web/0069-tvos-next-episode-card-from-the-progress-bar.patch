@@ -1,8 +1,16 @@
 diff --git a/packages/web/src/features/player/next-episode.tsx b/packages/web/src/features/player/next-episode.tsx
-index 517fc88..468cc21 100644
+index 00953c0..9faa713 100644
 --- a/packages/web/src/features/player/next-episode.tsx
 +++ b/packages/web/src/features/player/next-episode.tsx
-@@ -448,6 +448,38 @@ export function useUpNextPrompt({
+@@ -46,6 +46,7 @@ import type {
+ import { CachedImage } from '@/components/cached-image';
+ import { PlayerAction } from './buttons';
+ import { usePlayhead } from '@/lib/playback/playhead';
++import { currentHost } from '@/lib/hosts';
+ 
+ /** One notice, which a later press takes over. */
+ const NOTICE = 'episode-versions';
+@@ -468,6 +469,38 @@ export function useUpNextPrompt({
      const play = card.current?.querySelector<HTMLElement>('[data-name=play]');
      if (play) focusOn(play);
    }, [shown]);

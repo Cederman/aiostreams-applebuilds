@@ -1,8 +1,17 @@
 diff --git a/packages/web/src/app/player/page.tsx b/packages/web/src/app/player/page.tsx
-index cc66a98..04c5e6b 100644
+index ecf634b..7bfe82f 100644
 --- a/packages/web/src/app/player/page.tsx
 +++ b/packages/web/src/app/player/page.tsx
-@@ -171,6 +171,8 @@ interface PlayerProps {
+@@ -48,7 +48,7 @@ import type { EngineStream } from '@/lib/streams';
+ import { PlaybackReporter } from '@/lib/playback/reporter';
+ import { usePlaybackBrightness } from '@/lib/playback/brightness';
+ import { currentHost } from '@/lib/hosts';
+-import { appLog } from '@/lib/hosts/shell/bridge';
++import { appLog, onEngineRestarted } from '@/lib/hosts/shell/bridge';
+ import { useFeature } from '@/lib/jellyfin/server-info';
+ import {
+   leaveFullscreen,
+@@ -172,6 +172,8 @@ interface PlayerProps {
    onQuality?(bitrate: number, positionMs: number): void;
    /** Loads the version again from there. */
    onReload?(positionMs: number): void;
@@ -11,7 +20,7 @@ index cc66a98..04c5e6b 100644
  }
  
  /**
-@@ -258,6 +260,14 @@ export function PlayerPage({
+@@ -259,6 +261,14 @@ export function PlayerPage({
      (at: number) => setRestart((r) => ({ at, n: (r?.n ?? 0) + 1 })),
      []
    );
@@ -26,7 +35,7 @@ index cc66a98..04c5e6b 100644
    const [covered, setCovered] = React.useState(true);
    const sources = local ? [local.source!] : playableSources(info.data);
    const source = named ? sources.find((s) => s.Id === named) : sources[0];
-@@ -282,7 +292,17 @@ export function PlayerPage({
+@@ -283,7 +293,16 @@ export function PlayerPage({
    const youTube = useYouTubeStream(youTubeId);
    const fromEngine =
      !playing && !local && !!source && streamsFromEngine(source);
@@ -36,16 +45,15 @@ index cc66a98..04c5e6b 100644
 +  starting.current = fromEngine;
 +  React.useEffect(
 +    () =>
-+      appBridge()?.subscribe((m) => {
-+        if (m.type === 'tvos-engine-restarted' && starting.current)
-+          setAgain((n) => n + 1);
++      onEngineRestarted(() => {
++        if (starting.current) setAgain((n) => n + 1);
 +      }),
 +    []
 +  );
    const engineStream = playing?.engine?.stream;
    React.useEffect(() => () => engineStream?.close(), [engineStream]);
    const opened = engine.opened;
-@@ -387,6 +407,7 @@ export function PlayerPage({
+@@ -388,6 +407,7 @@ export function PlayerPage({
              mini={mini}
              onQuality={changeQuality}
              onReload={reload}
@@ -53,7 +61,7 @@ index cc66a98..04c5e6b 100644
            />
          </VersionPickerProvider>
        ) : loading ? null : (
-@@ -865,6 +886,7 @@ function Player({
+@@ -872,6 +892,7 @@ function Player({
    mini,
    onQuality,
    onReload,
@@ -61,17 +69,14 @@ index cc66a98..04c5e6b 100644
  }: PlayerProps) {
    const { client, user } = useSession();
    const video = React.useRef<HTMLVideoElement>(null);
-@@ -1001,6 +1023,16 @@ function Player({
+@@ -1008,6 +1029,13 @@ function Player({
      () => engine?.stream?.onCorrupt(() => onReload?.(position.current())),
      [engine, onReload, position]
    );
 +  React.useEffect(
 +    () =>
 +      engine?.stream
-+        ? appBridge()?.subscribe((m) => {
-+            if (m.type === 'tvos-engine-restarted')
-+              onEngineGone?.(position.current());
-+          })
++        ? onEngineRestarted(() => onEngineGone?.(position.current()))
 +        : undefined,
 +    [engine, onEngineGone, position]
 +  );
@@ -79,10 +84,10 @@ index cc66a98..04c5e6b 100644
    React.useEffect(() => {
      if (started) noteStarted(item.Id!);
 diff --git a/packages/web/src/lib/hosts/shell/bridge.ts b/packages/web/src/lib/hosts/shell/bridge.ts
-index b7c5b7b..1d70274 100644
+index a0e1a68..1adb88e 100644
 --- a/packages/web/src/lib/hosts/shell/bridge.ts
 +++ b/packages/web/src/lib/hosts/shell/bridge.ts
-@@ -195,6 +195,11 @@ export type ShellMessage =
+@@ -204,6 +204,11 @@ export type ShellMessage =
    | { type: 'stream-failed'; id: string; reason: string }
    | { type: 'stream-corrupt'; id: string }
    | { type: 'stream-stats'; id: string; stats: StreamStats }
@@ -94,6 +99,22 @@ index b7c5b7b..1d70274 100644
    | {
        type: 'torrent-scraped';
        request: string;
+@@ -314,6 +319,15 @@ function olderPlayer({
+   }
+ }
+ 
++/**
++ * Runs `listener` as the Apple TV app's engine starts again after the app was away, which took the
++ * streams it served with it (`tvos-engine-restarted`, AIOStreamsTVOS).
++ */
++export const onEngineRestarted = (listener: () => void) =>
++  appBridge()?.subscribe((m) => {
++    if (m.type === 'tvos-engine-restarted') listener();
++  });
++
+ /** The Apple TV app around the page (see `AppFacts.appleTv`). */
+ export const appleTv = () => !!window.aiostreamsApp?.appleTv;
+ 
 diff --git a/packages/web/src/lib/playback/start.ts b/packages/web/src/lib/playback/start.ts
 index 1efd519..76831b0 100644
 --- a/packages/web/src/lib/playback/start.ts

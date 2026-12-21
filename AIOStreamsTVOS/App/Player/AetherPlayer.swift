@@ -736,7 +736,7 @@ final class AetherPlayer {
         if settings.hdrToneMapNits > 0 && !request.isTrailer {
             options.videoProcessing = VideoProcessingOptions(targetPeakNits: settings.hdrToneMapNits)
         }
-        // Always Automatic: the page's Cache size is hidden on tvOS (web patch 0030), and a size saved
+        // Always Automatic: the page's Cache size is hidden on tvOS (no `cache-size` in BridgeScript's `player`), and a size saved
         // before then is ignored.
         // Automatic buffers 10 minutes ahead, which a remux needs to ride out a slow stretch of the
         // source: about 6 GB at 80 Mbit/s. The engine's own automatic (~40 s ahead) is a few hundred

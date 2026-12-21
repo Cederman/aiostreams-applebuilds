@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/link/page.tsx b/packages/web/src/app/link/page.tsx
-index b09d794..a2abeb9 100644
+index d50473a..f4a1b3d 100644
 --- a/packages/web/src/app/link/page.tsx
 +++ b/packages/web/src/app/link/page.tsx
 @@ -12,6 +12,7 @@ import {
@@ -10,7 +10,7 @@ index b09d794..a2abeb9 100644
  import { useAction } from '@/lib/input';
  import { settings, useSetting } from '@/lib/settings';
  import { navigate, to } from '@/lib/paths';
-@@ -414,8 +415,9 @@ function PlayedLink({
+@@ -420,8 +421,9 @@ function PlayedLink({
      prefs,
      subtitleStyle,
      stream,
@@ -23,19 +23,19 @@ index b09d794..a2abeb9 100644
    const position = useLatest(() => player.playhead.positionMs);
    React.useEffect(
 diff --git a/packages/web/src/app/player/page.tsx b/packages/web/src/app/player/page.tsx
-index 5f6d235..30a34a0 100644
+index 9c21014..b250071 100644
 --- a/packages/web/src/app/player/page.tsx
 +++ b/packages/web/src/app/player/page.tsx
 @@ -48,7 +48,7 @@ import type { EngineStream } from '@/lib/streams';
  import { PlaybackReporter } from '@/lib/playback/reporter';
  import { usePlaybackBrightness } from '@/lib/playback/brightness';
  import { currentHost } from '@/lib/hosts';
--import { appBridge, appLog } from '@/lib/hosts/shell/bridge';
-+import { appBridge, appLog, appleTv } from '@/lib/hosts/shell/bridge';
+-import { appLog, onEngineRestarted } from '@/lib/hosts/shell/bridge';
++import { appLog, appleTv, onEngineRestarted } from '@/lib/hosts/shell/bridge';
  import { useFeature } from '@/lib/jellyfin/server-info';
  import {
    leaveFullscreen,
-@@ -1046,7 +1046,9 @@ function Player({
+@@ -1045,7 +1045,9 @@ function Player({
      onLiveFailed: playlistItemId ? undefined : nextLiveVersion,
      onFailover: playlistItemId ? undefined : nextVersion,
      stream: engine?.stream,

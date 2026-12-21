@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index 1b1f1a1..07d3275 100644
+index 668c555..36c7868 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -781,6 +781,60 @@ function beneath(from: HTMLElement, start: HTMLElement): HTMLElement {
+@@ -777,6 +777,60 @@ function beneath(from: HTMLElement, start: HTMLElement): HTMLElement {
    return best;
  }
  
@@ -63,10 +63,10 @@ index 1b1f1a1..07d3275 100644
  function enterAt(box: HTMLElement): HTMLElement | null {
    const named = box.querySelectorAll<HTMLElement>(box.dataset.navEnter!);
    return [...named].find((el) => canFocus(el)) ?? null;
-@@ -1035,6 +1089,8 @@ export function move(dir: Direction): boolean {
+@@ -1030,6 +1084,8 @@ export function move(dir: Direction): boolean {
      if (inside && entered.contains(inside)) near = inside;
    }
-   near ??= nearest(within, from, dir);
+   near ??= intoPanel(from, dir) ?? nearest(within, from, dir);
 +  // Sideways off the end of the pills under a page header to its pickers, and back (AIOStreamsTVOS).
 +  if (!near && within === root) near = acrossHeader(from, dir);
    // Up into a page header's pickers from below the rows of pills under it, the nearest row first,

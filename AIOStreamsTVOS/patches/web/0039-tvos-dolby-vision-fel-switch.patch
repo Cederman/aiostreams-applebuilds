@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index d0014fd..481e2e7 100644
+index 107746b..14ac56d 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
-@@ -466,6 +466,7 @@ function VideoCard() {
+@@ -462,6 +462,7 @@ function VideoCard() {
            onValueChange={setDolbyVision}
          />
        )}
@@ -10,7 +10,7 @@ index d0014fd..481e2e7 100644
        {(shell ? canUpscale() : webGpu) && (
          <Switch
            side="right"
-@@ -566,6 +567,23 @@ function OtherUpscalingSwitch() {
+@@ -562,6 +563,23 @@ function OtherUpscalingSwitch() {
    );
  }
  
@@ -35,23 +35,23 @@ index d0014fd..481e2e7 100644
    ({
      mpv: {
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index 7d08fd5..690edfc 100644
+index c0ecbc8..a919cb5 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
-@@ -571,6 +571,8 @@ export function playerSettings() {
+@@ -578,6 +578,8 @@ export function playerSettings() {
        objectAudio: audio.objectAudio.read(),
        objectAudioLayout: audio.objectAudioLayout.read(),
        upscalingAnime: upscalingAnime(),
 +      // Only with Dolby Vision on: the switch is hidden without it, and a stored choice is ignored.
 +      dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
      }),
-     ...(android
-       ? {
+     frameRate: video.frameRate.read(),
+     tunneling: video.tunneling.read(),
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index af6b518..835aabf 100644
+index c6de54e..1c8d5d0 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -767,6 +767,8 @@ export const settings = {
+@@ -832,6 +832,8 @@ export const settings = {
        'aiostreams-web-video-super-resolution',
        false
      ),

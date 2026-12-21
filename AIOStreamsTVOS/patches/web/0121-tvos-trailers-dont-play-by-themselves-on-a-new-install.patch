@@ -1,17 +1,16 @@
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index 1be257b..9c608ec 100644
+index 0c48817..9bca1a2 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -1,7 +1,7 @@
- import { HEADER_PRESETS } from '@aiostreams/core/src/utils/http/header-presets';
+@@ -3,6 +3,7 @@ import { touchScreen, tvLayout } from '@/lib/device';
  import { storage } from '@/lib/storage';
  import { CACHE_CATEGORIES } from '@/lib/cache/store';
--import { appBridge } from '@/lib/hosts/shell/bridge';
-+import { appBridge, appleTv } from '@/lib/hosts/shell/bridge';
+ import { currentHost } from '@/lib/hosts';
++import { appleTv } from '@/lib/hosts/shell/bridge';
  import {
    readQuickFilterSettings,
    type QuickFilterSettings,
-@@ -431,11 +431,33 @@ const segment = record(SEGMENT_TYPES, (type) =>
+@@ -430,11 +431,33 @@ const segment = record(SEGMENT_TYPES, (type) =>
    ])
  );
  
@@ -42,9 +41,9 @@ index 1be257b..9c608ec 100644
  const trailer = record(TRAILER_SPOTS, (spot) =>
    device<boolean>(
 -    `aiostreams-web-interface-trailers-${spot}`,
--    () => onTv() || matchMedia('(hover: hover) and (pointer: fine)').matches
+-    () => tvLayout() || matchMedia('(hover: hover) and (pointer: fine)').matches
 +    trailerKey(spot),
-+    () => !onTv() && matchMedia('(hover: hover) and (pointer: fine)').matches
++    () => !tvLayout() && matchMedia('(hover: hover) and (pointer: fine)').matches
    )
  );
  

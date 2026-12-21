@@ -1,17 +1,16 @@
 diff --git a/packages/web/src/app/settings/streaming.tsx b/packages/web/src/app/settings/streaming.tsx
-index 58643a3..abcd598 100644
+index 76adad2..9ea2e46 100644
 --- a/packages/web/src/app/settings/streaming.tsx
 +++ b/packages/web/src/app/settings/streaming.tsx
-@@ -9,7 +9,7 @@ import { TextInput } from '@aiostreams/ui/text-input';
- import { Textarea } from '@aiostreams/ui/textarea';
+@@ -10,6 +10,7 @@ import { Textarea } from '@aiostreams/ui/textarea';
  import { formatBytes, formatSpeed } from '@aiostreams/ui/core/format';
+ import { touchScreen } from '@/lib/device';
  import { currentHost } from '@/lib/hosts';
--import { appBridge } from '@/lib/hosts/shell/bridge';
-+import { appBridge, appleTv } from '@/lib/hosts/shell/bridge';
++import { appleTv } from '@/lib/hosts/shell/bridge';
  import {
    settings,
    useSetting,
-@@ -132,6 +132,25 @@ function UserAgentInput() {
+@@ -131,6 +132,25 @@ function UserAgentInput() {
    );
  }
  
@@ -37,7 +36,7 @@ index 58643a3..abcd598 100644
  function WireguardModal({
    open,
    onClose,
-@@ -160,7 +179,8 @@ function WireguardModal({
+@@ -159,7 +179,8 @@ function WireguardModal({
          <Textarea
            label={t`File`}
            value={text}
@@ -47,7 +46,7 @@ index 58643a3..abcd598 100644
            rows={8}
            spellCheck={false}
            className="font-mono text-sm"
-@@ -177,19 +197,22 @@ function WireguardModal({
+@@ -176,19 +197,22 @@ function WireguardModal({
            }}
          />
          <div className="flex flex-wrap gap-3">

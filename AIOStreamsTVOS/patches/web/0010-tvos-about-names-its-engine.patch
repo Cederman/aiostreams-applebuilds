@@ -1,30 +1,16 @@
 diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
-index 0e7b0ea..2afae1c 100644
+index 7d219ed..f1d3438 100644
 --- a/packages/web/src/app/settings/about.tsx
 +++ b/packages/web/src/app/settings/about.tsx
 @@ -9,6 +9,7 @@ import { chooseUsageStats, usageStatsOffered } from '@/lib/usage-stats';
  import { usageStatsText } from '@/components/shell/usage-stats';
- import { currentHost } from '@/lib/hosts';
+ import { currentHost, inBrowser } from '@/lib/hosts';
  import { useShellInfo, type ShellInfo } from '@/lib/hosts/shell';
 +import { appleTv } from '@/lib/hosts/shell/bridge';
  import { serverAddress } from '@/lib/jellyfin/servers';
  import { useServerInfo } from '@/lib/jellyfin/server-info';
  import { LicensesSetting } from './_components/licenses';
-@@ -59,7 +60,12 @@ export function AboutSection() {
-     ...(shell
-       ? ([
-           [
--            shell.platform === 'android' ? t`Android app` : t`Desktop app`,
-+            appleTv()
-+              ? // eslint-disable-next-line lingui/no-unlocalized-strings -- the Apple TV app's own build, untranslated
-+                'tvOS app'
-+              : shell.platform === 'android'
-+                ? t`Android app`
-+                : t`Desktop app`,
-             shell.app,
-           ],
-           ...(shell.player && !shell.mpv
-@@ -164,7 +170,8 @@ function credits(
+@@ -161,7 +162,8 @@ function credits(
        help: t`The API this app speaks.`,
        url: 'https://jellyfin.org',
      },
@@ -34,7 +20,7 @@ index 0e7b0ea..2afae1c 100644
        ? [
            { name: 'mpv', help: t`Plays the video.`, url: 'https://mpv.io' },
            {
-@@ -185,3 +192,57 @@ function credits(
+@@ -182,3 +184,57 @@ function credits(
        : []),
    ];
  }
@@ -92,3 +78,18 @@ index 0e7b0ea..2afae1c 100644
 +  },
 +];
 +/* eslint-enable lingui/no-unlocalized-strings */
+diff --git a/packages/web/src/lib/hosts/shell/android.ts b/packages/web/src/lib/hosts/shell/android.ts
+index ee5c84c..3b2517f 100644
+--- a/packages/web/src/lib/hosts/shell/android.ts
++++ b/packages/web/src/lib/hosts/shell/android.ts
+@@ -125,7 +125,9 @@ export const androidHost = appHost({
+     return {
+       id: tv ? 'android-tv' : 'android',
+       get label() {
+-        return t`Android app`;
++        // The Apple TV app's own build, untranslated (AIOStreamsTVOS).
++        // eslint-disable-next-line lingui/no-unlocalized-strings -- the Apple TV app's own name
++        return appleTv() ? 'tvOS app' : t`Android app`;
+       },
+       // How the server lists sign-ins. The Apple TV app says it is the Android app on a TV (see
+       // `AppFacts.appleTv`), but is named as itself.

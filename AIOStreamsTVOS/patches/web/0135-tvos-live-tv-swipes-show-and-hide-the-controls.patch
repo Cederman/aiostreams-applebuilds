@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/features/player/keys.ts b/packages/web/src/features/player/keys.ts
-index d5d6bd2f2..38f8027b1 100644
+index 7d2eb52..dd84b5f 100644
 --- a/packages/web/src/features/player/keys.ts
 +++ b/packages/web/src/features/player/keys.ts
-@@ -224,6 +224,31 @@ export function usePlayerKeys(keys: PlayerKeys): void {
+@@ -225,6 +225,31 @@ export function usePlayerKeys(keys: PlayerKeys): void {
        return 'quiet';
      };
  
@@ -34,7 +34,7 @@ index d5d6bd2f2..38f8027b1 100644
      const actions: Partial<
        Record<ActionId, (input: string, repeat: boolean) => Outcome>
      > = {
-@@ -326,6 +351,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
+@@ -327,6 +352,7 @@ export function usePlayerKeys(keys: PlayerKeys): void {
      const stops = Object.entries(actions).map(([id, run]) =>
        onAction(id as ActionId, (input, repeat) => {
          if (!k().ready) return id === 'player.stop' ? k().onBack() : undefined;

@@ -617,8 +617,9 @@ enum BridgeScript {
   let cancelTimer = 0;
   /** Soon after removals settle, so an element moved rather than removed is back by then. */
   /*
-   * Cards that fade in by CSS on an Apple TV (patches/web/0066), watched weakly as their fade ends,
-   * so the memory log can say whether any outlive their page as the `animate` ones did.
+   * Cards that fade in by CSS, watched weakly as their fade ends, so the memory log can say whether
+   * any outlive their page as the `animate` ones did. None do now: cards don't fade at all on an
+   * Apple TV (patches/web/0094), so this only finds a theme's own `aio-card-` animations.
    */
   const cardsIn = [];
   try {
@@ -1263,10 +1264,36 @@ enum BridgeScript {
     // page's mini player docked in a preview, and trailers that play by themselves in cards, the
     // hero and title pages, which the page starts only where the player can be placed so.
     miniPlayer: true,
-    // Hides the Android settings this app can't honour (patches/web/0007): the Android app section
-    // (updates, picture-in-picture, background play, mpv.conf), the engine, tunneling, frame-rate
-    // matching (tvOS's own Match Content) and passthrough.
+    // The Apple TV app (patches/web/0007): named as itself, with no Android app updates, and the
+    // page's own changes for tvOS and AetherEngine.
     appleTv: true,
+    // What the page may ask of the player, and the settings it shows for it. Not the Android
+    // settings this app can't honour: the engine, mpv.conf, background play, tunneling, frame-rate
+    // matching (tvOS's own Match Content), the buffer size (always Automatic), ExoPlayer's GPU
+    // subtitles, and passthrough, which is this app's own (patches/web/0165).
+    player: {
+      features: [
+        'audio',
+        'chapters',
+        'stats',
+        'headers',
+        'upscaling',
+        'anyFormat',
+        'pictureInPicture',
+        'miniPlayer',
+        'skips',
+        'controlsShown',
+      ],
+      options: [
+        'hardware-decoding',
+        'dolby-vision',
+        'audio-channels',
+        'dialogue-boost',
+        'night-mode',
+        'audio-delay',
+        'hdr-subtitle-brightness',
+      ],
+    },
     // Torrent and usenet versions stream through the app's own engine (Engine/, EngineStreams.swift):
     // the page then asks the server for them and sends `stream-open` and the rest, as to the Android app.
     torrents: true,

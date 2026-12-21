@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index e0ff668..2237a96 100644
+index 8596961..5ffbe93 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
 @@ -13,6 +13,7 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
@@ -42,7 +42,7 @@ index e0ff668..2237a96 100644
              setShown(on);
              setName(trailer.name);
 diff --git a/packages/web/src/components/media/card-preview.tsx b/packages/web/src/components/media/card-preview.tsx
-index 29df524..5c4de28 100644
+index 4f0cb8f..3d046c3 100644
 --- a/packages/web/src/components/media/card-preview.tsx
 +++ b/packages/web/src/components/media/card-preview.tsx
 @@ -29,7 +29,11 @@ import {
@@ -97,7 +97,7 @@ index 29df524..5c4de28 100644
    const open = () => {
      target.card.querySelector<HTMLElement>('a[href], button')?.click();
      onClose();
-@@ -605,6 +620,7 @@ function Preview({
+@@ -604,6 +619,7 @@ function Preview({
            spot={spot}
            radius={PREVIEW_RADIUS}
            over
@@ -105,7 +105,7 @@ index 29df524..5c4de28 100644
            onShown={trailer.setPlaying}
            onEnded={trailer.stop}
          />
-@@ -634,7 +650,7 @@ function OpenCard({
+@@ -633,7 +649,7 @@ function OpenCard({
      radius: parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0,
    }));
    const [spot, setSpot] = React.useState<HTMLDivElement | null>(null);
@@ -114,7 +114,7 @@ index 29df524..5c4de28 100644
    React.useEffect(() => {
      slideOf(target.card)?.toggleAttribute('data-trailer', trailer.playing);
    }, [target.card, trailer.playing]);
-@@ -669,6 +685,7 @@ function OpenCard({
+@@ -668,6 +684,7 @@ function OpenCard({
            item={item}
            spot={spot}
            radius={size.radius}
@@ -123,10 +123,10 @@ index 29df524..5c4de28 100644
            onEnded={trailer.stop}
          />
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index 1bae239..5917987 100644
+index d8c2cfc..1c35c55 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
-@@ -41,6 +41,7 @@ import { GlideLayers } from '@/components/shell/glide-layers';
+@@ -42,6 +42,7 @@ import { GlideLayers } from '@/components/shell/glide-layers';
  import {
    TrailerPreview,
    TrailerVeil,
@@ -134,7 +134,7 @@ index 1bae239..5917987 100644
    useTrailersOn,
  } from '@/features/trailers/preview';
  
-@@ -581,7 +582,11 @@ function dotLabel(item: BaseItemDto): string {
+@@ -582,7 +583,11 @@ function dotLabel(item: BaseItemDto): string {
  }
  
  /** Starts `item`'s trailer once it rests; one played out waits for another item. */
@@ -147,7 +147,7 @@ index 1bae239..5917987 100644
    const on = useTrailersOn('hero');
    const [playing, setPlaying] = React.useState<BaseItemDto | null>(null);
    const [shown, setShown] = React.useState(false);
-@@ -591,9 +596,11 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
+@@ -592,9 +597,11 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
    React.useEffect(() => {
      setPlaying(null);
      if (!id || !on) return;
@@ -160,7 +160,7 @@ index 1bae239..5917987 100644
    React.useEffect(() => {
      if (!playing) setShown(false);
    }, [playing]);
-@@ -601,6 +608,7 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
+@@ -602,6 +609,7 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
      <HeroTrailer
        key={playing.Id}
        item={playing}
@@ -168,7 +168,7 @@ index 1bae239..5917987 100644
        fades={fades}
        onShown={setShown}
        onEnded={() => setPlaying(null)}
-@@ -616,11 +624,13 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
+@@ -617,11 +625,13 @@ function useHeroTrailer(item: BaseItemDto | null, fades: boolean) {
   */
  function HeroTrailer({
    item,
@@ -182,7 +182,7 @@ index 1bae239..5917987 100644
    fades: boolean;
    onShown(shown: boolean): void;
    onEnded(): void;
-@@ -662,6 +672,7 @@ function HeroTrailer({
+@@ -663,6 +673,7 @@ function HeroTrailer({
            spot={spot}
            within={spot.parentElement ?? undefined}
            soft
@@ -190,7 +190,7 @@ index 1bae239..5917987 100644
            onShown={(on) => {
              setShown(on);
              onShown(on);
-@@ -802,8 +813,25 @@ export function Hero({
+@@ -803,8 +814,25 @@ export function Hero({
  
    const trailer = useHeroTrailer(
      chosen && (focused || paused) ? (featured[index] ?? null) : null,
@@ -217,7 +217,7 @@ index 1bae239..5917987 100644
    // On an Apple TV, the title's backdrop drawn by the app at 4K (AIOStreamsTVOS).
    const art = React.useRef<HTMLDivElement>(null);
    // The page loads no art of its own while the app draws it (AIOStreamsTVOS).
-@@ -1129,7 +1157,12 @@ export function FollowHero({
+@@ -1130,7 +1158,12 @@ export function FollowHero({
    }, [scroller]);
    const item = picked ?? items.find((i) => backdropSrc(client, i)) ?? items[0];
    useArtBackground(item);
@@ -232,10 +232,10 @@ index 1bae239..5917987 100644
    return (
      <FollowContext.Provider value={follow}>
 diff --git a/packages/web/src/components/shell/layout.tsx b/packages/web/src/components/shell/layout.tsx
-index a9e7697..a698472 100644
+index 409e56d..4136aaf 100644
 --- a/packages/web/src/components/shell/layout.tsx
 +++ b/packages/web/src/components/shell/layout.tsx
-@@ -53,7 +53,7 @@ import { useAction } from '@/lib/input';
+@@ -52,7 +52,7 @@ import { useAction } from '@/lib/input';
  import { VersionPickerProvider } from '@/features/versions/version-picker';
  import { RemoteTarget } from '@/features/remote/remote-target';
  import { RemoteSheet } from '@/features/remote/remote-sheet';
@@ -256,7 +256,7 @@ index a9e7697..a698472 100644
  import { HistoryButtons } from './history-buttons';
  import { ConnectionNote } from './unreachable';
  import { Logo, onBar } from './nav/common';
-@@ -414,7 +411,11 @@ export function WebLayout() {
+@@ -420,7 +417,11 @@ export function WebLayout() {
                    <ReminderHost />
                    <RandomPick />
                    <PlaylistsHost />
@@ -633,7 +633,7 @@ index 5853757..412d130 100644
      autoplay: '1',
      mute: muted ? '1' : '0',
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index f7601b0..7fb8de5 100644
+index 1a53199..ab0d4c9 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
 @@ -16,6 +16,7 @@ import {
@@ -644,7 +644,7 @@ index f7601b0..7fb8de5 100644
  import type { Span } from '@/lib/subtitles/align';
  import {
    ownTrackLabel,
-@@ -166,6 +167,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -160,6 +161,10 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
        // directly, which reads the captions a trailer file carries (AIOStreamsTVOS).
        // eslint-disable-next-line lingui/no-unlocalized-strings -- an id prefix
        ...(played.source.Id?.startsWith('trailer:') && { trailer: true }),

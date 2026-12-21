@@ -84,10 +84,10 @@ index 5ea4701..76ab674 100644
  
  /** The longest a screen outside the pages waits for its start to be drawn (AIOStreamsTVOS). */
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index a254d38..6584230 100644
+index 93e68ac..a83bc7f 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -1099,6 +1099,9 @@ export function backToTop(): boolean {
+@@ -1143,6 +1143,9 @@ export function backToTop(): boolean {
   */
  const cameFrom = new WeakMap<Element, HTMLElement>();
  
@@ -98,7 +98,7 @@ index a254d38..6584230 100644
  let inPage: HTMLElement | null = null;
  document.addEventListener(
 diff --git a/packages/web/src/lib/input/return.ts b/packages/web/src/lib/input/return.ts
-index a85074f..2d11f4a 100644
+index f937f37..299e613 100644
 --- a/packages/web/src/lib/input/return.ts
 +++ b/packages/web/src/lib/input/return.ts
 @@ -1,7 +1,14 @@
@@ -117,7 +117,7 @@ index a85074f..2d11f4a 100644
  
  interface Spot {
    row: string | null;
-@@ -184,6 +191,9 @@ export function returnFocus(router: AnyRouter): () => void {
+@@ -175,6 +182,9 @@ export function returnFocus(router: AnyRouter): () => void {
      if (!was.within.isConnected || was.within.closest('[inert]')) return;
      // The player's controls go as they hide, and come back on what had focus (patch 0022).
      if (was.within.closest('[data-page=player]')) return;

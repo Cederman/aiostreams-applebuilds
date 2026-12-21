@@ -21,23 +21,23 @@ index 259d1a6..ef38d1e 100644
    if (isTextField(el)) {
      el.blur();
 diff --git a/packages/web/src/lib/input/index.ts b/packages/web/src/lib/input/index.ts
-index b9938f0..3b7ea1c 100644
+index 98dc7ed..7094b80 100644
 --- a/packages/web/src/lib/input/index.ts
 +++ b/packages/web/src/lib/input/index.ts
-@@ -43,7 +43,7 @@ export {
-   type Direction,
+@@ -45,7 +45,7 @@ export {
  } from './focus';
  export { startGamepads } from './gamepad';
+ export { isHurried, QUICK_MS } from './pace';
 -export { returnFocus } from './return';
 +export { openedByLink, returnFocus } from './return';
  export { useRestoreFocus } from './restore-focus';
  export { focusDialog, useDialogStart } from './dialog-start';
  export { startSubmitButtons } from './submit-buttons';
 diff --git a/packages/web/src/lib/input/return.ts b/packages/web/src/lib/input/return.ts
-index 7589818..9332aab 100644
+index e613b7f..33af537 100644
 --- a/packages/web/src/lib/input/return.ts
 +++ b/packages/web/src/lib/input/return.ts
-@@ -82,6 +82,16 @@ function find(spot: Spot): HTMLElement | null {
+@@ -67,6 +67,16 @@ function find(spot: Spot): HTMLElement | null {
    );
  }
  
@@ -54,7 +54,7 @@ index 7589818..9332aab 100644
  /**
   * Going back to a page puts the keyboard or remote back where it left it; a
   * page they open starts on its `data-nav-start`, where it has one.
-@@ -152,7 +162,10 @@ export function returnFocus(router: AnyRouter): () => void {
+@@ -137,7 +147,10 @@ export function returnFocus(router: AnyRouter): () => void {
      });
    });
    watcher.observe(document.body, { childList: true, subtree: true });
@@ -65,7 +65,7 @@ index 7589818..9332aab 100644
      if (!fromLocation) return;
      if (!usingKeys()) spots.delete(keyOf(fromLocation));
      // A redirect as the next page opens leaves again, after the page is gone.
-@@ -162,6 +175,10 @@ export function returnFocus(router: AnyRouter): () => void {
+@@ -147,6 +160,10 @@ export function returnFocus(router: AnyRouter): () => void {
    const arrive = router.subscribe(
      'onRendered',
      ({ fromLocation, toLocation }) => {

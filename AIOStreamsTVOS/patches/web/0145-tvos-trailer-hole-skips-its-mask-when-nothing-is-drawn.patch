@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/components/shell/art-wash.tsx b/packages/web/src/components/shell/art-wash.tsx
-index 2c3ead697..d9d35af74 100644
+index 2c3ead6..d9d35af 100644
 --- a/packages/web/src/components/shell/art-wash.tsx
 +++ b/packages/web/src/components/shell/art-wash.tsx
 @@ -49,8 +49,10 @@ function useAppWash(
@@ -16,7 +16,7 @@ index 2c3ead697..d9d35af74 100644
          draw(now);
        }
 diff --git a/packages/web/src/features/trailers/preview.tsx b/packages/web/src/features/trailers/preview.tsx
-index fb52a1601..322847999 100644
+index fb52a16..3228479 100644
 --- a/packages/web/src/features/trailers/preview.tsx
 +++ b/packages/web/src/features/trailers/preview.tsx
 @@ -222,11 +222,13 @@ function useVideoHole(box: Box | null, radius: number, soft: boolean) {
@@ -90,7 +90,7 @@ index fb52a1601..322847999 100644
  const FADE = 0.5;
  
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index 7af04967b..cfc0d8238 100644
+index 7af0496..cfc0d82 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -1098,8 +1098,10 @@ export function useAppPageColor() {

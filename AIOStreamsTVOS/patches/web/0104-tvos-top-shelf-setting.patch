@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/settings/browsing.tsx b/packages/web/src/app/settings/browsing.tsx
-index f9df771..6af7862 100644
+index aaa7bf9..6758d3a 100644
 --- a/packages/web/src/app/settings/browsing.tsx
 +++ b/packages/web/src/app/settings/browsing.tsx
 @@ -11,12 +11,16 @@ import {
@@ -105,18 +105,18 @@ index c1b1ff4..8796eb2 100644
    const { refetch: refetchNextUp } = nextUp;
    React.useEffect(() => {
 diff --git a/packages/web/src/lib/hosts/index.ts b/packages/web/src/lib/hosts/index.ts
-index 4f365e7..761111b 100644
+index ab90f95..571a8b7 100644
 --- a/packages/web/src/lib/hosts/index.ts
 +++ b/packages/web/src/lib/hosts/index.ts
-@@ -9,6 +9,7 @@ import { jellyfinDesktopHost } from './jellyfin-desktop';
+@@ -12,6 +12,7 @@ import { jellyfinDesktopHost } from './jellyfin-desktop';
  import { nativeShellHost } from './native-shell';
  import { shellHost } from './shell';
- import type { MediaKey } from './shell/bridge';
+ import type { MediaKey, ShellAnswer } from './shell/bridge';
 +import type { TopShelfStyle } from '@/lib/settings';
  import { tizenHost } from './tizen';
  import { keepScreenOn } from './wake-lock';
  import { webosHost } from './webos';
-@@ -35,6 +36,8 @@ export interface WatchNextItem {
+@@ -38,6 +39,8 @@ export interface WatchNextItem {
    description?: string;
    /** Landscape, which the row shows. */
    image?: string;
@@ -125,7 +125,7 @@ index 4f365e7..761111b 100644
    positionMs: number;
    durationMs?: number;
    playedAt?: number;
-@@ -129,7 +132,12 @@ export interface Host {
+@@ -261,7 +264,12 @@ export interface Host {
     * Replaces what the system's row of what to watch next shows from this app; `merged` is the
     * home page's merge of Next Up into Continue Watching, as it renders (AIOStreamsTVOS).
     */
@@ -140,10 +140,10 @@ index 4f365e7..761111b 100644
    subtitleFont?(
      file: { name: string; data: ArrayBuffer } | null
 diff --git a/packages/web/src/lib/hosts/shell/android.ts b/packages/web/src/lib/hosts/shell/android.ts
-index 3146edf..e7470dc 100644
+index a59f97e..9c769fd 100644
 --- a/packages/web/src/lib/hosts/shell/android.ts
 +++ b/packages/web/src/lib/hosts/shell/android.ts
-@@ -111,12 +111,14 @@ const listen: NonNullable<Host['listen']> = ({ hearing, signal }) =>
+@@ -109,12 +109,14 @@ const listen: NonNullable<Host['listen']> = ({ hearing, signal }) =>
      bridge?.send({ type: 'voice-search' });
    });
  
@@ -160,7 +160,7 @@ index 3146edf..e7470dc 100644
  
  /** Saves it and applies it to what plays next. */
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index fee27b0..89037ed 100644
+index 7790db4..405e750 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
 @@ -32,6 +32,11 @@ const TEXT = {
@@ -440,10 +440,10 @@ index fee27b0..89037ed 100644
  } as const;
  /* eslint-enable lingui/no-unlocalized-strings */
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index fd89331..929057e 100644
+index d0474c6..eec74ad 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -265,6 +265,13 @@ export const HDR_TONE_MAPS = [
+@@ -269,6 +269,13 @@ export const HDR_TONE_MAPS = [
  ] as const;
  export type HdrToneMap = (typeof HDR_TONE_MAPS)[number];
  
@@ -457,7 +457,7 @@ index fd89331..929057e 100644
  /** What plays versions inside the Android app. */
  /** `auto` is the browser's own player in a browser. */
  export const PLAYER_ENGINES = [
-@@ -503,6 +510,12 @@ export const settings = {
+@@ -502,6 +509,12 @@ export const settings = {
        }
      ),
      mergeNextUp: syncedFlag('mergeNextUp', true),

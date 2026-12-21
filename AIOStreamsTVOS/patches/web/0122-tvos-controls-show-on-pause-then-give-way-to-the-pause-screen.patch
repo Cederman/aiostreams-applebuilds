@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/features/player/controls.tsx b/packages/web/src/features/player/controls.tsx
-index 706bb17..e9f238f 100644
+index 8851146..c7493af 100644
 --- a/packages/web/src/features/player/controls.tsx
 +++ b/packages/web/src/features/player/controls.tsx
-@@ -23,6 +23,7 @@ import type { Chapter } from '@/lib/playback/chapters';
+@@ -24,6 +24,7 @@ import type { Chapter } from '@/lib/playback/chapters';
  import type { PlayerController } from '@/lib/playback/controller';
  import { settings, useSetting } from '@/lib/settings';
  import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
@@ -10,7 +10,7 @@ index 706bb17..e9f238f 100644
  import { useLatest } from '@/hooks/use-latest';
  import type { BaseItemDto } from '@/lib/jellyfin/types';
  import {
-@@ -72,6 +73,8 @@ import { createLive, useLive, type LiveWriter } from '@/lib/live-value';
+@@ -78,6 +79,8 @@ import {
  
  const IDLE_MS = 5000;
  const BRIEF_IDLE_MS = 1500;
@@ -19,7 +19,7 @@ index 706bb17..e9f238f 100644
  export const NO_SEGMENTS: Segment[] = [];
  const NO_CHAPTERS: Chapter[] = [];
  
-@@ -198,14 +201,41 @@ export function PlayerControls({
+@@ -207,14 +210,41 @@ export function PlayerControls({
      if (wakeFirst) wake();
      else hide();
    }, [ready, latest, hide, wake, wakeFirst]);
@@ -31,7 +31,7 @@ index 706bb17..e9f238f 100644
 +      if (at && at !== document.body) return;
 +      // Not for a remote's scrub, which paused it: with Play focused, the held arrow's next repeats
 +      // moved along the controls instead of scrubbing, as a focused control keeps the arrows.
-+      if (scrubbing.current?.resume !== undefined) return;
++      if (scrub.get()?.resume !== undefined) return;
 +      if (!latest.current.state.paused || tries > PLAY_FOCUS_FRAMES) return;
 +      const play = [
 +        ...(root.current?.querySelectorAll<HTMLElement>('[data-name=play]') ??

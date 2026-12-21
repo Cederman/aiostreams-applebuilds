@@ -1,15 +1,24 @@
 diff --git a/packages/web/src/app/servers/page.tsx b/packages/web/src/app/servers/page.tsx
-index c0f9cf4..c2d5de3 100644
+index 9562e2c..886cf55 100644
 --- a/packages/web/src/app/servers/page.tsx
 +++ b/packages/web/src/app/servers/page.tsx
 @@ -29,6 +29,7 @@ import { DrawnWash } from '@/components/drawn-wash';
  import { UserAvatar } from '@/components/user-avatar';
+ import { tvLayout } from '@/lib/device';
  import { JellyfinClient } from '@/lib/jellyfin/client';
- import { currentHost } from '@/lib/hosts';
 +import { useScreenStart } from '@/lib/input';
  import { readCredentials } from '@/lib/jellyfin/credentials';
  import { endSession } from '@/lib/jellyfin/session';
  import {
+@@ -191,7 +192,7 @@ function Banner({ name, logo }: { name: string; logo: string | null }) {
+     <span className="relative flex h-28 w-full flex-none items-center justify-center overflow-hidden bg-white/[0.03]">
+       {shown ? (
+         <>
+-          {currentHost().tv ? (
++          {tvLayout() ? (
+             // A CSS blur is drawn again as the logo over it scales on focus, which a TV can't keep up with.
+             <DrawnWash
+               src={shown}
 @@ -357,13 +358,17 @@ function ServerList({
    onForget(server: SavedServer): void;
    onAdd(): void;
@@ -99,10 +108,10 @@ index c8b8259..fb35a1d 100644
                    initial="hidden"
                    animate="shown"
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index a2861b0..0802ddc 100644
+index 5a17b18..bf6acbd 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
-@@ -334,6 +334,8 @@ function HeroDetails({
+@@ -335,6 +335,8 @@ function HeroDetails({
        {actions && (
          <div
            data-ui="hero-actions"
@@ -112,36 +121,50 @@ index a2861b0..0802ddc 100644
          >
            {playable && (
 diff --git a/packages/web/src/components/shell/nav/common.tsx b/packages/web/src/components/shell/nav/common.tsx
-index b811d93..9a903f9 100644
+index e3b396e..5730619 100644
 --- a/packages/web/src/components/shell/nav/common.tsx
 +++ b/packages/web/src/components/shell/nav/common.tsx
-@@ -49,9 +49,14 @@ export function NavTab({
+@@ -95,3 +95,21 @@ export function NavEntry({
+     </button>
    );
  }
- 
--export function select(item: SidebarItem) {
++
 +/**
-+ * Opens an entry's page. A navigation down the side lets go of focus, which closes it and lets the
-+ * page put the keys on its start; `keep` holds focus on the entry, as a TV's bar across the top
-+ * does, which a page opened from it leaves alone (AIOStreamsTVOS).
++ * An entry's press with focus kept on the entry, as a TV's bar across the top does, so a page opened
++ * from it leaves the keys there. A press lets go of focus as it opens a page (layout.tsx's `go`),
++ * which lets the page put the keys on its start; this takes it back at once (AIOStreamsTVOS).
 + */
-+export function select(item: SidebarItem, keep = false) {
-   return (e: React.MouseEvent<HTMLButtonElement>) => {
--    (document.activeElement as HTMLElement | null)?.blur();
-+    if (!keep) (document.activeElement as HTMLElement | null)?.blur();
-     item.onClick?.(e);
-   };
- }
++export function keepFocus(
++  onClick: React.MouseEventHandler<HTMLButtonElement> | undefined
++): React.MouseEventHandler<HTMLButtonElement> | undefined {
++  return (
++    onClick &&
++    ((e) => {
++      const el = e.currentTarget;
++      onClick(e);
++      el.focus({ preventScroll: true });
++    })
++  );
++}
 diff --git a/packages/web/src/components/shell/nav/top-tabs.tsx b/packages/web/src/components/shell/nav/top-tabs.tsx
-index 9f565cf..10ddd69 100644
+index 6fd6409..e431db3 100644
 --- a/packages/web/src/components/shell/nav/top-tabs.tsx
 +++ b/packages/web/src/components/shell/nav/top-tabs.tsx
+@@ -13,7 +13,7 @@ import { GlassSurface } from '@/components/shell/glass-surface';
+ import { useScrollAway } from '@/components/shell/page-scroll';
+ import { HistoryButtons } from '@/components/shell/history-buttons';
+ import { useLatest } from '@/hooks/use-latest';
+-import { ENTER_CURRENT, NavEntry, onBar } from './common';
++import { ENTER_CURRENT, NavEntry, keepFocus, onBar } from './common';
+ import { AVATAR_BUTTON, YouIcon } from './account';
+ import { TopAccountMenu } from './top-account-menu';
+ 
 @@ -180,7 +180,7 @@ export function TopTabs({
      onBar(item) || (!!item.id && roomy.slice(0, fitting).includes(item.id));
    const tab = (item: SidebarItem) => {
      const Icon = item.iconType;
--    return entry(item, Icon && <Icon />, select(item), {
-+    return entry(item, Icon && <Icon />, select(item, tv), {
+-    return entry(item, Icon && <Icon />, item.onClick, {
++    return entry(item, Icon && <Icon />, tv ? keepFocus(item.onClick) : item.onClick, {
        named: names,
        shown: inBar(item),
      });
@@ -149,8 +172,8 @@ index 9f565cf..10ddd69 100644
      );
      if ([...(pages ?? [])].some((el) => !el.getClientRects().length))
        setMenuOpen(true);
--    else select(you)(e);
-+    else select(you, tv)(e);
+-    else you.onClick?.(e);
++    else (tv ? keepFocus(you.onClick) : you.onClick)?.(e);
    };
    const SettingsIcon = settings.iconType;
    const logo = (
@@ -158,13 +181,13 @@ index 9f565cf..10ddd69 100644
          data-ui="top-tabs-actions"
          className="flex items-center gap-1"
        >
--        {entry(settings, SettingsIcon && <SettingsIcon />, select(settings), {
+-        {entry(settings, SettingsIcon && <SettingsIcon />, settings.onClick, {
 -          shown: true,
 -        })}
 +        {entry(
 +          settings,
 +          SettingsIcon && <SettingsIcon />,
-+          select(settings, tv),
++          tv ? keepFocus(settings.onClick) : settings.onClick,
 +          {
 +            shown: true,
 +          }
@@ -263,25 +286,24 @@ index 995a47a..0d842c9 100644
      remember(e.target);
      // Where focus came from, for Down from a page header's pickers after a pick (AIOStreamsTVOS).
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index 8c008e4..27de1eb 100644
+index cf7a312..62e3363 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -698,6 +698,9 @@ function first(root: Element): HTMLElement | null {
-   return (box && enterAt(box)) ?? el ?? null;
+@@ -741,6 +741,8 @@ function intoPanel(from: HTMLElement, dir: Direction): HTMLElement | null {
+   }[dir];
+   return toward ? firstIn(panel) : null;
  }
- 
 +/** `first`, for a page whose start never comes, or that marks none (AIOStreamsTVOS). */
 +export const firstOf = (root: Element): HTMLElement | null => first(root);
-+
+ 
  /**
   * What focus goes to in `root` when the focused element went, as a Play button becoming a Trailers
-  * one: the focusable on screen nearest where it was, centre to centre, a row's height counting
 diff --git a/packages/web/src/lib/input/index.ts b/packages/web/src/lib/input/index.ts
-index 3b7ea1c..a18f569 100644
+index 7094b80..36d40d6 100644
 --- a/packages/web/src/lib/input/index.ts
 +++ b/packages/web/src/lib/input/index.ts
-@@ -45,7 +45,7 @@ export {
- export { startGamepads } from './gamepad';
+@@ -47,7 +47,7 @@ export { startGamepads } from './gamepad';
+ export { isHurried, QUICK_MS } from './pace';
  export { openedByLink, returnFocus } from './return';
  export { useRestoreFocus } from './restore-focus';
 -export { focusDialog, useDialogStart } from './dialog-start';

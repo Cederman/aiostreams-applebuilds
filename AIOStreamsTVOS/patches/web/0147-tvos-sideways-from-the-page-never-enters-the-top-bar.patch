@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index 0ea42e3e3..e572eca90 100644
+index c0d7ea5..1cf44c6 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -398,6 +398,11 @@ function pick(
+@@ -420,6 +420,11 @@ function pick(
        // the card was off the top of the screen, the sidebar, fixed and the screen's height, lay
        // wholly below it: the next Down opened it (AIOStreamsTVOS).
        if (!sideways && besideNav(way.el)) continue;
@@ -14,7 +14,7 @@ index 0ea42e3e3..e572eca90 100644
        // The nearest bar that way, as a page's own sticky column before the sidebar past it.
        const box = bar ?? way.el;
        if (!gaps.has(box)) gaps.set(box, barGap(home ?? from, box, dir));
-@@ -412,6 +417,13 @@ function pick(
+@@ -434,6 +439,13 @@ function pick(
    return beside ? null : other;
  }
  

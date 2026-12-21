@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/player/page.tsx b/packages/web/src/app/player/page.tsx
-index 04c5e6b..3f0526e 100644
+index 7bfe82f..9c21014 100644
 --- a/packages/web/src/app/player/page.tsx
 +++ b/packages/web/src/app/player/page.tsx
-@@ -468,6 +468,31 @@ function useEnded(item: BaseItemDto, mini: boolean, close?: () => void) {
+@@ -470,6 +470,31 @@ function useEnded(item: BaseItemDto, mini: boolean, close?: () => void) {
    return { stop, onEnded, connect };
  }
  
@@ -34,7 +34,7 @@ index 04c5e6b..3f0526e 100644
  function useSwitchVersion(
    item: BaseItemDto,
    source: SourceInfo,
-@@ -944,8 +969,14 @@ function Player({
+@@ -950,8 +975,14 @@ function Player({
        minimise();
      else stop();
    };

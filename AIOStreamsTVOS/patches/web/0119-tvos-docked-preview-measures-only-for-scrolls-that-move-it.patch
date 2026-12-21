@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/features/player/mini-player.tsx b/packages/web/src/features/player/mini-player.tsx
-index 786c076..c526e74 100644
+index ecd9928..fdd77ed 100644
 --- a/packages/web/src/features/player/mini-player.tsx
 +++ b/packages/web/src/features/player/mini-player.tsx
-@@ -704,6 +704,13 @@ function useBoxOf(el: HTMLElement): Box {
+@@ -702,6 +702,13 @@ function useBoxOf(el: HTMLElement): Box {
        const next = { x: r.left, y: r.top, width: r.width, height: r.height };
        setBox((last) => (sameBox(last, next) ? last : next));
      };
@@ -16,7 +16,7 @@ index 786c076..c526e74 100644
      measure();
      const until = performance.now() + SETTLE_MS;
      let frame = requestAnimationFrame(function settle(at) {
-@@ -713,14 +720,14 @@ function useBoxOf(el: HTMLElement): Box {
+@@ -711,14 +718,14 @@ function useBoxOf(el: HTMLElement): Box {
      const observer = new ResizeObserver(measure);
      observer.observe(el);
      observer.observe(document.documentElement);

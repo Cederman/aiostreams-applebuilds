@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index c544f58..2b39ad5 100644
+index f9ed7e6..4c12ad6 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
-@@ -487,6 +487,8 @@ function VideoCard() {
+@@ -483,6 +483,8 @@ function VideoCard() {
          />
        )}
        {appleTv() && <OtherUpscalingSwitch />}
@@ -11,7 +11,7 @@ index c544f58..2b39ad5 100644
        {info?.superResolution && (
          <Switch
            side="right"
-@@ -571,6 +573,40 @@ function OtherUpscalingSwitch() {
+@@ -567,6 +569,40 @@ function OtherUpscalingSwitch() {
    );
  }
  
@@ -53,10 +53,10 @@ index c544f58..2b39ad5 100644
   * The Apple TV app's Dolby Vision Profile 7 FEL switch (`settings.video.dolbyVisionFel`, AIOStreamsTVOS).
   * Shown only under the Dolby Vision switch, which it depends on. In the app's own catalog (`tvText`).
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index 4502ad3..f5fd636 100644
+index 3b6b4f5..8d7f765 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
-@@ -592,6 +592,10 @@ export function playerSettings() {
+@@ -599,6 +599,10 @@ export function playerSettings() {
        dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
        // The display peak HDR10 videos are tone mapped to, in nits, 0 for off.
        hdrToneMapNits: Number(video.hdrToneMap.read()) || 0,
@@ -65,10 +65,10 @@ index 4502ad3..f5fd636 100644
 +      // Live channels upscaled, from the next one tuned to.
 +      upscalingLive: video.upscalingLive.read(),
      }),
-     ...(android
-       ? {
+     frameRate: video.frameRate.read(),
+     tunneling: video.tunneling.read(),
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index bb889a3..c9025b4 100644
+index 405e750..1279d86 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
 @@ -37,6 +37,10 @@ const TEXT = {
@@ -325,10 +325,10 @@ index bb889a3..c9025b4 100644
  } as const;
  /* eslint-enable lingui/no-unlocalized-strings */
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index 6d8f548..c453dc8 100644
+index eec74ad..0c48817 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -790,6 +790,10 @@ export const settings = {
+@@ -855,6 +855,10 @@ export const settings = {
      upscaling: device<boolean>('aiostreams-web-video-upscaling', false),
      /** The Apple TV app's upscaling of everything that isn't anime (AIOStreamsTVOS). */
      upscalingOther: device<boolean>('aiostreams-web-video-upscaling-other', false),

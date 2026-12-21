@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/item/_components/backdrop.tsx b/packages/web/src/app/item/_components/backdrop.tsx
-index cef692403..84cda6d64 100644
+index cef6924..84cda6d 100644
 --- a/packages/web/src/app/item/_components/backdrop.tsx
 +++ b/packages/web/src/app/item/_components/backdrop.tsx
 @@ -5,7 +5,7 @@ import { useTrailersOn } from '@/features/trailers/preview';
@@ -24,10 +24,10 @@ index cef692403..84cda6d64 100644
      <DrawnWash
        key={src}
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index 0802ddcb0..30440d14f 100644
+index bf6acbd..5550126 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
-@@ -13,6 +13,7 @@ import { settings, useSetting } from '@/lib/settings';
+@@ -14,6 +14,7 @@ import { settings, useSetting } from '@/lib/settings';
  import { currentHost } from '@/lib/hosts';
  import { appleTv } from '@/lib/hosts/shell/bridge';
  import {
@@ -35,7 +35,7 @@ index 0802ddcb0..30440d14f 100644
    CORNER_FADE,
    useAppBackdrop,
  } from '@/lib/hosts/shell/app-backdrop';
-@@ -872,8 +873,10 @@ export function Hero({
+@@ -873,8 +874,10 @@ export function Hero({
                className={cn(slideClass(role), role && 'z-[1]')}
              >
                <BackdropFrame className="max-w-[calc(26rem*2.6)] sm:max-w-[calc(30rem*2.6)] lg:max-w-[calc(var(--hero-height)*2.6)]">
@@ -47,7 +47,7 @@ index 0802ddcb0..30440d14f 100644
                  )}
                </BackdropFrame>
              </div>
-@@ -1000,7 +1003,11 @@ function FollowBackdrop({
+@@ -1001,7 +1004,11 @@ function FollowBackdrop({
            )}
          >
            <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_45%,rgb(0_0_0/0.4)_75%,transparent)]">
@@ -60,7 +60,7 @@ index 0802ddcb0..30440d14f 100644
            </div>
          </div>
        </>
-@@ -1013,7 +1020,11 @@ function FollowBackdrop({
+@@ -1014,7 +1021,11 @@ function FollowBackdrop({
        {box}
        <div ref={art} data-ui="hero-art" className="absolute inset-0">
          <BackdropFrame className={cn('max-w-[calc(100vh*2.6)]', fade)}>
@@ -74,7 +74,7 @@ index 0802ddcb0..30440d14f 100644
        </div>
        <Shade />
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index d4f41f0b4..42c0ccf7a 100644
+index d4f41f0..42c0ccf 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -95,6 +95,246 @@ const frameFadeOf = (target: HTMLElement) =>
@@ -401,10 +401,10 @@ index d4f41f0b4..42c0ccf7a 100644
        hold(false);
        // Already put away where the layout effect's cleanup ran first, as it does.
 diff --git a/packages/web/src/lib/page-open.ts b/packages/web/src/lib/page-open.ts
-index ee4216f43..042d0e3a2 100644
+index b1a67b7..7d502ed 100644
 --- a/packages/web/src/lib/page-open.ts
 +++ b/packages/web/src/lib/page-open.ts
-@@ -43,7 +43,10 @@ const opened = (before: Element | null, title: boolean) =>
+@@ -44,7 +44,10 @@ const opened = (before: Element | null, title: boolean) =>
      // Not by frame: none are drawn until the update finishes.
      const check = () => {
        const page = document.querySelector('main [data-page]:not([inert])');

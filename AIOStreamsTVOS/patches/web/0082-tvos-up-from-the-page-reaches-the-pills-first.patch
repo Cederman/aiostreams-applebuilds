@@ -1,9 +1,9 @@
 diff --git a/packages/web/src/lib/input/focus.ts b/packages/web/src/lib/input/focus.ts
-index 95182e5..10ebafc 100644
+index 8808042..b6a0281 100644
 --- a/packages/web/src/lib/input/focus.ts
 +++ b/packages/web/src/lib/input/focus.ts
-@@ -691,6 +691,61 @@ function first(root: Element): HTMLElement | null {
-   return (box && enterAt(box)) ?? el ?? null;
+@@ -687,6 +687,61 @@ function intoPanel(from: HTMLElement, dir: Direction): HTMLElement | null {
+   return toward ? firstIn(panel) : null;
  }
  
 +/** A page header's pickers and buttons, beside its title (components/shell/page.tsx). */
@@ -64,10 +64,10 @@ index 95182e5..10ebafc 100644
  function enterAt(box: HTMLElement): HTMLElement | null {
    const named = box.querySelectorAll<HTMLElement>(box.dataset.navEnter!);
    return [...named].find((el) => canFocus(el)) ?? null;
-@@ -945,6 +1000,14 @@ export function move(dir: Direction): boolean {
+@@ -940,6 +995,14 @@ export function move(dir: Direction): boolean {
      if (inside && entered.contains(inside)) near = inside;
    }
-   near ??= nearest(within, from, dir);
+   near ??= intoPanel(from, dir) ?? nearest(within, from, dir);
 +  // Up into a page header's pickers from below the rows of pills under it, the nearest row first,
 +  // even where focus came down from the pickers past the rows (AIOStreamsTVOS).
 +  if (

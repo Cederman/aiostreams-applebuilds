@@ -92,6 +92,23 @@ final class Bridge: NSObject {
             miniPlayer: true,
             // Picture in Picture, which shows the player's button for it.
             pip: true,
+            // What the page may ask of the player, and the settings it shows for it. The stats overlay
+            // is the app's own, drawn over the video, and Picture in Picture is AVKit's, over
+            // AetherEngine. No passthrough: iOS sends Dolby over AirPlay or HDMI itself. No buffer
+            // size: the player sizes its buffer itself.
+            player: {
+              features: ['audio', 'chapters', 'headers', 'upscaling', 'stats', 'pictureInPicture', 'miniPlayer'],
+              options: [
+                'hardware-decoding',
+                'dolby-vision',
+                'audio-channels',
+                'dialogue-boost',
+                'night-mode',
+                'audio-delay',
+                'background-play',
+                'hdr-subtitle-brightness',
+              ],
+            },
             // Torrents and usenet releases, streamed by AIOStreams' engine inside the app.
             torrents: \(EngineHost.available ? "true" : "false"),
             usenet: \(EngineHost.available ? "true" : "false"),

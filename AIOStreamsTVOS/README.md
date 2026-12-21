@@ -732,9 +732,8 @@ More for custom CSS:
 - **Anchor positioning**: themes that place parts with CSS `anchor()` (a glass pill behind the top
   tabs, for one) need it in the Apple TV's WebKit, which has it from tvOS 26. On older tvOS those parts
   are misplaced or missing; nothing the app does changes that.
-- **Cards keep their numbers**: each card in a row has `data-index`, its place from 0. A long row
-  holds its undrawn cards in one box (`RowGap`, patch 0044), which `:nth-child` and CSS counters
-  count as one card, so a "Top 10" numbering theme can match `[data-index]` instead.
+- **Cards keep their numbers**: each card in a row has `data-index`, its place from 0, which a
+  "Top 10" numbering theme can match (`[data-index]`) as well as `:nth-child`.
 - **Community CSS versions**: the community site is told the Android release the web code ships in
   (`android-v0.19.1` at the pinned commit, read from its `.release-please-manifest.json` by
   `scripts/fetch-web.sh` into the build's `APP_VERSION`,
@@ -757,18 +756,20 @@ Back behaviour and the bundled-player path. It also means:
 - Jellyfin lists the device as **AIOStreams Apple TV** (`patches/web/0008-tvos-named-apple-tv.patch`),
   where the Android TV app is **AIOStreams Android TV**. It's the client name the server sees too
   (`X-AIOStreams-Client`), so a config expression written for Android TV doesn't match it.
-- The bridge also says `appleTv: true`, and a web patch
-  (`patches/web/0007-tvos-hides-settings-it-ignores.patch`) hides the Android settings that do
-  nothing here:
-  - The whole **Android app** section: updates (none here), **Play in the background** (leaving
-    the app pauses the video), the mpv.conf editor and its shader files, and **Picture-in-picture**, whose button the
-    player always shows. Its **Report a problem** row goes with it; the app menu (hold
-    Play/Pause) has the app's diagnostics.
+- The bridge also says `appleTv: true` (`patches/web/0007-tvos-hides-settings-it-ignores.patch`),
+  and declares its player's features and settings (`player` in `BridgeScript.swift`), which the page
+  shows the player settings by. Those that do nothing here aren't declared, and don't show:
+  - The Android app's updates (none here), **Play in the background** (leaving the app pauses the
+    video), the mpv.conf editor and its shader files, and **Picture-in-picture**, whose button the
+    player always shows. The app's section in Settings, **tvOS app**, has only its troubleshooting
+    (the page's diagnostics, which the app answers); the app menu (hold Play/Pause) has the app's
+    own.
+  - **TV layout**: always on (`patches/web/0170-tvos-always-laid-out-for-a-tv.patch`).
   - **Match the video's frame rate**: tvOS's own Match Content decides.
   - **Tunneled playback**.
   - **Engine**.
-  - **Cache size**: the player always uses Automatic, and a size picked before is ignored
-    (`patches/web/0030-tvos-hides-cache-size.patch`).
+  - **Cache size**: the player always uses Automatic, and a size picked before is ignored (the app
+    declares no `cache-size` setting in its bridge, `BridgeScript.swift`).
   - **Pass surround audio through** and its formats: an Apple TV copies Dolby Digital (Plus) and
     decodes the rest to PCM whatever is asked.
 - Settings → Subtitles' **Brightness over HDR video** (AIOStreams' own setting, kept on this Apple TV
@@ -1087,7 +1088,7 @@ dynamic frameworks that Xcode embeds in the app; nothing else in the app may bri
 own, or it takes the engine's symbols.
 
 `AIOSTREAMS_DIR=/path/to/AIOStreams bash scripts/fetch-web.sh` builds from a checkout you already have
-instead, and `AIOSTREAMS_REF=<branch, tag or commit>` picks what to fetch (by default `dace709f`, AIOStreams' `main` on 2026-12-15 (2.39.2), with the apps' torrent and usenet engine at v1.2.11, the commit the patches are made against; the build workflow takes the same unless run by hand with another). The script applies the patches in
+instead, and `AIOSTREAMS_REF=<branch, tag or commit>` picks what to fetch (by default `00440a17`, AIOStreams' `main` on 2026-12-21 (2.39.2), with the apps' torrent and usenet engine at v1.2.11, the commit the patches are made against; the build workflow takes the same unless run by hand with another). The script applies the patches in
 `patches/web/` for the build and takes them out again after it, so that repo is left as it was;
 `AIOSTREAMS_PATCHES=0` builds without them. A collection
 without landscape art, and each server's card, get their blurred wash drawn once on a tiny canvas

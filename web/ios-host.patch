@@ -164,7 +164,7 @@ index 9b72db6..48de8a9 100644
              </span>
            </>
 diff --git a/packages/web/src/app/live-tv/page.tsx b/packages/web/src/app/live-tv/page.tsx
-index 037dfb6..4a31ac4 100644
+index 86c0724..2bc7b00 100644
 --- a/packages/web/src/app/live-tv/page.tsx
 +++ b/packages/web/src/app/live-tv/page.tsx
 @@ -36,6 +36,7 @@ import { lastVersions } from '@/lib/playback/sources';
@@ -175,15 +175,15 @@ index 037dfb6..4a31ac4 100644
    playDocked,
    titleOf,
    usePlayback,
-@@ -55,6 +56,7 @@ import type { BaseItemDto } from '@/lib/jellyfin/types';
- import { PAGE_TOP, PageHeader, PageMessage } from '@/components/shell/page';
+@@ -60,6 +61,7 @@ import {
+ } from '@/components/shell/page';
  import { fitsAsPills, PillTabs } from '@/components/pill-tabs';
  import { Combobox } from '@aiostreams/ui/combobox';
 +import { Button } from '@aiostreams/ui/button';
  import { Select } from '@aiostreams/ui/select';
  import { useVersionPicker } from '@/features/versions/version-picker';
  import {
-@@ -67,7 +69,12 @@ import {
+@@ -72,7 +74,13 @@ import {
    Preview,
    ProgrammeDetails,
  } from './_components/channel-details';
@@ -194,20 +194,21 @@ index 037dfb6..4a31ac4 100644
 +  GuidePlaceholder,
 +  programmeAt,
 +} from './_components/guide';
++import { currentHost } from '@/lib/hosts';
  
  const WIDE = '(min-width: 1024px)';
  const OWN_GROUPS = new Set([FAVOURITES, RECENT, ALL]);
-@@ -82,6 +89,9 @@ const DETAILS_DELAY_MS = 150;
- /** The window less the bars around the page, so only the list scrolls. */
- const PAGE_HEIGHT =
-   'h-[calc(100dvh-var(--nav-bar)-var(--mini-bar,0px)-var(--top-bar,0px))]';
+@@ -84,6 +92,9 @@ const GUIDE_DAYS = 7;
+ /** Moving through the list waits this long before the details follow. */
+ const DETAILS_DELAY_MS = 150;
+ 
 +/** The guide's height on a phone: the screen below the bars. */
 +const GUIDE_PHONE =
 +  'flex-none h-[calc(100dvh-var(--nav-bar)-var(--mini-bar,0px)-var(--top-bar,0px)-1rem)]';
  const PAGE = cn(
    'relative z-[1] flex flex-col gap-4 px-4 lg:ps-0 lg:pe-10',
    PAGE_TOP,
-@@ -168,6 +178,8 @@ export function LiveTvPage({
+@@ -170,6 +181,8 @@ export function LiveTvPage({
    const docked = !!playback?.mini;
    const playingId = docked ? playback.itemId : undefined;
    const wide = useMediaQuery(WIDE);
@@ -216,7 +217,7 @@ index 037dfb6..4a31ac4 100644
    const picker = useVersionPicker();
  
    // The grid wants a wide screen, and is a TV's only once measured on one.
-@@ -182,7 +194,7 @@ export function LiveTvPage({
+@@ -184,7 +197,7 @@ export function LiveTvPage({
      (view.data as { aiostreams?: { guide?: boolean } } | null | undefined)
        ?.aiostreams?.guide === true ||
      !!lineupStart.data?.pages[0]?.Items?.some((c) => c.CurrentProgram);
@@ -225,7 +226,7 @@ index 037dfb6..4a31ac4 100644
    const guideRange = useGuideRange().data;
    const reminders = useReminders();
    const reminded = React.useMemo(
-@@ -295,7 +307,32 @@ export function LiveTvPage({
+@@ -297,7 +310,32 @@ export function LiveTvPage({
        });
      else picker.play(channel);
    };
@@ -258,7 +259,7 @@ index 037dfb6..4a31ac4 100644
      if (docked && playingId === channel.Id) expandPlayback();
      else play(channel);
    };
-@@ -379,6 +416,8 @@ export function LiveTvPage({
+@@ -381,6 +419,8 @@ export function LiveTvPage({
      numbers.type(e.key);
    };
    const fromStart = (programme: BaseItemDto) => {
@@ -267,7 +268,7 @@ index 037dfb6..4a31ac4 100644
      if (canPreview())
        playDocked({ itemId: programme.Id!, sourceId: '', startMs: 0 });
      else picker.play(programme);
-@@ -391,8 +430,13 @@ export function LiveTvPage({
+@@ -393,8 +433,13 @@ export function LiveTvPage({
    };
    // One on now plays its channel, an earlier one from its start where the
    // channel keeps it, and a later one sets a reminder.
@@ -282,7 +283,7 @@ index 037dfb6..4a31ac4 100644
        watch(channel);
      else if (startOf(programme) > now) remind(programme);
      else if (caughtUp(programme)) fromStart(programme);
-@@ -501,7 +545,7 @@ export function LiveTvPage({
+@@ -503,7 +548,7 @@ export function LiveTvPage({
            value={group}
            onChange={chooseGroup}
          />
@@ -291,7 +292,7 @@ index 037dfb6..4a31ac4 100644
            <PillTabs
              name="live-view"
              options={[
-@@ -528,14 +572,18 @@ export function LiveTvPage({
+@@ -530,14 +575,18 @@ export function LiveTvPage({
          ref={root}
          data-ui="live-tv"
          data-view="guide"
@@ -312,7 +313,7 @@ index 037dfb6..4a31ac4 100644
          >
            {shown ? (
              <ProgrammeDetails
-@@ -543,7 +591,7 @@ export function LiveTvPage({
+@@ -545,7 +594,7 @@ export function LiveTvPage({
                channel={shown}
                programme={programme}
                now={now}
@@ -321,7 +322,7 @@ index 037dfb6..4a31ac4 100644
                onWatch={() => watch(shown)}
                onFromStart={() => programme && fromStart(programme)}
                reminded={reminders.has(programme?.Id)}
-@@ -560,11 +608,20 @@ export function LiveTvPage({
+@@ -562,11 +611,20 @@ export function LiveTvPage({
              className="h-full w-auto flex-none"
            />
          </div>
@@ -344,7 +345,7 @@ index 037dfb6..4a31ac4 100644
                <Guide
                  className="min-h-0 flex-1"
                  channels={channels}
-@@ -573,9 +630,11 @@ export function LiveTvPage({
+@@ -575,9 +633,11 @@ export function LiveTvPage({
                  dayStart={dayStart}
                  now={now}
                  placed={focusFrom}
@@ -357,7 +358,7 @@ index 037dfb6..4a31ac4 100644
                  onRange={onRange}
                  onLeaveUp={leaveGuideUp}
                  reminded={reminded}
-@@ -602,10 +661,12 @@ export function LiveTvPage({
+@@ -604,10 +664,12 @@ export function LiveTvPage({
          schedules={schedules}
          now={now}
          placed={focusFrom}
@@ -371,7 +372,7 @@ index 037dfb6..4a31ac4 100644
          onRange={onRange}
        />
      )
-@@ -622,7 +683,7 @@ export function LiveTvPage({
+@@ -624,7 +686,7 @@ export function LiveTvPage({
        {numberShown}
        {header}
        {!wide && docked && (
@@ -380,7 +381,7 @@ index 037dfb6..4a31ac4 100644
        )}
        <div className="flex min-h-0 flex-1 gap-8">
          <div
-@@ -653,7 +714,7 @@ export function LiveTvPage({
+@@ -655,7 +717,7 @@ export function LiveTvPage({
                  channel={shown}
                  programmes={shownProgrammes}
                  now={now}
@@ -389,7 +390,7 @@ index 037dfb6..4a31ac4 100644
                  onWatch={() => watch(shown)}
                />
              )}
-@@ -663,3 +724,22 @@ export function LiveTvPage({
+@@ -665,3 +727,22 @@ export function LiveTvPage({
      </div>
    );
  }
@@ -413,7 +414,7 @@ index 037dfb6..4a31ac4 100644
 +  );
 +}
 diff --git a/packages/web/src/app/player/page.tsx b/packages/web/src/app/player/page.tsx
-index 2720463..55518de 100644
+index ecf634b..bfc9591 100644
 --- a/packages/web/src/app/player/page.tsx
 +++ b/packages/web/src/app/player/page.tsx
 @@ -450,6 +450,31 @@ function useEnded(item: BaseItemDto, mini: boolean, close?: () => void) {
@@ -464,28 +465,11 @@ index 2720463..55518de 100644
      const state = party.state();
      const more = !!state && state.queue.length > state.playingIndex + 1;
      party.request(
-diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
-index 0e7b0ea..bc6db8e 100644
---- a/packages/web/src/app/settings/about.tsx
-+++ b/packages/web/src/app/settings/about.tsx
-@@ -59,7 +59,11 @@ export function AboutSection() {
-     ...(shell
-       ? ([
-           [
--            shell.platform === 'android' ? t`Android app` : t`Desktop app`,
-+            shell.platform === 'android'
-+              ? t`Android app`
-+              : shell.platform === 'ios'
-+                ? t`iOS app`
-+                : t`Desktop app`,
-             shell.app,
-           ],
-           ...(shell.player && !shell.mpv
 diff --git a/packages/web/src/app/settings/apps.tsx b/packages/web/src/app/settings/apps.tsx
-index aafae60..a805187 100644
+index 3a3c8aa..71017bb 100644
 --- a/packages/web/src/app/settings/apps.tsx
 +++ b/packages/web/src/app/settings/apps.tsx
-@@ -162,20 +162,39 @@ function DiscordCard() {
+@@ -154,20 +154,39 @@ function DiscordCard({ discord }: { discord: AppDiscord }) {
    );
  }
  
@@ -505,7 +489,7 @@ index aafae60..a805187 100644
 +  );
 +}
 +
- export function AppSection() {
+ export function AppSettingsSection() {
    const app = currentHost().settings;
    return (
 -    <SettingsCard>
@@ -537,27 +521,29 @@ index aafae60..a805187 100644
  }
  
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index 21efbfa..62c9439 100644
+index 3642bff..5794844 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
-@@ -134,9 +134,12 @@ function OutputCard() {
+@@ -130,11 +130,15 @@ function OutputCard() {
    const [passthrough, setPassthrough] = useSetting(settings.audio.passthrough);
    const [formats, setFormats] = useSetting(settings.audio.passthroughFormats);
    const [ac3Encode, setAc3Encode] = useSetting(settings.audio.ac3Encode);
 +  const [objectAudio, setObjectAudio] = useSetting(settings.audio.objectAudio);
    const info = useShellInfo();
    const layer = useSettingsLayer();
--  const passing = passthrough !== 'off';
-+  // The iOS app has no route that passes sound through: iOS sends Dolby over AirPlay or HDMI itself.
+   const passes = options.includes('passthrough');
+   const auto = options.includes('passthrough-auto');
+   const passing = passes && passthrough !== 'off';
++  // The iOS app's own switches; it declares no passthrough, as iOS sends Dolby over AirPlay or
++  // HDMI itself.
 +  const ios = currentHost().name === 'ios-app';
-+  const passing = passthrough !== 'off' && !ios;
    return (
      <SettingsCard name="output" title={t`Output`} holds="device">
-       {!android && !layer && <AudioDeviceSelect />}
-@@ -150,6 +153,16 @@ function OutputCard() {
-         value={audioChannels}
-         onValueChange={(v) => setAudioChannels(v as AudioChannels)}
-       />
+       {options.includes('audio-device') && !layer && <AudioDeviceSelect />}
+@@ -150,6 +154,16 @@ function OutputCard() {
+           onValueChange={(v) => setAudioChannels(v as AudioChannels)}
+         />
+       )}
 +      {/* With Channels on Automatic only, as on the Apple TV: a channel cap shapes the sound first (iOS app). */}
 +      {ios && audioChannels === 'auto' && (
 +        <Switch
@@ -568,44 +554,21 @@ index 21efbfa..62c9439 100644
 +          onValueChange={setObjectAudio}
 +        />
 +      )}
-       {android ? (
+       {passes && auto && (
          <Select
            label={t`Pass surround audio through`}
-@@ -159,13 +172,15 @@ function OutputCard() {
-           onValueChange={(v) => setPassthrough(v as Passthrough)}
-         />
-       ) : (
--        <Switch
--          side="right"
--          label={t`Pass surround audio through`}
--          help={t`Sends Dolby and DTS audio to your receiver as it is. Only turn this on if your receiver decodes them.`}
--          value={passing}
--          onValueChange={(on) => setPassthrough(on ? 'always' : 'off')}
--        />
-+        !ios && (
-+          <Switch
-+            side="right"
-+            label={t`Pass surround audio through`}
-+            help={t`Sends Dolby and DTS audio to your receiver as it is. Only turn this on if your receiver decodes them.`}
-+            value={passing}
-+            onValueChange={(on) => setPassthrough(on ? 'always' : 'off')}
-+          />
-+        )
-       )}
-       {passing && (
-         <Combobox
-@@ -225,6 +240,7 @@ function AudioDeviceSelect() {
- function SoundCard() {
+@@ -227,6 +241,7 @@ function SoundCard() {
+   const options = currentHost().playerOptions ?? [];
    const [boost, setBoost] = useSetting(settings.audio.dialogueBoost);
    const [nightMode, setNightMode] = useSetting(settings.audio.nightMode);
 +  const [binaural, setBinaural] = useSetting(settings.audio.binaural);
    const [delay, setDelay] = useSetting(settings.audio.delayMs);
    const delayLabel = audioDelayLabel(delay);
    return (
-@@ -246,6 +262,15 @@ function SoundCard() {
-         value={nightMode}
-         onValueChange={setNightMode}
-       />
+@@ -252,6 +267,15 @@ function SoundCard() {
+           onValueChange={setNightMode}
+         />
+       )}
 +      {currentHost().name === 'ios-app' && (
 +        <Switch
 +          side="right"
@@ -615,43 +578,38 @@ index 21efbfa..62c9439 100644
 +          onValueChange={setBinaural}
 +        />
 +      )}
-       <Slider
-         label={t`Delay: ${delayLabel}`}
-         help={t`Below zero plays the sound earlier, as for wireless headphones that lag behind the picture.`}
-diff --git a/packages/web/src/app/settings/downloads.tsx b/packages/web/src/app/settings/downloads.tsx
-index 15b81ad..78a7305 100644
---- a/packages/web/src/app/settings/downloads.tsx
-+++ b/packages/web/src/app/settings/downloads.tsx
-@@ -100,7 +100,8 @@ export function DownloadsSection() {
-           onValueChange={setSubtitles}
-         />
-       )}
--      {currentHost().name === 'android-app' && (
-+      {/* The iOS app's queue keeps to Wi-Fi as Android's does, so it offers the switch too. */}
-+      {['android-app', 'ios-app'].includes(currentHost().name) && (
-         <Switch
-           side="right"
-           label={t`Only on Wi-Fi`}
+       {options.includes('audio-delay') && (
+         <Slider
+           label={t`Delay: ${delayLabel}`}
 diff --git a/packages/web/src/app/settings/interface.tsx b/packages/web/src/app/settings/interface.tsx
-index f538848..2c86a25 100644
+index b5fd808..8ab7c15 100644
 --- a/packages/web/src/app/settings/interface.tsx
 +++ b/packages/web/src/app/settings/interface.tsx
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  import { t } from '@lingui/core/macro';
  import { Select } from '@aiostreams/ui/select';
+ import { touchScreen, tvLayout } from '@/lib/device';
 +import { Switch } from '@aiostreams/ui/switch';
  import { dateFormat } from '@/lib/format';
- import { currentHost } from '@/lib/hosts';
  import { HIDDEN_LOCALES, LOCALES, localeName, systemLocale } from '@/lib/i18n';
-@@ -56,6 +57,7 @@ function NavigationCard() {
-   const [railShape, setRailShape] = useSetting(settings.interface.railShape);
+ import {
+@@ -19,6 +20,7 @@ import {
+ } from '@/lib/settings';
+ import { SettingsCard } from './_components/settings-card';
+ import { startPages } from '@/lib/start-page';
++import { currentHost } from '@/lib/hosts';
+ 
+ function startPageName(page: StartPage): string {
+   switch (page) {
+@@ -58,6 +60,7 @@ function NavigationCard() {
    const [railNames, setRailNames] = useSetting(settings.interface.railNames);
    const [startPage, setStartPage] = useSetting(settings.interface.startPage);
+   const [layout, setLayout] = useSetting(settings.interface.tvLayout);
 +  const [haptics, setHaptics] = useSetting(settings.interface.haptics);
    const rail = tv
      ? tvNavigation === 'rail'
      : touch && touchNavigation === 'rail';
-@@ -180,6 +182,15 @@ function NavigationCard() {
+@@ -196,6 +199,15 @@ function NavigationCard() {
            onValueChange={(value) => setTabNames(value as TabNames)}
          />
        )}
@@ -668,7 +626,7 @@ index f538848..2c86a25 100644
    );
  }
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index a094579..ad3aa3a 100644
+index a4ee30f..4f41b6a 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
 @@ -45,7 +45,10 @@ import {
@@ -682,20 +640,15 @@ index a094579..ad3aa3a 100644
    type PlayerBack,
    type PlayerEngine,
    type PipWindow,
-@@ -73,9 +76,11 @@ export function PlayerSection() {
-       {!host.play && <PlayerCard />}
-       {!host.play && <StartingCard />}
-       {!host.play && <StreamingCard />}
--      {android && <LeavingCard />}
-+      {/* The iOS app follows both, as the Android app does. */}
-+      {(android || host.name === 'ios-app') && <LeavingCard />}
+@@ -76,6 +79,7 @@ export function PlayerSection() {
+       {options.includes('background-play') && <LeavingCard />}
        <ControlsCard />
        <VideoCard />
 +      {host.name === 'ios-app' && <LiveRewindCard />}
-       {host.name === 'desktop' && (
+       {options.includes('mpv-folder') && (
          <SettingsCard name="mpv" title="mpv">
            <SettingsRow
-@@ -158,6 +163,9 @@ function PlayerCard() {
+@@ -160,6 +164,9 @@ function PlayerCard() {
    const [engine, setEngine] = useSetting(settings.player.engine);
    const browserEngine = engine === 'browser' ? engine : 'webgpu';
    const [cacheSize, setCacheSize] = useSetting(settings.player.cacheSize);
@@ -705,17 +658,7 @@ index a094579..ad3aa3a 100644
    const [back, setBack] = useSetting(settings.player.back);
    const [pipWindow, setPipWindow] = useSetting(
      settings.player.pictureInPicture
-@@ -286,7 +294,8 @@ function PlayerCard() {
-           onValueChange={(v) => setQuality(Number(v))}
-         />
-       )}
--      {shellHost() && own && (
-+      {/* The iOS app's player sizes its buffer itself. */}
-+      {shellHost() && own && currentHost().name !== 'ios-app' && (
-         <Select
-           label={t`Cache size`}
-           help={t`How much of the video the player holds in memory: ahead, to ride out a slow connection, and behind, to seek back at once. Automatic sizes it from this device's memory.`}
-@@ -295,6 +304,20 @@ function PlayerCard() {
+@@ -297,6 +304,20 @@ function PlayerCard() {
            onValueChange={(v) => setCacheSize(v as CacheSize)}
          />
        )}
@@ -736,7 +679,7 @@ index a094579..ad3aa3a 100644
        {canMinimise() && own && (
          <Select
            label={t`Back in the player`}
-@@ -354,6 +377,31 @@ function LeavingCard() {
+@@ -353,6 +374,31 @@ function LeavingCard() {
    );
  }
  
@@ -768,7 +711,7 @@ index a094579..ad3aa3a 100644
  function ControlsCard() {
    const [seekStep, setSeekStep] = useSetting(settings.controls.seekStep);
    const [volumeStep, setVolumeStep] = useSetting(settings.controls.volumeStep);
-@@ -395,6 +443,7 @@ function ControlsCard() {
+@@ -394,6 +440,7 @@ function ControlsCard() {
          onValueChange={(v) => setHoldRate(Number(v))}
        />
        {!currentHost().tv && <GestureSettings />}
@@ -776,7 +719,7 @@ index a094579..ad3aa3a 100644
        <Switch
          side="right"
          label={t`Show the time`}
-@@ -413,6 +462,36 @@ function ControlsCard() {
+@@ -412,6 +459,36 @@ function ControlsCard() {
    );
  }
  
@@ -813,7 +756,7 @@ index a094579..ad3aa3a 100644
  function VideoCard() {
    const host = currentHost();
    const shell = !!shellHost();
-@@ -424,6 +503,9 @@ function VideoCard() {
+@@ -423,6 +500,9 @@ function VideoCard() {
      settings.video.hardwareDecoding
    );
    const [dolbyVision, setDolbyVision] = useSetting(settings.video.dolbyVision);
@@ -823,7 +766,7 @@ index a094579..ad3aa3a 100644
    const [upscaling, setUpscaling] = useSetting(settings.video.upscaling);
    const [superResolution, setSuperResolution] = useSetting(
      settings.video.superResolution
-@@ -463,6 +545,15 @@ function VideoCard() {
+@@ -462,6 +542,15 @@ function VideoCard() {
            onValueChange={setDolbyVision}
          />
        )}
@@ -840,18 +783,18 @@ index a094579..ad3aa3a 100644
          <Switch
            side="right"
 diff --git a/packages/web/src/app/settings/theme.tsx b/packages/web/src/app/settings/theme.tsx
-index ef07f67..98f163e 100644
+index 08e98c2..88fdb8d 100644
 --- a/packages/web/src/app/settings/theme.tsx
 +++ b/packages/web/src/app/settings/theme.tsx
-@@ -22,7 +22,7 @@ import {
+@@ -23,7 +23,7 @@ import {
    type ArtPage,
    type GlassSurface,
  } from '@/lib/settings';
 -import { canRefract } from '@/components/shell/glass-surface';
 +import { offersLiquid } from '@/components/shell/glass-surface';
  import { useServerInfo } from '@/lib/jellyfin/server-info';
- import { currentHost } from '@/lib/hosts';
  import { focusOn, keyboardFocus } from '@/lib/input';
+ import { SettingsCard } from './_components/settings-card';
 @@ -191,11 +191,11 @@ export function ThemeSection() {
            options={[
              { value: 'solid', label: t`Solid` },
@@ -866,6 +809,31 @@ index ef07f67..98f163e 100644
            onValueChange={(value) => setSurface(value as GlassSurface)}
          />
          {artBackground.length > 0 && surface !== 'solid' && (
+diff --git a/packages/web/src/bridge/index.ts b/packages/web/src/bridge/index.ts
+index 64e3473..eac685e 100644
+--- a/packages/web/src/bridge/index.ts
++++ b/packages/web/src/bridge/index.ts
+@@ -12,7 +12,7 @@ export interface AppPlayer {
+ export interface AppFacts {
+   protocol: number;
+   version: string;
+-  /** `windows`, `macos`, `linux`, `android`, or `tizen` and `webos` for the TV apps. */
++  /** `windows`, `macos`, `linux`, `android`, `ios`, or `tizen` and `webos` for the TV apps. */
+   platform: string;
+   systemVersion?: string;
+   tv?: boolean;
+@@ -31,6 +31,11 @@ export interface AppFacts {
+   usenet?: boolean;
+   /** The app's player opens video files on the device by their path. */
+   files?: boolean;
++  /**
++   * The iOS app draws the bottom bar as the system's Liquid glass where it's chosen, from what the
++   * page reports as `nav-bar`; the page's own bar stays, unseen, to be tapped.
++   */
++  nativeBar?: boolean;
+   /** The app sends a controller's buttons as `gamepad` messages. */
+   gamepadButtons?: boolean;
+   /** The system's 12- or 24-hour clock, where the app can tell. */
 diff --git a/packages/web/src/components/media/item-menu.tsx b/packages/web/src/components/media/item-menu.tsx
 index 968b58d..df675e0 100644
 --- a/packages/web/src/components/media/item-menu.tsx
@@ -934,19 +902,12 @@ index 968b58d..df675e0 100644
          <ContextMenuItem
            data-name="add-to-playlist"
 diff --git a/packages/web/src/components/shell/glass-surface.tsx b/packages/web/src/components/shell/glass-surface.tsx
-index 577ceba..2a19a78 100644
+index c2c8929..e430a09 100644
 --- a/packages/web/src/components/shell/glass-surface.tsx
 +++ b/packages/web/src/components/shell/glass-surface.tsx
-@@ -1,5 +1,6 @@
- import React from 'react';
- import { cn } from '@aiostreams/ui/core/styling';
-+import { currentHost } from '@/lib/hosts';
- import { settings, useSetting } from '@/lib/settings';
- 
- /** Only Chromium draws an SVG filter over what's behind an element. */
-@@ -8,6 +9,13 @@ export const canRefract =
+@@ -9,6 +9,13 @@ export const canRefract =
    CSS.supports('backdrop-filter', 'url(#a)') &&
-   /Chrome\//.test(navigator.userAgent);
+   (!!currentHost().renderer?.active || /Chrome\//.test(navigator.userAgent));
  
 +/**
 + * Where Liquid glass is offered: drawn in full where it can bend, and in the
@@ -958,7 +919,7 @@ index 577ceba..2a19a78 100644
  interface Lens {
    start: string;
    end: string;
-@@ -129,6 +137,20 @@ interface Shape {
+@@ -130,6 +137,20 @@ interface Shape {
  const sameShape = (a: Shape, b: Shape) =>
    a.width === b.width && a.height === b.height && a.radius === b.radius;
  
@@ -979,7 +940,7 @@ index 577ceba..2a19a78 100644
  /**
   * What a navigation bar sits on: the app's own background, or glass, frosted
   * or with a bending rim where set and drawable.
-@@ -141,6 +163,7 @@ export function GlassSurface({
+@@ -142,6 +163,7 @@ export function GlassSurface({
  }: React.HTMLAttributes<HTMLDivElement>) {
    const [look] = useSetting(settings.theme.glassSurface);
    const liquid = look === 'liquid' && canRefract;
@@ -987,7 +948,7 @@ index 577ceba..2a19a78 100644
    const ref = React.useRef<HTMLDivElement>(null);
    const [shape, setShape] = React.useState<Shape>();
    const id = `lens-${React.useId().replace(/[^\w-]/g, '')}`;
-@@ -178,10 +201,16 @@ export function GlassSurface({
+@@ -179,10 +201,16 @@ export function GlassSurface({
    return (
      <div
        ref={ref}
@@ -1007,12 +968,12 @@ index 577ceba..2a19a78 100644
        {...props}
      >
 diff --git a/packages/web/src/components/shell/nav/mobile-nav.tsx b/packages/web/src/components/shell/nav/mobile-nav.tsx
-index 5c1e0be..c9295d0 100644
+index e911489..98ac60c 100644
 --- a/packages/web/src/components/shell/nav/mobile-nav.tsx
 +++ b/packages/web/src/components/shell/nav/mobile-nav.tsx
 @@ -6,6 +6,7 @@ import { GlassSurface } from '@/components/shell/glass-surface';
  import { useScrollAway } from '@/components/shell/page-scroll';
- import { NavTab, onBar, select } from './common';
+ import { NavTab, onBar } from './common';
  import { AccountMenu, YouIcon } from './account';
 +import { useNativeBar } from './native-bar';
  
@@ -1215,7 +1176,7 @@ index 0000000..4e3e076
 +  return on;
 +}
 diff --git a/packages/web/src/components/shell/page-stack.tsx b/packages/web/src/components/shell/page-stack.tsx
-index 9c95cb3..1c7414c 100644
+index 81195d7..77af02a 100644
 --- a/packages/web/src/components/shell/page-stack.tsx
 +++ b/packages/web/src/components/shell/page-stack.tsx
 @@ -42,6 +42,10 @@ let made = 0;
@@ -1383,18 +1344,18 @@ index d2c708f..aa635b0 100644
  export function useGuideRange() {
    const { client } = useSession();
 diff --git a/packages/web/src/features/player/controls.tsx b/packages/web/src/features/player/controls.tsx
-index 412d6ea..c174d99 100644
+index f0929dc..2f6301c 100644
 --- a/packages/web/src/features/player/controls.tsx
 +++ b/packages/web/src/features/player/controls.tsx
 @@ -19,6 +19,7 @@ import { cn } from '@aiostreams/ui/core/styling';
+ import { touchScreen, tvLayout } from '@/lib/device';
  import { clock, clockTime, itemSubtitle, itemTitle } from '@/lib/format';
  import { currentHost } from '@/lib/hosts';
- import { appBridge } from '@/lib/hosts/shell/bridge';
 +import type { Chapter } from '@/lib/playback/chapters';
  import type { PlayerController } from '@/lib/playback/controller';
  import { settings, useSetting } from '@/lib/settings';
  import { delayNotice, syncNotice } from '@/lib/subtitles/delay';
-@@ -72,6 +73,7 @@ import { createLive, useLive, type LiveWriter } from '@/lib/live-value';
+@@ -77,6 +78,7 @@ import {
  const IDLE_MS = 5000;
  const BRIEF_IDLE_MS = 1500;
  export const NO_SEGMENTS: Segment[] = [];
@@ -1402,9 +1363,9 @@ index 412d6ea..c174d99 100644
  
  /** Presses closer than this are a held key's repeats. */
  const HELD_GAP_MS = 250;
-@@ -223,8 +225,11 @@ export function PlayerControls({
-   const [clock] = useSetting(settings.controls.clock);
-   const [burstSeek, seekingTo] = useBurstSeek(player);
+@@ -237,8 +239,11 @@ export function PlayerControls({
+     return () => stops.forEach((stop) => stop());
+   }, [scrub, seekingTo, shownAt]);
    const [seekPicture, setSeekPicture] = React.useState(true);
 +  // A channel the player keeps a rewind window of seeks inside it (iOS app).
 +  const rewind = live ? state.liveRange : undefined;
@@ -1415,7 +1376,7 @@ index 412d6ea..c174d99 100644
      setSeekPicture(picture);
      burstSeek(deltaMs);
      showSeekFlash(deltaMs);
-@@ -234,6 +239,7 @@ export function PlayerControls({
+@@ -248,6 +253,7 @@ export function PlayerControls({
    const held = React.useRef({ at: 0, repeats: 0 });
    const skippedFrom = React.useRef(0);
    const remoteStep = (deltaMs: number, repeat: boolean) => {
@@ -1423,23 +1384,23 @@ index 412d6ea..c174d99 100644
      const { state, playhead, thumbnails, togglePlay } = latest.current;
      const now = performance.now();
      const h = held.current;
-@@ -254,12 +260,13 @@ export function PlayerControls({
+@@ -268,12 +274,13 @@ export function PlayerControls({
        last?.fromMs ??
        (state.paused ? playhead.positionMs : skippedFrom.current);
      const to = Math.max(
 -      0,
 +      floorMs,
-       (last?.toMs ?? seekingTo ?? playhead.positionMs) + deltaMs * steps
+       (last?.toMs ?? seekingTo.get() ?? playhead.positionMs) + deltaMs * steps
      );
 +    const endMs = rewind?.endMs ?? state.durationMs;
-     scrubbing.current = {
+     scrub.set({
        fromMs,
 -      toMs: state.durationMs ? Math.min(state.durationMs, to) : to,
 +      toMs: endMs ? Math.min(endMs, to) : to,
        resume: last ? last.resume : !state.paused,
-     };
-     setScrub(scrubbing.current);
-@@ -412,7 +419,7 @@ export function PlayerControls({
+     });
+     return true;
+@@ -419,7 +426,7 @@ export function PlayerControls({
      // A remote's arrows skip with the controls hidden, and the seek bar's with them up.
      back: !touch &&
        !tv &&
@@ -1448,7 +1409,7 @@ index 412d6ea..c174d99 100644
          name: 'back',
          label: plural(stepSeconds, {
            one: 'Back # second',
-@@ -423,7 +430,7 @@ export function PlayerControls({
+@@ -430,7 +437,7 @@ export function PlayerControls({
        },
      forward: !touch &&
        !tv &&
@@ -1459,7 +1420,7 @@ index 412d6ea..c174d99 100644
            one: 'Forward # second',
 @@ -679,14 +686,40 @@ export function PlayerControls({
              feed={strip}
-             atMs={scrub.toMs}
+             at={shownAt}
              stepMs={seekStep * 1000}
 -            durationMs={state.durationMs}
 +            startMs={floorMs}
@@ -1482,8 +1443,8 @@ index 412d6ea..c174d99 100644
 +                  durationMs={rewind.endMs}
 +                  segments={NO_SEGMENTS}
 +                  chapters={NO_CHAPTERS}
-+                  previewMs={shownAt}
-+                  previewPicture={!strip && (!!scrub || seekPicture)}
++                  preview={shownAt}
++                  previewPicture={!strip && (!!scrubbing || seekPicture)}
 +                  handle={touch}
 +                  thumbnails={player.thumbnails}
 +                  onSeek={player.seek}
@@ -1647,7 +1608,7 @@ index d8cb0b5..2ccade8 100644
    );
  }
 diff --git a/packages/web/src/features/player/options.tsx b/packages/web/src/features/player/options.tsx
-index 14ceaa8..c3eac41 100644
+index 52c244c..0c552da 100644
 --- a/packages/web/src/features/player/options.tsx
 +++ b/packages/web/src/features/player/options.tsx
 @@ -810,7 +810,8 @@ export function OptionButtons({
@@ -1661,27 +1622,27 @@ index 14ceaa8..c3eac41 100644
            name="fullscreen"
            label={state.fullscreen ? t`Exit full screen` : t`Full screen`}
 diff --git a/packages/web/src/features/player/scrub-strip.tsx b/packages/web/src/features/player/scrub-strip.tsx
-index 6b84a76..944ed81 100644
+index ac75697..d1dc1f9 100644
 --- a/packages/web/src/features/player/scrub-strip.tsx
 +++ b/packages/web/src/features/player/scrub-strip.tsx
-@@ -15,11 +15,16 @@ export function ScrubStrip({
+@@ -16,11 +16,16 @@ export function ScrubStrip({
    feed,
-   atMs,
+   at,
    stepMs,
 +  startMs = 0,
 +  fromEnd = false,
    durationMs,
  }: {
    feed: ThumbnailFeed;
-   atMs: number;
+   at: Live<number | null>;
    stepMs: number;
 +  /** A live channel's rewind window, as the seek bar's (iOS app). */
 +  startMs?: number;
 +  fromEnd?: boolean;
    durationMs: number;
  }) {
-   const half = (TILES - 1) / 2;
-@@ -27,7 +32,12 @@ export function ScrubStrip({
+   const atMs = useLive(at) ?? 0;
+@@ -29,7 +34,12 @@ export function ScrubStrip({
      { length: TILES },
      (_, i) => atMs + (i - half) * stepMs
    );
@@ -1695,7 +1656,7 @@ index 6b84a76..944ed81 100644
    const wanted = positions.filter(inside).join(',');
    React.useEffect(
      () => feed.wantRow(wanted.split(',').map(Number), atMs),
-@@ -104,7 +114,7 @@ export function ScrubStrip({
+@@ -106,7 +116,7 @@ export function ScrubStrip({
                    picked ? 'text-white' : 'text-gray-400'
                  )}
                >
@@ -1705,10 +1666,10 @@ index 6b84a76..944ed81 100644
              </div>
            );
 diff --git a/packages/web/src/features/player/seek-bar.tsx b/packages/web/src/features/player/seek-bar.tsx
-index 96bbc13..a34e0ba 100644
+index 7959fec..4e9e7be 100644
 --- a/packages/web/src/features/player/seek-bar.tsx
 +++ b/packages/web/src/features/player/seek-bar.tsx
-@@ -19,6 +19,8 @@ export const arrowDirection = (key: string) =>
+@@ -20,6 +20,8 @@ export const arrowDirection = (key: string) =>
  
  export function SeekBar({
    playhead,
@@ -1717,7 +1678,7 @@ index 96bbc13..a34e0ba 100644
    durationMs,
    segments,
    chapters,
-@@ -31,6 +33,13 @@ export function SeekBar({
+@@ -32,6 +34,13 @@ export function SeekBar({
    onTogglePlay,
  }: {
    playhead: Playhead;
@@ -1731,7 +1692,7 @@ index 96bbc13..a34e0ba 100644
    durationMs: number;
    segments: Segment[];
    chapters: Chapter[];
-@@ -51,14 +60,20 @@ export function SeekBar({
+@@ -53,14 +62,20 @@ export function SeekBar({
    const bar = React.useRef<HTMLDivElement>(null);
    const [hover, setHover] = React.useState<number | null>(null);
    const [drag, setDrag] = React.useState<number | null>(null);
@@ -1756,7 +1717,7 @@ index 96bbc13..a34e0ba 100644
    const shown = drag ?? previewMs ?? positionMs;
    const previewPeek = previewPicture ? previewMs : null;
    // A skip lands about when its picture does, so the picture outlasts it.
-@@ -82,10 +97,10 @@ export function SeekBar({
+@@ -84,10 +99,10 @@ export function SeekBar({
        ref={bar}
        role="slider"
        aria-label={t`Seek`}
@@ -1769,7 +1730,7 @@ index 96bbc13..a34e0ba 100644
        tabIndex={0}
        data-ui="seek-bar"
        // A timeline runs left to right in every language.
-@@ -127,7 +142,7 @@ export function SeekBar({
+@@ -129,7 +144,7 @@ export function SeekBar({
              className="absolute inset-y-0 bg-white/30"
              style={{
                left: percent(r.startMs),
@@ -1778,7 +1739,7 @@ index 96bbc13..a34e0ba 100644
              }}
            />
          ))}
-@@ -139,7 +154,7 @@ export function SeekBar({
+@@ -141,7 +156,7 @@ export function SeekBar({
              className="absolute inset-y-0 bg-amber-300/60"
              style={{
                left: percent(s.startMs),
@@ -1787,7 +1748,7 @@ index 96bbc13..a34e0ba 100644
              }}
            />
          ))}
-@@ -192,11 +207,12 @@ export function SeekBar({
+@@ -194,11 +209,12 @@ export function SeekBar({
                className="w-full rounded-md bg-black shadow-lg ring-1 ring-white/15"
              />
            )}
@@ -1803,10 +1764,10 @@ index 96bbc13..a34e0ba 100644
            )}
          </div>
 diff --git a/packages/web/src/features/versions/version-picker.tsx b/packages/web/src/features/versions/version-picker.tsx
-index 6c161cc..d5c8fc9 100644
+index b8b653f..ddf7f60 100644
 --- a/packages/web/src/features/versions/version-picker.tsx
 +++ b/packages/web/src/features/versions/version-picker.tsx
-@@ -30,6 +30,7 @@ import { currentHost } from '@/lib/hosts';
+@@ -31,6 +31,7 @@ import { currentHost } from '@/lib/hosts';
  import { useRestoreFocus } from '@/lib/input';
  import { airsLater, itemSubtitle, itemTitle, ticksToMs } from '@/lib/format';
  import { itemPath, navigate, to } from '@/lib/paths';
@@ -1814,7 +1775,7 @@ index 6c161cc..d5c8fc9 100644
  import { settings, useSetting } from '@/lib/settings';
  import type { BaseItemDto, PlaybackInfoResponse } from '@/lib/jellyfin/types';
  import { type Request, Versions, focusSelf } from './version-list';
-@@ -118,7 +119,10 @@ export function PickOnArrival({
+@@ -119,7 +120,10 @@ export function PickOnArrival({
        startMs: ticksToMs(item.data.UserData?.PlaybackPositionTicks),
        playlist,
      });
@@ -2114,7 +2075,7 @@ index 025e866..e2136c6 100644
          {
            id: download.id,
 diff --git a/packages/web/src/lib/downloads/types.ts b/packages/web/src/lib/downloads/types.ts
-index 6b73df9..6655f6d 100644
+index 7480bdf..323b571 100644
 --- a/packages/web/src/lib/downloads/types.ts
 +++ b/packages/web/src/lib/downloads/types.ts
 @@ -60,6 +60,8 @@ export interface Download {
@@ -2146,12 +2107,12 @@ index 6b73df9..6655f6d 100644
  /** An app that fetches files for the page and keeps them on the device. */
  export interface DownloadsHost {
 diff --git a/packages/web/src/lib/hosts/index.ts b/packages/web/src/lib/hosts/index.ts
-index d489b66..126c813 100644
+index b913d52..3455b1f 100644
 --- a/packages/web/src/lib/hosts/index.ts
 +++ b/packages/web/src/lib/hosts/index.ts
-@@ -87,7 +87,12 @@ export interface Host {
-   /** The app's own settings, which get a tab. */
-   settings?: { label: string; description: string; help: string; open(): void };
+@@ -219,7 +219,12 @@ export interface Host {
+   /** The system's keyboard pans the page up past its end. */
+   keyboardPans?: boolean;
    /** Full screen for a web view without the fullscreen API. */
 -  fullscreen?: { active(): boolean; set(on: boolean): void };
 +  fullscreen?: {
@@ -2164,19 +2125,19 @@ index d489b66..126c813 100644
    levels?: {
      read(): Promise<{ volume: number; brightness: number }>;
 diff --git a/packages/web/src/lib/hosts/shell/bridge.ts b/packages/web/src/lib/hosts/shell/bridge.ts
-index d5d6f40..31b767a 100644
+index c2fa039..3c958a9 100644
 --- a/packages/web/src/lib/hosts/shell/bridge.ts
 +++ b/packages/web/src/lib/hosts/shell/bridge.ts
-@@ -54,6 +54,8 @@ export type ShellMessage =
+@@ -56,6 +56,8 @@ export type ShellMessage =
        subtitle?: string | null;
        fullscreen?: boolean;
        passthrough?: boolean;
 +      /** A live source's rewind window, on the position's axis; null while it keeps none (the iOS app). */
 +      liveRange?: TimeRange | null;
        external?: boolean;
-     }
-   | { type: 'player-tracks'; tracks: AppTrack[]; external?: boolean }
-@@ -97,7 +99,11 @@ export type ShellMessage =
+       /** From a player whose subtitles the page draws. */
+       videoWidth?: number;
+@@ -105,7 +107,11 @@ export type ShellMessage =
        type: 'audio-devices';
        devices: { name: string; description: string }[] | null;
      }
@@ -2189,7 +2150,7 @@ index d5d6f40..31b767a 100644
    | { type: 'pip'; value: boolean }
    /** A tap on the small video, a drag of it starting, where it is as it drags, or where it let go, in the page's pixels. */
    | { type: 'player-frame'; event: 'tap' | 'grabbed' }
-@@ -188,6 +194,7 @@ export type ShellMessage =
+@@ -196,6 +202,7 @@ export type ShellMessage =
        total: number | null;
        speed: number;
      }
@@ -2197,33 +2158,11 @@ index d5d6f40..31b767a 100644
    | { type: 'stream-ready'; id: string; url: string }
    | { type: 'stream-files'; id: string; files: FileChoice[] }
    | { type: 'stream-problem'; id: string; problem: string }
-@@ -219,7 +226,7 @@ export type MediaKey =
- interface ShellBridge {
-   protocol: number;
-   version: string;
--  /** `windows`, `macos`, `linux` or `android`. */
-+  /** `windows`, `macos`, `linux`, `android` or `ios`. */
-   platform: string;
-   /** The Android app on a TV. */
-   tv?: boolean;
-@@ -235,6 +242,12 @@ interface ShellBridge {
-   usenet?: boolean;
-   /** The app's player opens video files on the device by their path. */
-   files?: boolean;
-+  /**
-+   * The iOS app draws the bottom bar as the system's Liquid glass where it's
-+   * chosen, from what the page reports as `nav-bar`; the page's own bar stays,
-+   * unseen, to be tapped.
-+   */
-+  nativeBar?: boolean;
-   /** The app sends a controller's buttons as `gamepad` messages. */
-   gamepadButtons?: boolean;
-   /** The system's 12- or 24-hour clock, where the app can tell. */
 diff --git a/packages/web/src/lib/hosts/shell/downloads.ts b/packages/web/src/lib/hosts/shell/downloads.ts
-index c901441..95073b4 100644
+index 77ab325..1dc4818 100644
 --- a/packages/web/src/lib/hosts/shell/downloads.ts
 +++ b/packages/web/src/lib/hosts/shell/downloads.ts
-@@ -28,5 +28,7 @@ export const shellDownloads: DownloadsHost = {
+@@ -29,5 +29,7 @@ export const shellDownloads: DownloadsHost = {
            total: m.total,
            speed: m.speed,
          });
@@ -2232,46 +2171,51 @@ index c901441..95073b4 100644
      }) ?? (() => {}),
  };
 diff --git a/packages/web/src/lib/hosts/shell/index.ts b/packages/web/src/lib/hosts/shell/index.ts
-index 6910077..3fe54d0 100644
+index 3720226..992c343 100644
 --- a/packages/web/src/lib/hosts/shell/index.ts
 +++ b/packages/web/src/lib/hosts/shell/index.ts
-@@ -10,6 +10,7 @@ import type { Host } from '..';
- import { androidHost, setupAndroid } from './android';
- import { appBridge, ask, bridgeStore, type ShellAnswer } from './bridge';
+@@ -12,6 +12,7 @@ import {
+ } from './bridge';
  import { desktopHost, setupDesktop } from './desktop';
+ import { tizenAppHost, webosAppHost } from './tv';
 +import { iosHost, setupIos } from './ios';
  import { playerSettings } from './player';
  import { engineSettings } from './streams';
  import { onUpscalingChange } from '@/lib/playback/upscaling';
-@@ -94,7 +95,11 @@ export function ShellSetup() {
-     const unsubscribeSettings = onSettingsChange(apply);
-     const unsubscribeUpscaling = onUpscalingChange(apply);
+@@ -54,9 +55,11 @@ export function ShellSetup() {
      const teardown =
--      shell.platform === 'android' ? setupAndroid() : setupDesktop();
-+      shell.platform === 'android'
-+        ? setupAndroid()
-+        : shell.platform === 'ios'
+       host === androidHost
+         ? setupAndroid()
+-        : host === desktopHost
+-          ? setupDesktop()
+-          : () => {};
++        : host === iosHost
 +          ? setupIos()
-+          : setupDesktop();
++          : host === desktopHost
++            ? setupDesktop()
++            : () => {};
      shell.send({ type: 'player-sync' });
      return () => {
        unsubscribeSettings();
-@@ -191,5 +196,6 @@ export function crashReportSeen(at: number): void {
- export function shellHost(): Host | null {
-   const bridge = appBridge();
-   if (bridge?.protocol !== 2) return null;
--  return bridge.platform === 'android' ? androidHost : desktopHost;
-+  if (bridge.platform === 'android') return androidHost;
-+  return bridge.platform === 'ios' ? iosHost : desktopHost;
- }
+@@ -120,6 +123,8 @@ export function shellHost(): Host | null {
+   switch (bridge.platform) {
+     case 'android':
+       return androidHost;
++    case 'ios':
++      return iosHost;
+     case 'tizen':
+       return tizenAppHost;
+     case 'webos':
 diff --git a/packages/web/src/lib/hosts/shell/ios.ts b/packages/web/src/lib/hosts/shell/ios.ts
 new file mode 100644
-index 0000000..44cfca1
+index 0000000..f9ad4e0
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/ios.ts
-@@ -0,0 +1,96 @@
-+import type { Host } from '..';
+@@ -0,0 +1,121 @@
++import { t } from '@lingui/core/macro';
++import { appHost, appNowPlaying } from './app-host';
 +import { appBridge, ask } from './bridge';
++import { shellCrashReports } from './reports';
 +import { appEngine, keepSubtitleFont } from './player';
 +import { backGesture, backPressed } from './back-slide';
 +import { resolveYouTube } from './youtube';
@@ -2322,14 +2266,36 @@ index 0000000..44cfca1
 +  };
 +}
 +
-+/** The iOS app: the page over AetherEngine, which draws the video beneath it. */
-+export const iosHost: Host = {
++/**
++ * The iOS app: the page over AetherEngine, which draws the video beneath it. Its player's features
++ * and settings are the ones the app declares (`AppFacts.player`): the stats overlay is the app's
++ * own, drawn over the video (player-stats-overlay), and Picture in Picture is AVKit's, over
++ * AetherEngine, which the P shortcut toggles.
++ */
++export const iosHost = appHost({
 +  name: 'ios-app',
++  get app() {
++    return {
++      id: 'ios',
++      get label() {
++        return t`iOS app`;
++      },
++      // eslint-disable-next-line lingui/no-unlocalized-strings -- how the server lists sign-ins
++      clientName: 'AIOStreams iOS',
++      version: appBridge()?.version,
++      // The community site's version checks know only the desktop and Android apps' releases; the iOS
++      // app went by the desktop app's before host members, and keeps to it.
++      release: 'desktop',
++      system: 'ios',
++    };
++  },
 +  device: () => ({ id: appBridge()?.deviceId, name: appBridge()?.device }),
 +  player: appEngine,
-+  // The stats overlay is the app's own, drawn over the video (player-stats-overlay).
-+  // Picture in Picture is the app's own (AVKit's, over AetherEngine), which the P shortcut toggles.
-+  playerFeatures: ['audio', 'chapters', 'headers', 'upscaling', 'stats', 'pictureInPicture'],
++  nowPlaying: appNowPlaying,
++  // The app keeps a crash's report for the next launch, as the other apps do.
++  crashReports: shellCrashReports,
++  // The app opens `aiostreams://` links and hands them to the page (AIOStreams for iOS).
++  returnLinks: true,
 +  resolveYouTube,
 +  // The font file subtitles draw in, kept and registered by the app, as the Android and desktop
 +  // apps keep theirs.
@@ -2342,7 +2308,8 @@ index 0000000..44cfca1
 +  // The app's queue, which keeps going in the background and while the page reloads. Its
 +  // downloads run in the system's background sessions, which can't read the engine's loopback
 +  // streams, so torrents and usenet releases stream but don't download.
-+  downloads: { ...shellDownloads, torrents: false, usenet: false },
++  // Its queue keeps to Wi-Fi as Android's does, so it offers the switch too.
++  downloads: { ...shellDownloads, torrents: false, usenet: false, wifiOnly: true },
 +  // A tab of its own for the app's diagnostics, which Open shares from the system's share sheet.
 +  settings: {
 +    label: 'iOS app',
@@ -2365,9 +2332,9 @@ index 0000000..44cfca1
 +    release: () =>
 +      appBridge()?.send({ type: 'set-level', level: 'brightness', value: null }),
 +  },
-+};
++});
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e961c7d..34606b5 100644
+index 2c6f455..0a0cfbb 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
 @@ -33,6 +33,7 @@ import {
@@ -2376,9 +2343,9 @@ index e961c7d..34606b5 100644
  import { audioCodes } from '@/lib/playback/track-picks';
 +import { subtitleTypes } from '@/lib/subtitles/tracks';
  import { currentHost, type Host } from '..';
- import { appBridge, ask, type AppTrack, type ShellMessage } from './bridge';
- import { exoStats } from './exo-stats';
-@@ -132,6 +133,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+ import {
+   appBridge,
+@@ -131,6 +132,8 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
    let retried = false;
    let statsPage: string | null = null;
    let fullscreen = false;
@@ -2387,7 +2354,7 @@ index e961c7d..34606b5 100644
    let unsubscribe = () => {};
  
    const load = (played: PlayedFile, append: boolean) => {
-@@ -141,12 +144,22 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -140,12 +143,22 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
        url: played.url,
        headers: live ? liveHeaders(played.headers) : played.headers,
        startMs: played.startMs,
@@ -2410,7 +2377,7 @@ index e961c7d..34606b5 100644
      });
    };
  
-@@ -220,6 +233,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -219,6 +232,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
                ...(m.passthrough !== undefined && {
                  passthrough: m.passthrough,
                }),
@@ -2422,7 +2389,7 @@ index e961c7d..34606b5 100644
              });
              if (idle === undefined || !adopting) return;
              adopting = false;
-@@ -282,7 +300,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -280,7 +298,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
              });
            }
            case 'fullscreen':
@@ -2433,7 +2400,7 @@ index e961c7d..34606b5 100644
              return;
            case 'error':
              return console.warn(m.message);
-@@ -308,8 +328,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -306,8 +326,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
          subtitleDelayMs: next.subtitleDelayMs,
          ...next.volume,
        });
@@ -2447,7 +2414,7 @@ index e961c7d..34606b5 100644
        if (!adopting) load(next, false);
      },
      close() {
-@@ -350,6 +373,12 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -348,6 +371,12 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
      },
      setSubtitleDelay: (subtitleDelayMs) =>
        send('player-set', { subtitleDelayMs }),
@@ -2457,10 +2424,10 @@ index e961c7d..34606b5 100644
 +      external || currentHost().name !== 'ios-app'
 +        ? undefined
 +        : () => send('player-live-edge'),
-     skipAhead:
-       external || appBridge()?.platform !== 'android'
-         ? undefined
-@@ -378,7 +407,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+     skipAhead: has('skips')
+       ? (skips) => send('player-skips', { segments: skips })
+       : undefined,
+@@ -372,7 +401,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
      },
      toggleFullscreen: external
        ? () => send('player-set', { fullscreen: !fullscreen })
@@ -2468,10 +2435,10 @@ index e961c7d..34606b5 100644
 +      : // On an iPhone, where the player fills the screen either way, the button lets the screen
 +        // turn with the phone, or holds it to landscape again, rather than leaving full screen.
 +        () => shell.send(rotation ? { type: 'rotation' } : { type: 'fullscreen' }),
-     togglePictureInPicture:
-       external || !shell.pip ? undefined : () => shell.send({ type: 'pip' }),
-     ownText(id) {
-@@ -567,9 +598,19 @@ export function playerSettings() {
+     togglePictureInPicture: has('pictureInPicture')
+       ? () => shell.send({ type: 'pip' })
+       : undefined,
+@@ -560,9 +591,19 @@ export function playerSettings() {
      dolbyVision: video.dolbyVision.read(),
      dialogueBoost: audio.dialogueBoost.read(),
      nightMode: audio.nightMode.read(),
@@ -2488,21 +2455,9 @@ index e961c7d..34606b5 100644
 +      // Where the software player keeps what it has read: auto, memory or disk.
 +      softwareCache: settings.player.softwareCache.read(),
 +    }),
-     ...(android
-       ? {
-           frameRate: video.frameRate.read(),
-diff --git a/packages/web/src/lib/jellyfin/client.ts b/packages/web/src/lib/jellyfin/client.ts
-index 03c7dde..030e75e 100644
---- a/packages/web/src/lib/jellyfin/client.ts
-+++ b/packages/web/src/lib/jellyfin/client.ts
-@@ -28,6 +28,7 @@ function clientName(): string {
-     if (host === 'tizen') return 'AIOStreams Tizen';
-     return 'AIOStreams Web';
-   }
-+  if (shell.platform === 'ios') return 'AIOStreams iOS';
-   if (shell.platform !== 'android') return 'AIOStreams Desktop';
-   return shell.tv ? 'AIOStreams Android TV' : 'AIOStreams Android';
- }
+     frameRate: video.frameRate.read(),
+     tunneling: video.tunneling.read(),
+     gpuSubtitles: video.gpuSubtitles.read(),
 diff --git a/packages/web/src/lib/party/playback.ts b/packages/web/src/lib/party/playback.ts
 index a44eb51..6cfe8d1 100644
 --- a/packages/web/src/lib/party/playback.ts
@@ -2598,7 +2553,7 @@ index 9771af2..f25ed5d 100644
      const levels = currentHost().levels;
      if (full) levels?.set('brightness', held);
 diff --git a/packages/web/src/lib/playback/controller.ts b/packages/web/src/lib/playback/controller.ts
-index 88821a9..cb75584 100644
+index 3424698..a0ac1ce 100644
 --- a/packages/web/src/lib/playback/controller.ts
 +++ b/packages/web/src/lib/playback/controller.ts
 @@ -7,7 +7,7 @@ import type { SubtitleStyle, VideoFit } from '@/lib/settings';
@@ -2626,7 +2581,7 @@ index 88821a9..cb75584 100644
 +  rotation?: 'landscape' | 'free';
  }
  
- /** What some players add to what a browser's video can do. */
+ /**
 diff --git a/packages/web/src/lib/playback/engine.ts b/packages/web/src/lib/playback/engine.ts
 index 29010aa..b886cea 100644
 --- a/packages/web/src/lib/playback/engine.ts
@@ -2649,25 +2604,11 @@ index 29010aa..b886cea 100644
    /** Stretches the page skips, which a player fetching ahead can leave out, or offers to, which it can fetch past early. */
    skipAhead?(skips: PlannedSkip[]): void;
    setStyle?(style: EngineStyle): void;
-diff --git a/packages/web/src/lib/playback/external-return.ts b/packages/web/src/lib/playback/external-return.ts
-index 87b072f..7914712 100644
---- a/packages/web/src/lib/playback/external-return.ts
-+++ b/packages/web/src/lib/playback/external-return.ts
-@@ -20,7 +20,8 @@ export function externalReturnUrl(
-   template: string
- ): string | undefined {
-   const host = currentHost().name;
--  const app = host === 'desktop' || host === 'android-app';
-+  // The iOS app too (AIOStreams for iOS): it opens `aiostreams://` links and hands them to the page.
-+  const app = host === 'desktop' || host === 'android-app' || host === 'ios-app';
-   if (!app && host !== 'browser') return undefined;
-   // A player an intent link opens answers only the Android app that opened it.
-   if (!app && template.startsWith('intent:')) return undefined;
 diff --git a/packages/web/src/lib/playback/player-choice.ts b/packages/web/src/lib/playback/player-choice.ts
-index 686c574..59de9bc 100644
+index 778fda8..12c9810 100644
 --- a/packages/web/src/lib/playback/player-choice.ts
 +++ b/packages/web/src/lib/playback/player-choice.ts
-@@ -68,8 +68,10 @@ export const LINK_PLAYERS: readonly {
+@@ -67,8 +67,10 @@ export const LINK_PLAYERS: readonly {
      id: 'infuse',
      // eslint-disable-next-line lingui/no-unlocalized-strings -- an app's name
      name: 'Infuse',
@@ -2679,7 +2620,7 @@ index 686c574..59de9bc 100644
      platforms: ['ios', 'macos'],
    },
    {
-@@ -80,6 +82,25 @@ export const LINK_PLAYERS: readonly {
+@@ -79,6 +81,25 @@ export const LINK_PLAYERS: readonly {
        'outplayer://x-callback-url/play?url={encodedUrl}&position={position}&subtitle={subtitles}&x-cancel={returnUrl}&x-success={returnUrl}',
      platforms: ['ios'],
    },
@@ -2756,7 +2697,7 @@ index 7327aaa..27aa262 100644
        addresses.push(address);
        kept = new Map(kept).set(ms, { ...thumbnail, src: address.src });
 diff --git a/packages/web/src/lib/playback/use-player.ts b/packages/web/src/lib/playback/use-player.ts
-index 1cc1a4c..6a5b018 100644
+index a348cbb..a7ab8f9 100644
 --- a/packages/web/src/lib/playback/use-player.ts
 +++ b/packages/web/src/lib/playback/use-player.ts
 @@ -510,11 +510,13 @@ export function usePlayer(
@@ -2792,10 +2733,10 @@ index 1cc1a4c..6a5b018 100644
    };
  }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15db..e871420 100644
+index 2766cd2..30df54c 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -276,6 +276,14 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
+@@ -280,6 +280,14 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
  export const CACHE_SIZES = ['auto', '128', '256', '512', '1000'] as const;
  export type CacheSize = (typeof CACHE_SIZES)[number];
  
@@ -2807,10 +2748,10 @@ index c5c15db..e871420 100644
 +export const LIVE_REWIND_MINUTES = [0, 15, 30, 60, 120] as const;
 +export type LiveRewindMinutes = (typeof LIVE_REWIND_MINUTES)[number];
 +
- export const onPhone = () =>
-   appBridge()?.platform === 'android' && !appBridge()?.tv;
- 
-@@ -446,6 +454,8 @@ const discord = record(DISCORD_EVENTS, (event) =>
+ export const P2P_UPLOADS = [
+   0, 250_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000, -1,
+ ] as const;
+@@ -445,6 +453,8 @@ const discord = record(DISCORD_EVENTS, (event) =>
   */
  export const settings = {
    interface: {
@@ -2819,7 +2760,7 @@ index c5c15db..e871420 100644
      /** A catalog's locale, or `auto` for the system's language. */
      language: synced<string>(
        'language',
-@@ -703,6 +713,22 @@ export const settings = {
+@@ -707,6 +717,22 @@ export const settings = {
      shortcuts: deviceLists('aiostreams-web-controls-shortcuts', [
        'aiostreams-web-shortcuts',
      ]),
@@ -2842,7 +2783,7 @@ index c5c15db..e871420 100644
      thumbnails: device<boolean>('aiostreams-web-controls-thumbnails', true),
      timeLeft: device<boolean>('aiostreams-web-controls-time-left', false),
      clock: device<boolean>('aiostreams-web-controls-clock', true),
-@@ -724,6 +750,11 @@ export const settings = {
+@@ -728,6 +754,11 @@ export const settings = {
        'auto',
        CACHE_SIZES
      ),
@@ -2854,7 +2795,7 @@ index c5c15db..e871420 100644
      quality: device<number>('aiostreams-web-player-quality', 0, QUALITIES),
      back: device<PlayerBack>(
        'aiostreams-web-player-back',
-@@ -823,6 +854,26 @@ export const settings = {
+@@ -827,6 +858,26 @@ export const settings = {
        false
      ),
      hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
@@ -2881,7 +2822,7 @@ index c5c15db..e871420 100644
    },
    audio: {
      channels: device<AudioChannels>(
-@@ -864,6 +915,10 @@ export const settings = {
+@@ -871,6 +922,10 @@ export const settings = {
        undefined,
        ['aiostreams-app-night-mode']
      ),
@@ -2892,7 +2833,7 @@ index c5c15db..e871420 100644
      /** Positive plays the sound later than the picture. */
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
-@@ -900,6 +955,8 @@ export const settings = {
+@@ -907,6 +962,8 @@ export const settings = {
          ['aiostreams-desktop-update-channel']
        )
      ),
@@ -2902,10 +2843,10 @@ index c5c15db..e871420 100644
        'aiostreams-android-pip',
      ]),
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index 094299f..a6507b5 100644
+index edeb79e..a0e8955 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6507,3 +6507,91 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6561,3 +6561,91 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2998,10 +2939,10 @@ index 094299f..a6507b5 100644
 +msgid "Disk"
 +msgstr "القرص"
 diff --git a/packages/web/src/locales/ca.po b/packages/web/src/locales/ca.po
-index db69750..eda2ee1 100644
+index 6a7db76..dabfefb 100644
 --- a/packages/web/src/locales/ca.po
 +++ b/packages/web/src/locales/ca.po
-@@ -6412,3 +6412,19 @@ msgstr "El teu historial de visualitzacions i totals."
+@@ -6466,3 +6466,19 @@ msgstr "El teu historial de visualitzacions i totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo de Youtube"
@@ -3022,10 +2963,10 @@ index db69750..eda2ee1 100644
 +msgid "Disk"
 +msgstr "Disc"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 82a98b9..ad3600d 100644
+index 6903794..9ac5b78 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6490,3 +6490,91 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6544,3 +6544,91 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3118,10 +3059,10 @@ index 82a98b9..ad3600d 100644
 +msgid "Disk"
 +msgstr "Datenträger"
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index f1e1b4d..d1156c6 100644
+index 929d579..492cca4 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6417,3 +6417,91 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6471,3 +6471,91 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -3214,10 +3155,10 @@ index f1e1b4d..d1156c6 100644
 +msgid "Disk"
 +msgstr "Δίσκος"
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 99f411f..5433fff 100644
+index 7766f09..af270e6 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6648,3 +6648,91 @@ msgstr "Your watch history and totals."
+@@ -6716,3 +6716,91 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -3310,10 +3251,10 @@ index 99f411f..5433fff 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/en.po b/packages/web/src/locales/en.po
-index e797dd7..62648cd 100644
+index 0141e68..ccd913d 100644
 --- a/packages/web/src/locales/en.po
 +++ b/packages/web/src/locales/en.po
-@@ -6480,3 +6480,19 @@ msgstr "Your watch history and totals."
+@@ -6534,3 +6534,19 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3334,10 +3275,10 @@ index e797dd7..62648cd 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index ad0d3ae..5b42c80 100644
+index 3a58e18..caaf4ff 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6511,3 +6511,91 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6565,3 +6565,91 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3430,10 +3371,10 @@ index ad0d3ae..5b42c80 100644
 +msgid "Disk"
 +msgstr "Disco"
 diff --git a/packages/web/src/locales/fi.po b/packages/web/src/locales/fi.po
-index c85e7ef..4b92d17 100644
+index 60bf403..59a27d5 100644
 --- a/packages/web/src/locales/fi.po
 +++ b/packages/web/src/locales/fi.po
-@@ -6412,3 +6412,19 @@ msgstr ""
+@@ -6465,3 +6465,19 @@ msgstr ""
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3454,10 +3395,10 @@ index c85e7ef..4b92d17 100644
 +msgid "Disk"
 +msgstr "Levy"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index 669cd7e..7fa5413 100644
+index c7ea34e..e964b7b 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6563,3 +6563,91 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6617,3 +6617,91 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3550,10 +3491,10 @@ index 669cd7e..7fa5413 100644
 +msgid "Disk"
 +msgstr "Disque"
 diff --git a/packages/web/src/locales/he.po b/packages/web/src/locales/he.po
-index 6c1cfe6..bb54f2c 100644
+index 8791a21..07b84ec 100644
 --- a/packages/web/src/locales/he.po
 +++ b/packages/web/src/locales/he.po
-@@ -6412,3 +6412,19 @@ msgstr "היסטוריית הצפייה והסיכומים שלך."
+@@ -6465,3 +6465,19 @@ msgstr "היסטוריית הצפייה והסיכומים שלך."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "סרטון YouTube"
@@ -3574,10 +3515,10 @@ index 6c1cfe6..bb54f2c 100644
 +msgid "Disk"
 +msgstr "דיסק"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 1ee6be3..262f5df 100644
+index 7c42d94..093c794 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6530,3 +6530,91 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6584,3 +6584,91 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3670,10 +3611,10 @@ index 1ee6be3..262f5df 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 6832d7d..9fb0e9a 100644
+index 429e63d..53cd531 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6412,3 +6412,91 @@ msgstr "Cronologia di visione e totali."
+@@ -6465,3 +6465,91 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3766,10 +3707,10 @@ index 6832d7d..9fb0e9a 100644
 +msgid "Disk"
 +msgstr "Disco"
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 6d5004e..38773cd 100644
+index 92ba8c3..b503fd7 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6412,3 +6412,91 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6465,3 +6465,91 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3862,10 +3803,10 @@ index 6d5004e..38773cd 100644
 +msgid "Disk"
 +msgstr "Cakera"
 diff --git a/packages/web/src/locales/nb.po b/packages/web/src/locales/nb.po
-index c040c3a..fd097a5 100644
+index d3526d5..bc1c24b 100644
 --- a/packages/web/src/locales/nb.po
 +++ b/packages/web/src/locales/nb.po
-@@ -6481,3 +6481,19 @@ msgstr "Seerhistorikken og totalene dine."
+@@ -6535,3 +6535,19 @@ msgstr "Seerhistorikken og totalene dine."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3886,10 +3827,10 @@ index c040c3a..fd097a5 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/nl.po b/packages/web/src/locales/nl.po
-index 6ac3953..ecee3c8 100644
+index 429f7cd..e1af451 100644
 --- a/packages/web/src/locales/nl.po
 +++ b/packages/web/src/locales/nl.po
-@@ -6419,3 +6419,19 @@ msgstr ""
+@@ -6472,3 +6472,19 @@ msgstr ""
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3910,10 +3851,10 @@ index 6ac3953..ecee3c8 100644
 +msgid "Disk"
 +msgstr "Schijf"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 7aa5658..99a8f07 100644
+index 6168c2d..3a019e2 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6417,3 +6417,91 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6471,3 +6471,91 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -4006,10 +3947,10 @@ index 7aa5658..99a8f07 100644
 +msgid "Disk"
 +msgstr "Dysk"
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index c610f06..4d0697c 100644
+index 1749c94..6d95a2e 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6412,3 +6412,91 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6465,3 +6465,91 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -4102,10 +4043,10 @@ index c610f06..4d0697c 100644
 +msgid "Disk"
 +msgstr "Disco"
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 5379dda..60b75ce 100644
+index 0555b3c..247611c 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6549,3 +6549,91 @@ msgstr "O seu histórico e totais."
+@@ -6603,3 +6603,91 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4198,10 +4139,10 @@ index 5379dda..60b75ce 100644
 +msgid "Disk"
 +msgstr "Disco"
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index bf57362..2f62fdd 100644
+index ae52c24..8a8bb64 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6507,3 +6507,91 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6561,3 +6561,91 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4294,10 +4235,10 @@ index bf57362..2f62fdd 100644
 +msgid "Disk"
 +msgstr "Disc"
 diff --git a/packages/web/src/locales/ru.po b/packages/web/src/locales/ru.po
-index 5b6507a..1888b9c 100644
+index ce4e2c7..e3bc265 100644
 --- a/packages/web/src/locales/ru.po
 +++ b/packages/web/src/locales/ru.po
-@@ -6417,3 +6417,19 @@ msgstr ""
+@@ -6470,3 +6470,19 @@ msgstr ""
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4318,10 +4259,10 @@ index 5b6507a..1888b9c 100644
 +msgid "Disk"
 +msgstr "Диск"
 diff --git a/packages/web/src/locales/sl.po b/packages/web/src/locales/sl.po
-index ce76866..64a1a38 100644
+index a0d3f82..ad83f0e 100644
 --- a/packages/web/src/locales/sl.po
 +++ b/packages/web/src/locales/sl.po
-@@ -6411,3 +6411,19 @@ msgstr ""
+@@ -6464,3 +6464,19 @@ msgstr ""
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4342,10 +4283,10 @@ index ce76866..64a1a38 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/sv.po b/packages/web/src/locales/sv.po
-index 08d2af9..71c9d7d 100644
+index fa2db95..5411876 100644
 --- a/packages/web/src/locales/sv.po
 +++ b/packages/web/src/locales/sv.po
-@@ -6412,3 +6412,19 @@ msgstr "Din visningshistorik och statistik."
+@@ -6465,3 +6465,19 @@ msgstr "Din visningshistorik och statistik."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube-video"
@@ -4366,10 +4307,10 @@ index 08d2af9..71c9d7d 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index b8b8694..a9930cd 100644
+index a2c432e..0bd8705 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6559,3 +6559,91 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6613,3 +6613,91 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4462,10 +4403,10 @@ index b8b8694..a9930cd 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/vi.po b/packages/web/src/locales/vi.po
-index 5aaf565..272be0e 100644
+index 59c31b3..0d2ae19 100644
 --- a/packages/web/src/locales/vi.po
 +++ b/packages/web/src/locales/vi.po
-@@ -6446,3 +6446,19 @@ msgstr ""
+@@ -6499,3 +6499,19 @@ msgstr ""
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4486,10 +4427,10 @@ index 5aaf565..272be0e 100644
 +msgid "Disk"
 +msgstr "Ổ đĩa"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index f881ae2..9c49461 100644
+index 3348bf9..659bf6a 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6568,3 +6568,91 @@ msgstr "你的观看历史和统计数据。"
+@@ -6622,3 +6622,91 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4582,10 +4523,10 @@ index f881ae2..9c49461 100644
 +msgid "Disk"
 +msgstr "磁盘"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 44d50a3..b84668d 100644
+index 6786a1a..a947913 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -509,6 +509,140 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -506,6 +506,140 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }

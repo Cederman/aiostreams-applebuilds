@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index f1f68c3..3080683 100644
+index 3642bff..d98158a 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
-@@ -22,8 +22,10 @@ import {
+@@ -21,8 +21,10 @@ import {
    AUDIO_DELAY_LIMIT_MS,
    AUDIO_DELAY_STEP_MS,
    DIALOGUE_BOOSTS,
@@ -13,7 +13,7 @@ index f1f68c3..3080683 100644
    type Passthrough,
    type PassthroughFormat,
  } from '@/lib/settings';
-@@ -135,6 +137,10 @@ function OutputCard() {
+@@ -130,6 +132,10 @@ function OutputCard() {
    const [passthrough, setPassthrough] = useSetting(settings.audio.passthrough);
    const [formats, setFormats] = useSetting(settings.audio.passthroughFormats);
    const [ac3Encode, setAc3Encode] = useSetting(settings.audio.ac3Encode);
@@ -23,8 +23,8 @@ index f1f68c3..3080683 100644
 +  );
    const info = useShellInfo();
    const layer = useSettingsLayer();
-   // An Apple TV copies Dolby Digital (Plus) and decodes the rest, whatever is asked.
-@@ -201,10 +207,48 @@ function OutputCard() {
+   const passes = options.includes('passthrough');
+@@ -199,10 +205,48 @@ function OutputCard() {
            onValueChange={setAc3Encode}
          />
        )}
@@ -74,25 +74,18 @@ index f1f68c3..3080683 100644
    const [audioDevice, setAudioDevice] = useSetting(settings.audio.device);
    const devices = useAudioDevices();
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index e961c7d..c6e3962 100644
+index 2c6f455..b81f870 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
-@@ -34,7 +34,13 @@ import {
- } from '@/lib/playback/engine';
- import { audioCodes } from '@/lib/playback/track-picks';
- import { currentHost, type Host } from '..';
--import { appBridge, ask, type AppTrack, type ShellMessage } from './bridge';
-+import {
-+  appBridge,
+@@ -37,6 +37,7 @@ import { currentHost, type Host } from '..';
+ import {
+   appBridge,
+   appPlayer,
 +  appleTv,
-+  ask,
-+  type AppTrack,
-+  type ShellMessage,
-+} from './bridge';
- import { exoStats } from './exo-stats';
- import { passthroughFormats } from './sound';
- 
-@@ -570,6 +576,10 @@ export function playerSettings() {
+   ask,
+   type AppTrack,
+   type ShellMessage,
+@@ -563,6 +564,10 @@ export function playerSettings() {
      ac3Encode: audio.ac3Encode.read(),
      cacheMb: Number(settings.player.cacheSize.read()) || 0,
      upscaling: upscalingOn(),
@@ -100,14 +93,14 @@ index e961c7d..c6e3962 100644
 +      objectAudio: audio.objectAudio.read(),
 +      objectAudioLayout: audio.objectAudioLayout.read(),
 +    }),
-     ...(android
-       ? {
-           frameRate: video.frameRate.read(),
+     frameRate: video.frameRate.read(),
+     tunneling: video.tunneling.read(),
+     gpuSubtitles: video.gpuSubtitles.read(),
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index c5c15db..16f58a0 100644
+index 2766cd2..4b376a3 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
-@@ -247,6 +247,10 @@ const isPercent = (value: number) => value >= 0 && value <= 100;
+@@ -251,6 +251,10 @@ const isPercent = (value: number) => value >= 0 && value <= 100;
  export const AUDIO_CHANNELS = ['auto', 'stereo', '5.1', '7.1'] as const;
  export type AudioChannels = (typeof AUDIO_CHANNELS)[number];
  
@@ -118,7 +111,7 @@ index c5c15db..16f58a0 100644
  /** What plays versions inside the Android app. */
  /** `auto` is the browser's own player in a browser. */
  export const PLAYER_ENGINES = [
-@@ -877,6 +881,14 @@ export const settings = {
+@@ -884,6 +888,14 @@ export const settings = {
        undefined,
        ['aiostreams-app-ac3-encode']
      ),
