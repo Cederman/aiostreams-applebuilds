@@ -6,8 +6,14 @@ import PackageDescription
  * AetherEngine, for the app to link, pinned to one commit: the engine ships
  * its FFmpeg build with it, and the app is tested against one.
  *
- * The commit is the app's fork's `main` (mickey2266/AetherEngine, c5724a71): upstream's 7.85.0 prep (e8c8a134,
- * untagged) merged into the fork's commits. Since the last pin it adds software 7.1's side and rear surround kept
+ * The commit is the app's fork's `main` (mickey2266/AetherEngine, b9f45e43): upstream's main after 7.85.0
+ * (d2696427, unreleased) merged into the fork's commits. Since the last pin it adds TrueHD passthrough bursts kept
+ * back to back, which ends the soundbar's dropouts at the same spots of a film (#1371, AE#1302), DTS-HD over
+ * eight channels falling back to stereo DTS-HD when the session refuses eight, eight channels held on a route
+ * that falls back to stereo (#1374), raw live MPEG-TS that arrives in bursts joined deep enough not to stall,
+ * the audio session let go when the host drops the engine right after stopping, and the fork's capture decode
+ * and side reader kept off the cooperative pool (#1359, #1360). Before it, the fork's `main` (c5724a71) was
+ * upstream's 7.85.0 prep (e8c8a134, untagged) merged into the fork's commits. That adds software 7.1's side and rear surround kept
  * in order (#1309), an item that dies before its first frame revived at the session's position (AE#1338), a seek
  * after the end leaving .ended (AE#1353), SDR frames on the software route in the colour space of their tags, and
  * line-art upscaling modes and frame capture (AE#1317, AE#1318), which the app doesn't use. Before it, the fork's
@@ -74,7 +80,7 @@ let package = Package(
         .library(name: "AetherHost", targets: ["AetherHost"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "c5724a71ccda9d3cf284cb1c785fcc9537f6e8b0",
+        .package(url: "https://github.com/mickey2266/AetherEngine", revision: "b9f45e434808656b2b7361f4d4b1a71da30c77f1",
                  traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves"]),
     ],
     targets: [
