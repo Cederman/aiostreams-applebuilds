@@ -532,14 +532,14 @@ again.
   or Off, which leaves the Top Shelf image. The page sends the choice with the list (`shelf` on `watch-next`, and
   each title's `poster`, `patches/web/0104-tvos-top-shelf-setting.patch`).
 - **Carousel** shows the same titles full screen, as the TV app shows its own (`TVTopShelfCarouselContent`,
-  `.actions` style), in the list's order. The app draws each title's picture itself, as NuvioTVOS does
+  `.details` style, which lays no button over the picture), in the list's order. The app draws each title's picture itself, as NuvioTVOS does
   (`App/Support/TopShelfCarousel.swift`): the movie's or show's backdrop without its title, darkened toward the
   left, with the title's logo at the same place on every one (120 points from the left, centred a quarter of
   the way down), or its name in large type without a logo; never an episode's still. It draws them at 3840 by
   2160 into a `Carousel` folder in each App Group container, named after what they're drawn from, and the
   extension shows them; until a picture is drawn, the landscape poster stands in. Focused in the shelf, the
-  title shows the row it's from and the episode (`Continue watching · S1 E3`), its overview and running time,
-  and one button, Play, which plays it from where it stopped. The page sends each title's `backdrop`, `logo`
+  title shows the row it's from and the episode (`Continue watching · S1 E3`), its overview and running time.
+  The page sends each title's `backdrop`, `logo`
   and landscape poster `art`, and its overview as `description` (`patches/web/0179-tvos-top-shelf-carousel.patch`).
 - Selecting a title opens its page in the app (`aiostreams://item/…`); Play plays it, from where it
   stopped (`aiostreams://play/…`).
