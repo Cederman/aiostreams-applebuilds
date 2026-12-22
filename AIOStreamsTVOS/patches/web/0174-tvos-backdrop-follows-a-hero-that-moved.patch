@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index 2d8e5d4..543a6af 100644
+index 2d8e5d4..59ab17f 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -754,6 +754,23 @@ function lookOf(
@@ -43,7 +43,7 @@ index 2d8e5d4..543a6af 100644
        send({
          src: next,
          frame: scaled(at.box, scale),
-@@ -1072,6 +1092,25 @@ export function useAppBackdrop(
+@@ -1072,6 +1092,35 @@ export function useAppBackdrop(
      };
      const observer = new ResizeObserver(later);
      if (art.current) observer.observe(art.current);
@@ -66,14 +66,25 @@ index 2d8e5d4..543a6af 100644
 +    const grows = new ResizeObserver(checkMoved);
 +    grows.observe(document.documentElement);
 +    document.addEventListener('load', checkMoved, true);
++    // The splash's end holds the page's root fixed and scaled for 0.7 s
++    // (`data-arriving`), the document without its height or scroll, and a
++    // first launch holds the splash until the pictures load, so the art is
++    // measured in it: measured again as it ends (AIOStreamsTVOS).
++    const root = document.getElementById('root');
++    const arrived = new MutationObserver(() => {
++      if (!root?.hasAttribute('data-arriving')) later();
++    });
++    if (root)
++      arrived.observe(root, { attributeFilter: ['data-arriving'] });
      // The artwork background coming or going changes how the art's edges fade.
      const washes = new MutationObserver((records) => {
        if (
-@@ -1118,6 +1157,9 @@ export function useAppBackdrop(
+@@ -1118,6 +1167,10 @@ export function useAppBackdrop(
        cancelAnimationFrame(firstFrame);
        cancelAnimationFrame(frame);
        observer.disconnect();
 +      grows.disconnect();
++      arrived.disconnect();
 +      document.removeEventListener('load', checkMoved, true);
 +      cancelAnimationFrame(moveCheck);
        washes.disconnect();
