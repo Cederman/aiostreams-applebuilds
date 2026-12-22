@@ -769,7 +769,10 @@ Back behaviour and the bundled-player path. It also means:
     player always shows. The app's section in Settings, **tvOS app**, has **Update notices**, as the iOS
     app's does, and **App log**: Open shows the
     app menu's full log as a QR code for a phone (`patches/web/0171-tvos-app-tab-opens-the-log.patch`),
-    and Send report, where the server takes reports, sends the same log.
+    and Send report, where the server takes reports, sends the same log. A report stays on the user's
+    server: the app has no "Also send to the developer" switch and never sends one on, as upstream's
+    developer doesn't make this app (`patches/web/0173-tvos-reports-never-forwarded.patch`). The iOS app
+    does the same (`web/ios-host.patch`).
   - **TV layout**: always on (`patches/web/0170-tvos-always-laid-out-for-a-tv.patch`).
   - **Match the video's frame rate**: tvOS's own Match Content decides.
   - **Tunneled playback**.
