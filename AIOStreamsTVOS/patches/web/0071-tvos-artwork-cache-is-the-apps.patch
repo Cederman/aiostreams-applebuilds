@@ -22,7 +22,7 @@ index 7c687f6..288d0ce 100644
  
  /**
 diff --git a/packages/web/src/lib/cache/index.ts b/packages/web/src/lib/cache/index.ts
-index 1f112a1..7f1afa6 100644
+index 1f112a1..4da6f3e 100644
 --- a/packages/web/src/lib/cache/index.ts
 +++ b/packages/web/src/lib/cache/index.ts
 @@ -9,6 +9,7 @@ import { isReachable } from '@/lib/jellyfin/connection';
@@ -72,7 +72,7 @@ index 1f112a1..7f1afa6 100644
    return (
      settings.cache.enabled.read() && settings.cache.categories[category].read()
    );
-@@ -76,12 +97,18 @@ export function pruneCache(): Promise<void> {
+@@ -76,12 +97,20 @@ export function pruneCache(): Promise<void> {
        counted = total;
        savedSince -= before;
        for (const id of removed) savedArtwork?.delete(id);
@@ -81,8 +81,10 @@ index 1f112a1..7f1afa6 100644
      .catch(() => undefined);
  }
  
-+// The app's room is Space to use less what this page saves, counted from the start.
-+if (appArtwork()) void pruneCache();
++// The app's room is Space to use less what this page saves, counted from the start. Once the page's
++// modules have all loaded: the cache size's default asks the host whether it's a TV, and the hosts
++// aren't made yet while this module loads, so asking then threw and the page never started.
++if (appArtwork()) setTimeout(() => void pruneCache());
 +
  export function schedulePrune(bytes: number): void {
    savedSince += bytes;
@@ -91,7 +93,7 @@ index 1f112a1..7f1afa6 100644
    if (counted !== null && counted + savedSince <= maxBytes()) return;
    clearTimeout(pruneTimer);
    pruneTimer = setTimeout(() => void pruneCache(), 10_000);
-@@ -232,13 +259,26 @@ export function forgetUser(base: string, userId: string | undefined): void {
+@@ -232,13 +261,26 @@ export function forgetUser(base: string, userId: string | undefined): void {
  export async function clearCategory(category: CacheCategory): Promise<void> {
    if (category === 'account') forgetSavedUsers();
    if (category === 'artwork') savedArtwork = new Set();
