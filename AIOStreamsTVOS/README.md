@@ -761,9 +761,10 @@ Back behaviour and the bundled-player path. It also means:
   shows the player settings by. Those that do nothing here aren't declared, and don't show:
   - The Android app's updates (none here), **Play in the background** (leaving the app pauses the
     video), the mpv.conf editor and its shader files, and **Picture-in-picture**, whose button the
-    player always shows. The app's section in Settings, **tvOS app**, has only its troubleshooting
-    (the page's diagnostics, which the app answers); the app menu (hold Play/Pause) has the app's
-    own.
+    player always shows. The app's section in Settings, **tvOS app**, has **Update notices**, as the iOS
+    app's does, and **App log**: Open shows the
+    app menu's full log as a QR code for a phone (`patches/web/0171-tvos-app-tab-opens-the-log.patch`),
+    and Send report, where the server takes reports, sends the same log.
   - **TV layout**: always on (`patches/web/0170-tvos-always-laid-out-for-a-tv.patch`).
   - **Match the video's frame rate**: tvOS's own Match Content decides.
   - **Tunneled playback**.

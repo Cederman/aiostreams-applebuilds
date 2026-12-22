@@ -415,24 +415,6 @@ enum AppAnswers {
         return lines
     }
 
-    static func diagnostics(player: AetherPlayer?, window: UIWindow?, web: String?, server: String?) -> Message {
-        var lines = [
-            "AIOStreams for Apple TV \(Identity.version)",
-            "tvOS \(UIDevice.current.systemVersion), \(UIDevice.current.model)",
-        ]
-        lines += videoLines(player: player, window: window)
-        lines.append("")
-        lines += MemoryLog.report
-        lines.append("")
-        lines += TopShelf.report
-        lines.append("")
-        lines += [
-            "Web app: \(web ?? "unknown")",
-            "Server: \(server ?? "none")",
-        ]
-        return ["type": "diagnostics", "text": lines.joined(separator: "\n")]
-    }
-
     /// What the app ships besides the page, for the page's Licences list. FFmpegBuild bundles dav1d, zimg
     /// and libzvbi (its README's licence table; libzvbi's GPL files are left out of that build), the
     /// engine's `TrueHDObjectAudio` trait links LibTrueHD with truehdd's crates (Apache-2.0), and

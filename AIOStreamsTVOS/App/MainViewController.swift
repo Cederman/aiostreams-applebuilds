@@ -447,9 +447,12 @@ final class MainViewController: UIViewController, RemoteReceiver {
 
     // MARK: The app's own screens
 
-    /// With how the video and its sound play, to see why HDR or Atmos doesn't reach the TV.
-    private func showAppMenu() {
-        guard presentedViewController == nil else { return }
+    /**
+     * The app menu's report: the app's state and its logs (the page's errors, the art it draws, the
+     * video and its sound, the engine's and the player's logs, memory, Top Shelf). The menu shows it,
+     * Open the log on a phone serves it, and the page's diagnostics send it with a problem report.
+     */
+    private func appReport() -> String {
         // In steps: as one expression, the compiler gives up type-checking it.
         var lines: [String] = [
             "App commit: \(WebApp.appCommit)",
@@ -474,9 +477,15 @@ final class MainViewController: UIViewController, RemoteReceiver {
         lines += MemoryLog.report
         lines.append("")
         lines += TopShelf.report
+        return lines.joined(separator: "\n")
+    }
+
+    /// With how the video and its sound play, to see why HDR or Atmos doesn't reach the TV.
+    private func showAppMenu() {
+        guard presentedViewController == nil else { return }
+        let report = appReport()
         let held = AetherPlayer.heldSourceConnection
         let priming = AudioOutput.primerEnabled
-        let report = lines.joined(separator: "\n")
         let menu = AppMenu(title: "AIOStreams", text: report, actions: [
             AppMenu.Action(title: "Open the log on a phone…", destructive: false) { [weak self] in
                 self?.shareLog(report)
@@ -514,12 +523,16 @@ final class MainViewController: UIViewController, RemoteReceiver {
         present(menu, animated: true)
     }
 
+    /// The first line of a shared or sent report: the app, the system and when.
+    private func reportHeader() -> String {
+        let when = DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .medium)
+        return "AIOStreams for Apple TV \(Identity.version), tvOS \(UIDevice.current.systemVersion), \(when)"
+    }
+
     /// The app menu's `report` as a text file a phone on the same network opens (`LogShareScreen`).
     private func shareLog(_ report: String) {
         guard presentedViewController == nil else { return }
-        let when = DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .medium)
-        let header = "AIOStreams for Apple TV \(Identity.version), tvOS \(UIDevice.current.systemVersion), \(when)"
-        let screen = LogShareScreen(text: header + "\n\n" + report + "\n")
+        let screen = LogShareScreen(text: reportHeader() + "\n\n" + report + "\n")
         screen.closed = { [weak self] in self?.web?.focusPage() }
         present(screen, animated: true)
     }
@@ -840,10 +853,17 @@ final class MainViewController: UIViewController, RemoteReceiver {
         case "mpv-config", "mpv-config-save":
             sendToPage(["type": "mpv-config", "text": MPVConfig.text])
         case "diagnostics":
-            sendToPage(AppAnswers.diagnostics(
-                player: engine, window: view.window,
-                web: message.text("web"), server: message.text("server")
-            ))
+            // The app menu's whole report, addresses cut short as Open the log on a phone serves it,
+            // for Settings > tvOS app > Send report (patches/web/0171).
+            let lines = [
+                reportHeader(), "", LogExport.redacted(appReport()), "",
+                "Web app: \(message.text("web") ?? "unknown")",
+                "Server: \(message.text("server") ?? "none")",
+            ]
+            sendToPage(["type": "diagnostics", "text": lines.joined(separator: "\n")])
+        case "tvos-open-log":
+            // Settings > tvOS app > App log's Open, as the app menu's Open the log on a phone (patches/web/0171).
+            shareLog(appReport())
         case "licenses":
             sendToPage(AppAnswers.licenses)
         case "crash-report":
