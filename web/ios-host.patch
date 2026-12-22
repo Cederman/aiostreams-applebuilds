@@ -465,6 +465,28 @@ index ecf634b..bfc9591 100644
      const state = party.state();
      const more = !!state && state.queue.length > state.playingIndex + 1;
      party.request(
+diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
+index 7d219ed..d17a5ac 100644
+--- a/packages/web/src/app/settings/about.tsx
++++ b/packages/web/src/app/settings/about.tsx
+@@ -16,6 +16,8 @@ import { SettingsCard, SettingsRow } from './_components/settings-card';
+ import { DOCS_URL } from './_components/common';
+ 
+ const REPO_URL = 'https://github.com/Viren070/AIOStreams';
++/** The iOS app's own repository, where it's made and its problems are reported. */
++const IOS_REPO_URL = 'https://github.com/wizaarddlabs/aiostreams-applebuilds';
+ 
+ /** The desktop app's stable release, whose notes link each download. */
+ const DESKTOP_DOWNLOAD_URL = `${REPO_URL}/releases/tag/desktop`;
+@@ -24,7 +26,7 @@ const links = () => [
+   {
+     name: t`Source code`,
+     help: t`Where the app is made, and where to report a problem.`,
+-    url: REPO_URL,
++    url: currentHost().name === 'ios-app' ? IOS_REPO_URL : REPO_URL,
+   },
+   {
+     name: t`Documentation`,
 diff --git a/packages/web/src/app/settings/apps.tsx b/packages/web/src/app/settings/apps.tsx
 index 3a3c8aa..71017bb 100644
 --- a/packages/web/src/app/settings/apps.tsx
