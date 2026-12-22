@@ -582,7 +582,7 @@ index 3642bff..5794844 100644
          <Slider
            label={t`Delay: ${delayLabel}`}
 diff --git a/packages/web/src/app/settings/interface.tsx b/packages/web/src/app/settings/interface.tsx
-index b5fd808..8ab7c15 100644
+index b5fd808..d1af25f 100644
 --- a/packages/web/src/app/settings/interface.tsx
 +++ b/packages/web/src/app/settings/interface.tsx
 @@ -1,6 +1,7 @@
@@ -609,7 +609,45 @@ index b5fd808..8ab7c15 100644
    const rail = tv
      ? tvNavigation === 'rail'
      : touch && touchNavigation === 'rail';
-@@ -196,6 +199,15 @@ function NavigationCard() {
+@@ -65,20 +68,23 @@ function NavigationCard() {
+     (tv ? tvNavigation : touch ? touchNavigation : desktopNavigation) === 'top';
+   return (
+     <SettingsCard name="navigation" title={t`Navigation`} holds="device">
+-      <Select
+-        label={t`TV layout`}
+-        help={t`Larger, for reading from across the room and moving around with a remote or controller. Automatic uses it on TVs and games consoles. The app reloads to change it.`}
+-        options={[
+-          { value: 'auto', label: t`Automatic` },
+-          { value: 'on', label: t`On` },
+-          { value: 'off', label: t`Off` },
+-        ]}
+-        value={layout}
+-        onValueChange={(value) => {
+-          setLayout(value as TvLayout);
+-          location.reload();
+-        }}
+-      />
++      {/* The iOS app is always laid out for touch (lib/device.ts). */}
++      {currentHost().name !== 'ios-app' && (
++        <Select
++          label={t`TV layout`}
++          help={t`Larger, for reading from across the room and moving around with a remote or controller. Automatic uses it on TVs and games consoles. The app reloads to change it.`}
++          options={[
++            { value: 'auto', label: t`Automatic` },
++            { value: 'on', label: t`On` },
++            { value: 'off', label: t`Off` },
++          ]}
++          value={layout}
++          onValueChange={(value) => {
++            setLayout(value as TvLayout);
++            location.reload();
++          }}
++        />
++      )}
+       <Select
+         label={t`Start on`}
+         help={t`The page the app opens on. A link still opens what it points to.`}
+@@ -196,6 +202,15 @@ function NavigationCard() {
            onValueChange={(value) => setTabNames(value as TabNames)}
          />
        )}
@@ -1972,6 +2010,25 @@ index 623fec5..42ee5b4 100644
    const db = await open();
    if (!db) return null;
    const tx = db.transaction([ENTRIES, BODIES]);
+diff --git a/packages/web/src/lib/device.ts b/packages/web/src/lib/device.ts
+index 5896f71..28abbd4 100644
+--- a/packages/web/src/lib/device.ts
++++ b/packages/web/src/lib/device.ts
+@@ -14,7 +14,13 @@ export function tvLayout(): boolean {
+   if (laidOut === undefined) {
+     const chosen = settings.interface.tvLayout.read();
+     const host = currentHost();
+-    laidOut = chosen === 'auto' ? !!(host.tv || host.console) : chosen === 'on';
++    // Never on iPhone and iPad, which the iOS app lays out for touch and offers no choice of it.
++    laidOut =
++      host.name === 'ios-app'
++        ? false
++        : chosen === 'auto'
++          ? !!(host.tv || host.console)
++          : chosen === 'on';
+   }
+   return laidOut;
+ }
 diff --git a/packages/web/src/lib/downloads/index.ts b/packages/web/src/lib/downloads/index.ts
 index 025e866..e2136c6 100644
 --- a/packages/web/src/lib/downloads/index.ts
@@ -2843,10 +2900,10 @@ index 2766cd2..30df54c 100644
        'aiostreams-android-pip',
      ]),
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index edeb79e..a0e8955 100644
+index edeb79e..1f6e4fb 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6561,3 +6561,91 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6561,3 +6561,99 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -2938,6 +2995,14 @@ index edeb79e..a0e8955 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "القرص"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "إشعارات التحديث"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "يخبرك عند فتح التطبيق إذا صدر إصدار أحدث منه."
 diff --git a/packages/web/src/locales/ca.po b/packages/web/src/locales/ca.po
 index 6a7db76..dabfefb 100644
 --- a/packages/web/src/locales/ca.po
@@ -2963,10 +3028,10 @@ index 6a7db76..dabfefb 100644
 +msgid "Disk"
 +msgstr "Disc"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 6903794..9ac5b78 100644
+index 6903794..7207f59 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6544,3 +6544,91 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6544,3 +6544,99 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3058,11 +3123,19 @@ index 6903794..9ac5b78 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Datenträger"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Update-Hinweise"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Zeigt beim Öffnen an, wenn eine neuere Version der App erschienen ist."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index 929d579..492cca4 100644
+index 929d579..2681fb9 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6471,3 +6471,91 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6471,3 +6471,99 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -3154,11 +3227,19 @@ index 929d579..492cca4 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Δίσκος"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Ειδοποιήσεις ενημερώσεων"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Σας ενημερώνει όταν ανοίγει αν κυκλοφόρησε νεότερη έκδοση της εφαρμογής."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 7766f09..af270e6 100644
+index 7766f09..b5ac099 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6716,3 +6716,91 @@ msgstr "Your watch history and totals."
+@@ -6716,3 +6716,99 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -3250,6 +3331,14 @@ index 7766f09..af270e6 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disk"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Update notices"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Tells you when a newer version of the app is out, as it opens."
 diff --git a/packages/web/src/locales/en.po b/packages/web/src/locales/en.po
 index 0141e68..ccd913d 100644
 --- a/packages/web/src/locales/en.po
@@ -3275,10 +3364,10 @@ index 0141e68..ccd913d 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index 3a58e18..caaf4ff 100644
+index 3a58e18..a7c1d1a 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6565,3 +6565,91 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6565,3 +6565,99 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3370,6 +3459,14 @@ index 3a58e18..caaf4ff 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disco"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Avisos de actualización"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Te avisa al abrirla cuando hay una versión más nueva de la app."
 diff --git a/packages/web/src/locales/fi.po b/packages/web/src/locales/fi.po
 index 60bf403..59a27d5 100644
 --- a/packages/web/src/locales/fi.po
@@ -3395,10 +3492,10 @@ index 60bf403..59a27d5 100644
 +msgid "Disk"
 +msgstr "Levy"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index c7ea34e..e964b7b 100644
+index c7ea34e..e1735ac 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6617,3 +6617,91 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6617,3 +6617,99 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3490,6 +3587,14 @@ index c7ea34e..e964b7b 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disque"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Avis de mise à jour"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Vous prévient à l'ouverture quand une version plus récente de l'app est sortie."
 diff --git a/packages/web/src/locales/he.po b/packages/web/src/locales/he.po
 index 8791a21..07b84ec 100644
 --- a/packages/web/src/locales/he.po
@@ -3515,10 +3620,10 @@ index 8791a21..07b84ec 100644
 +msgid "Disk"
 +msgstr "דיסק"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 7c42d94..093c794 100644
+index 7c42d94..4ff635c 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6584,3 +6584,91 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6584,3 +6584,99 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3610,11 +3715,19 @@ index 7c42d94..093c794 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disk"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Pemberitahuan pembaruan"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Memberi tahu saat dibuka jika versi aplikasi yang lebih baru sudah tersedia."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 429e63d..53cd531 100644
+index 429e63d..014e174 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6465,3 +6465,91 @@ msgstr "Cronologia di visione e totali."
+@@ -6465,3 +6465,99 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3706,11 +3819,19 @@ index 429e63d..53cd531 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disco"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Avvisi di aggiornamento"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Ti avvisa all'apertura quando è uscita una versione più recente dell'app."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 92ba8c3..b503fd7 100644
+index 92ba8c3..b816aab 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6465,3 +6465,91 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6465,3 +6465,99 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3802,6 +3923,14 @@ index 92ba8c3..b503fd7 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Cakera"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Notis kemas kini"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Memberitahu anda semasa dibuka jika versi aplikasi yang lebih baharu sudah keluar."
 diff --git a/packages/web/src/locales/nb.po b/packages/web/src/locales/nb.po
 index d3526d5..bc1c24b 100644
 --- a/packages/web/src/locales/nb.po
@@ -3851,10 +3980,10 @@ index 429f7cd..e1af451 100644
 +msgid "Disk"
 +msgstr "Schijf"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 6168c2d..3a019e2 100644
+index 6168c2d..87a87c3 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6471,3 +6471,91 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6471,3 +6471,99 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -3946,11 +4075,19 @@ index 6168c2d..3a019e2 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Dysk"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Powiadomienia o aktualizacjach"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Przy otwarciu informuje, że wyszła nowsza wersja aplikacji."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 1749c94..6d95a2e 100644
+index 1749c94..6acfe80 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6465,3 +6465,91 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6465,3 +6465,99 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -4042,11 +4179,19 @@ index 1749c94..6d95a2e 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disco"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Avisos de atualização"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Avisa ao abrir quando sair uma versão mais nova do app."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 0555b3c..247611c 100644
+index 0555b3c..474065e 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6603,3 +6603,91 @@ msgstr "O seu histórico e totais."
+@@ -6603,3 +6603,99 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4138,11 +4283,19 @@ index 0555b3c..247611c 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disco"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Avisos de atualização"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Avisa ao abrir quando sair uma versão mais recente da app."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index ae52c24..8a8bb64 100644
+index ae52c24..4b1e675 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6561,3 +6561,91 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6561,3 +6561,99 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4234,6 +4387,14 @@ index ae52c24..8a8bb64 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disc"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Notificări de actualizare"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Îți spune la deschidere când a apărut o versiune mai nouă a aplicației."
 diff --git a/packages/web/src/locales/ru.po b/packages/web/src/locales/ru.po
 index ce4e2c7..e3bc265 100644
 --- a/packages/web/src/locales/ru.po
@@ -4307,10 +4468,10 @@ index fa2db95..5411876 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index a2c432e..0bd8705 100644
+index a2c432e..beafbf1 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6613,3 +6613,91 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6613,3 +6613,99 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4402,6 +4563,14 @@ index a2c432e..0bd8705 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "Disk"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "Güncelleme bildirimleri"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "Açılırken uygulamanın daha yeni bir sürümü çıktıysa size bildirir."
 diff --git a/packages/web/src/locales/vi.po b/packages/web/src/locales/vi.po
 index 59c31b3..0d2ae19 100644
 --- a/packages/web/src/locales/vi.po
@@ -4427,10 +4596,10 @@ index 59c31b3..0d2ae19 100644
 +msgid "Disk"
 +msgstr "Ổ đĩa"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index 3348bf9..659bf6a 100644
+index 3348bf9..e2b2741 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6622,3 +6622,91 @@ msgstr "你的观看历史和统计数据。"
+@@ -6622,3 +6622,99 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4522,6 +4691,14 @@ index 3348bf9..659bf6a 100644
 +#: src/app/settings/player.tsx
 +msgid "Disk"
 +msgstr "磁盘"
++
++#: src/app/settings/apps.tsx
++msgid "Update notices"
++msgstr "更新提示"
++
++#: src/app/settings/apps.tsx
++msgid "Tells you when a newer version of the app is out, as it opens."
++msgstr "打开时告诉你应用是否有更新的版本。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 6786a1a..a947913 100644
 --- a/packages/web/src/styles.css
