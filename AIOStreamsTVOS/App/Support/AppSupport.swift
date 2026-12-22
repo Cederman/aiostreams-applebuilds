@@ -424,7 +424,7 @@ enum AppAnswers {
     static let licenses: Message = [
         "type": "licenses",
         "texts": [
-            "GNU Lesser General Public License, version 3, with AetherEngine's Apple Store exception: https://github.com/superuser404notfound/AetherEngine/blob/main/LICENSE",
+            "GNU Lesser General Public License, version 3, with AetherEngine's Apple Store exception: https://github.com/mickey2266/AetherEngine/blob/b9f45e434808656b2b7361f4d4b1a71da30c77f1/LICENSE",
             "GNU Lesser General Public License, version 2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html",
             "MIT License: https://opensource.org/license/mit",
             "BSD 2-Clause License: https://opensource.org/license/bsd-2-clause",
@@ -453,7 +453,8 @@ enum AppAnswers {
             LicenceText.anime4K,
         ],
         "libraries": ([
-            ["name": "AetherEngine", "licence": "LGPL-3.0", "url": "https://github.com/superuser404notfound/AetherEngine", "texts": [0]],
+            // The fork the app is built with (Packages/AetherHost), its licence at that pin.
+            ["name": "AetherEngine", "licence": "LGPL-3.0", "url": "https://github.com/mickey2266/AetherEngine", "texts": [0]],
             // Its yenc and gf16 crates are MIT; the crates.io crates it builds in follow, each its own (`engineCrates`).
             ["name": "AIOStreams engine", "version": EngineHost.version, "licence": "AGPL-3.0-only", "url": "https://github.com/AIOStreams/engine", "texts": [11, 2]],
             ["name": "FFmpeg (FFmpegBuild)", "licence": "LGPL-2.1-or-later", "url": "https://github.com/superuser404notfound/FFmpegBuild", "texts": [1]],

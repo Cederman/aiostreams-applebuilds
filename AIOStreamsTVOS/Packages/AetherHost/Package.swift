@@ -6,6 +6,9 @@ import PackageDescription
  * AetherEngine, for the app to link, pinned to one commit: the engine ships
  * its FFmpeg build with it, and the app is tested against one.
  *
+ * A new pin also goes to the iOS packages (Packages/AetherEngineFeatures, Packages/AetherEngineHeights) and to
+ * both apps' licence links, which name the commit (AppSupport.swift here, AIOStreams/Sources/Support.swift).
+ *
  * The commit is the app's fork's `main` (mickey2266/AetherEngine, b9f45e43): upstream's main after 7.85.0
  * (d2696427, unreleased) merged into the fork's commits. Since the last pin it adds TrueHD passthrough bursts kept
  * back to back, which ends the soundbar's dropouts at the same spots of a film (#1371, AE#1302), DTS-HD over
