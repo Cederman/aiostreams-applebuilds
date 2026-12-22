@@ -141,6 +141,7 @@ enum AppInfo {
     /// with truehdd's crates (Apache-2.0) through the engine's `TrueHDObjectAudio`, swift-libass bundles
     /// libass with FreeType, FriBidi, HarfBuzz, fontconfig and libpng (its README's prebuilt versions), and
     /// the engine compiles Anime4K's kernels into its line-art scaler whether or not it runs.
+    /// The MIT and Old MIT libraries carry their own licence files (`LicenceText`), as those licences ask.
     static var licenses: [String: Any] {
         let engine: [String: Any] = ["name": "AIOStreams engine", "licence": "AGPL-3.0-only",
                                      "url": "https://github.com/AIOStreams/engine", "texts": [11, 2]]
@@ -154,23 +155,23 @@ enum AppInfo {
             ["name": "dav1d (FFmpegBuild)", "licence": "BSD-2-Clause", "url": "https://code.videolan.org/videolan/dav1d", "texts": [3]],
             ["name": "zimg (FFmpegBuild)", "licence": "WTFPL", "url": "https://github.com/sekrit-twc/zimg", "texts": [4]],
             ["name": "libzvbi (FFmpegBuild)", "licence": "LGPL-2.0-or-later", "url": "https://github.com/zapping-vbi/zvbi", "texts": [5, 2]],
-            ["name": "libdovi (LibDovi)", "licence": "MIT", "url": "https://github.com/quietvoid/dovi_tool", "texts": [2]],
+            ["name": "libdovi (LibDovi)", "licence": "MIT", "url": "https://github.com/quietvoid/dovi_tool", "texts": [20]],
         ]
         if heightChannels {
             libraries += [
-                ["name": "LibTrueHD", "licence": "MIT", "url": "https://github.com/superuser404notfound/LibTrueHD", "texts": [2]],
+                ["name": "LibTrueHD", "licence": "MIT", "url": "https://github.com/superuser404notfound/LibTrueHD", "texts": [21]],
                 ["name": "truehd and oamd (truehdd, in LibTrueHD)", "licence": "Apache-2.0", "url": "https://github.com/truehdd/truehdd", "texts": [10]],
             ]
         }
         libraries += [
-            ["name": "swift-libass", "licence": "MIT", "url": "https://github.com/mihai8804858/swift-libass", "texts": [2]],
+            ["name": "swift-libass", "licence": "MIT", "url": "https://github.com/mihai8804858/swift-libass", "texts": [22]],
             ["name": "libass", "version": "0.17.3", "licence": "ISC", "url": "https://github.com/libass/libass", "texts": [6]],
             ["name": "FreeType", "version": "2.13.2", "licence": "FTL OR GPL-2.0-or-later", "url": "https://freetype.org", "texts": [7]],
             ["name": "FriBidi", "version": "1.0.14", "licence": "LGPL-2.1-or-later", "url": "https://github.com/fribidi/fribidi", "texts": [1]],
-            ["name": "HarfBuzz", "version": "8.5.0", "licence": "MIT", "url": "https://github.com/harfbuzz/harfbuzz", "texts": [2]],
+            ["name": "HarfBuzz", "version": "8.5.0", "licence": "MIT-Modern-Variant", "url": "https://github.com/harfbuzz/harfbuzz", "texts": [23, 18]],
             ["name": "fontconfig", "version": "2.15.0", "url": "https://www.freedesktop.org/wiki/Software/fontconfig/", "texts": [9]],
             ["name": "libpng", "version": "1.6.43", "licence": "libpng-2.0", "url": "http://www.libpng.org/pub/png/libpng.html", "texts": [8]],
-            ["name": "Anime4K", "licence": "MIT", "url": "https://github.com/bloc97/Anime4K", "texts": [2]],
+            ["name": "Anime4K", "licence": "MIT", "url": "https://github.com/bloc97/Anime4K", "texts": [24]],
         ]
         libraries += engineCrates.map { crate -> [String: Any] in
             ["name": crate.name, "version": crate.version, "licence": crate.licence, "url": crate.url,
@@ -200,6 +201,12 @@ enum AppInfo {
                 "zlib License: https://opensource.org/license/zlib",
                 "Unicode License v3: https://www.unicode.org/license.txt",
                 "Community Data License Agreement, Permissive, version 2.0: https://cdla.dev/permissive-2-0/",
+                // Each a library's own licence file, copyright notice included (`LicenceText`).
+                LicenceText.doviTool,
+                LicenceText.libTrueHD,
+                LicenceText.swiftLibass,
+                LicenceText.harfBuzz,
+                LicenceText.anime4K,
             ],
             "libraries": libraries,
         ]
