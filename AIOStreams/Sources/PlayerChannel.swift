@@ -58,8 +58,10 @@ final class PlayerChannel {
     /// What the engine shapes with: `askedShaping`, with binaural only where the output takes it
     /// (`BinauralOutput`).
     private var shaping = AudioShaping()
-    /// Why binaural is off though asked for, for the log and diagnostics; nil when it's on or not asked.
-    private var binauralHeld: String?
+    /// Where the sound goes, for binaural: the last read (`readOutput`), never read on the main thread.
+    private var output = BinauralOutput.unread
+    /// The output last logged for binaural, so each change is logged once; nil with binaural not asked.
+    private var loggedOutput: BinauralOutput?
     /// The page's Dolby Vision switch: off plays a Dolby Vision video as its HDR10 / HLG base layer.
     private var dolbyVision = true
     /// The page's Dolby Vision profile 7 FEL switch, sent only as on with Dolby Vision on too. Off until the
@@ -272,16 +274,20 @@ final class PlayerChannel {
     // MARK: - From the engine
 
     private func observe() {
-        // Headphones in or out, AirPods connected, AirPlay picked: binaural follows the output.
+        // Headphones in or out, AirPods connected, AirPlay picked: binaural follows the output. Read again on
+        // coming back too, as a route can change unannounced while the app is suspended.
         NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.applyShaping() }
+            .sink { [weak self] _ in self?.readOutput() }
             .store(in: &bag)
+        readOutput()
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in self?.wentAway() }
             .store(in: &bag)
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
-            .sink { [weak self] _ in self?.cameBack() }
+            .sink { [weak self] _ in
+                self?.cameBack()
+                self?.readOutput()
+            }
             .store(in: &bag)
         engine.$state
             .sink { [weak self] state in self?.stateChanged(state) }
@@ -1061,21 +1067,28 @@ final class PlayerChannel {
      */
     private func applyShaping() {
         var next = askedShaping
-        var held: String?
-        if next.binaural {
-            let output = BinauralOutput.check(AVAudioSession.sharedInstance().currentRoute.outputs)
-            next.binaural = output.takesBinaural
-            held = output.takesBinaural ? nil : output.reason
-        }
-        let heldChanged = held != binauralHeld
-        binauralHeld = held
-        if heldChanged, askedShaping.binaural {
-            AppLog.info("player", held.map { "binaural off: \($0)" } ?? "binaural on: headphones")
+        next.binaural = askedShaping.binaural && output.takesBinaural
+        if !askedShaping.binaural {
+            loggedOutput = nil
+        } else if loggedOutput != output {
+            loggedOutput = output
+            AppLog.info("player", output.takesBinaural ? "binaural on: headphones" : "binaural off: \(output.reason)")
         }
         guard next != shaping else { return }
         shaping = next
         AppLog.info("player", "audio shaping \(next.summary)")
         if loadedURL != nil { engine.setAudioShaping(next) }
+    }
+
+    /// Reads the output again off the main thread (`BinauralOutput.read`), then shapes by it.
+    private func readOutput() {
+        BinauralOutput.read { [weak self] output in
+            MainActor.assumeIsolated {
+                guard let self, output != self.output else { return }
+                self.output = output
+                self.applyShaping()
+            }
+        }
     }
 
     /// An http(s) address, or a finished download's file inside the app's downloads folder,
@@ -1731,7 +1744,7 @@ final class PlayerChannel {
             "Audio: \(engine.audioDelivery.rawValue) \(engine.activeAudioDecoder ?? "")",
             // Whether Dialogue boost, Night mode, the channel cap and binaural reach the sound.
             "Audio shaping: \(shaping.summary) (\(engine.audioShapingState))"
-                + (binauralHeld.map { "; binaural off: \($0)" } ?? ""),
+                + (askedShaping.binaural && !output.takesBinaural ? "; binaural off: \(output.reason)" : ""),
             "Video: \(engine.sourceVideoCodecName ?? "?") \(engine.sourceVideoWidth)x\(engine.sourceVideoHeight) \(engine.videoFormat)",
             "Decoder: \(engine.activeVideoDecoder ?? "?")",
         ].joined(separator: "\n") + catchUpDiagnostics
@@ -1746,29 +1759,43 @@ final class PlayerChannel {
 }
 
 /**
- * Whether an output takes the binaural mix (Settings > Audio > Binaural for headphones): wired, Bluetooth
+ * Whether the output takes the binaural mix (Settings > Audio > Binaural for headphones): wired, Bluetooth
  * and USB headphones do. AirPods and Beats don't, as they render surround themselves with Apple's
  * head-tracked Spatial Audio, which a stereo mix would replace; they're told by the system's Spatial
  * Audio flag for the output, and by name where that's off. Speakers, AirPlay, HDMI and CarPlay don't.
+ * The same rule as the tvOS app's.
  */
-enum BinauralOutput {
-    struct Decision {
-        let takesBinaural: Bool
-        /// Why not, for the log.
-        let reason: String
-    }
+struct BinauralOutput: Equatable {
+    let takesBinaural: Bool
+    /// Why not, for the log; empty when it does.
+    let reason: String
+
+    /// Before the first read lands: no binaural, as for a route in transition.
+    static let unread = BinauralOutput(takesBinaural: false, reason: "output not read yet")
 
     private static let headphones: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothLE, .usbAudio]
+    /// Every `AVAudioSession` getter is a synchronous call to the audio server, which blocked the main thread
+    /// 2.5 to 5.5 s while a route renegotiates (AetherEngine AE#1287), so the route is read here. Serial, so
+    /// reads land in order.
+    private static let queue = DispatchQueue(label: "aiostreams.binaural-output", qos: .utility)
 
-    static func check(_ outputs: [AVAudioSessionPortDescription]) -> Decision {
-        guard let port = outputs.first else { return Decision(takesBinaural: false, reason: "no output") }
+    /// Reads the output off the main thread, then calls `then` on the main queue.
+    static func read(then: @escaping (BinauralOutput) -> Void) {
+        queue.async {
+            let output = check(AVAudioSession.sharedInstance().currentRoute.outputs)
+            DispatchQueue.main.async { then(output) }
+        }
+    }
+
+    static func check(_ outputs: [AVAudioSessionPortDescription]) -> BinauralOutput {
+        guard let port = outputs.first else { return BinauralOutput(takesBinaural: false, reason: "no output") }
         guard headphones.contains(port.portType) else {
-            return Decision(takesBinaural: false, reason: "output is \(port.portType.rawValue)")
+            return BinauralOutput(takesBinaural: false, reason: "output is \(port.portType.rawValue)")
         }
         let name = port.portName.lowercased()
         if port.isSpatialAudioEnabled || name.contains("airpods") || name.contains("beats") {
-            return Decision(takesBinaural: false, reason: "\(port.portName) has Spatial Audio")
+            return BinauralOutput(takesBinaural: false, reason: "\(port.portName) has Spatial Audio")
         }
-        return Decision(takesBinaural: true, reason: "")
+        return BinauralOutput(takesBinaural: true, reason: "")
     }
 }

@@ -330,12 +330,16 @@ final class AetherPlayer {
                 MainActor.assumeIsolated { self?.enteredBackground() }
             },
             lifecycle.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.becameActive() }
+                MainActor.assumeIsolated {
+                    self?.becameActive()
+                    self?.readOutput()
+                }
             },
             lifecycle.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.outputChanged() }
+                MainActor.assumeIsolated { self?.readOutput() }
             },
         ]
+        readOutput()
     }
 
     private var observers: [NSObjectProtocol] = []
@@ -671,7 +675,6 @@ final class AetherPlayer {
         let passthrough = asksPassthrough(request)
         options.audioBitstreamPassthroughCodecs = passthrough ? Self.bitstreamCodecs(settings.bitstreamFormats) : []
         options.audioBitstreamDTSHDHighBitRate = passthrough && settings.bitstreamDtsHdHbr
-        binauralOutput = BinauralOutput.current()
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:
@@ -822,19 +825,31 @@ final class AetherPlayer {
         )
     }
 
-    /// Where the sound goes, for binaural: read at each load and route change (`outputChanged`).
-    private var binauralOutput = BinauralOutput.current()
+    /// Where the sound goes, for binaural: the last read (`readOutput`), never read on the main thread.
+    private var binauralOutput = BinauralOutput.unread
+
+    /// Reads the output again: at start, on each route change and on coming back, as a route can change unannounced
+    /// while the app is suspended.
+    private func readOutput() {
+        BinauralOutput.read { [weak self] output in
+            MainActor.assumeIsolated { self?.outputRead(output) }
+        }
+    }
 
     /**
-     * Headphones connected or gone: binaural follows the output, on a playing title too, where it is. Logs the
-     * change only with the switch on, as the reason it's on or off.
+     * Headphones connected or gone: binaural follows the output, on a playing title too, where it is (the engine
+     * rebuilds at the playhead, and skips a shaping that didn't change).
      */
-    private func outputChanged() {
-        let old = binauralOutput
-        binauralOutput = BinauralOutput.current()
-        guard settings.binaural, binauralOutput != old else { return }
-        EngineLogBook.note("[player] " + (binauralOutput.takesBinaural ? "binaural on: headphones" : "binaural off: \(binauralOutput.reason)"))
+    private func outputRead(_ output: BinauralOutput) {
+        guard output != binauralOutput else { return }
+        binauralOutput = output
+        guard settings.binaural else { return }
+        logBinaural()
         if current != nil, !ended { engine.setAudioShaping(shaping) }
+    }
+
+    private func logBinaural() {
+        EngineLogBook.note("[player] " + (binauralOutput.takesBinaural ? "binaural on: headphones" : "binaural off: \(binauralOutput.reason)"))
     }
 
     private func loaded(_ request: LoadRequest) {
@@ -1878,6 +1893,7 @@ final class AetherPlayer {
         let old = settings
         settings = next
         applySubtitleBrightness()
+        if next.binaural, !old.binaural { logBinaural() }
         guard current != nil, !ended else { return }
         // The rest is read at the next load.
         if next.audioDelayMs != old.audioDelayMs { engine.setAudioDelay(next.audioDelayMs / 1000) }
