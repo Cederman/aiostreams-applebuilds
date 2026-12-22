@@ -165,8 +165,8 @@ PCM and never Atmos.
   The page's passthrough indicator counts DTS bursts as well as Dolby Digital (Plus). Needs AetherEngine 7.84.0 (`Packages/AetherHost`).
 - **Binaural for headphones** (patches/web/0172, the Sound card): 5.1, 7.1 and Atmos rendered around you
   on Bluetooth headphones instead of folded to stereo, as the iOS app has. It applies only while such
-  headphones are the output, not AirPods or Beats (they keep Apple's Spatial Audio, told by the output's
-  Spatial Audio flag or its name) and not HDMI, so a receiver keeps passthrough. It follows route changes
+  headphones are the output, not headphones with Spatial Audio on (AirPods and Beats that have it keep
+  Apple's head tracking; ones without it get binaural) and not HDMI, so a receiver keeps passthrough. It follows route changes
   during playback (`BinauralOutput`), and the log and the player's diagnostics say why it's off.
 - **What turns Atmos off**: the page's Audio channels set to Stereo or 5.1 (the engine decodes the
   sound to fit), and any output but HDMI, which alone carries Dolby MAT: Bluetooth gets a stereo

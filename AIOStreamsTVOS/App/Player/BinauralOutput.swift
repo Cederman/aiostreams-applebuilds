@@ -2,10 +2,9 @@ import AVFoundation
 
 /**
  * Whether the output takes the binaural mix (Settings > Audio > Binaural for headphones): Bluetooth and
- * other headphones do. AirPods and Beats don't, as tvOS renders surround on them itself with Apple's
- * head-tracked Spatial Audio, which a stereo mix would replace; they're told by the output's Spatial
- * Audio flag, and by name where that's off. HDMI, AirPlay and the rest don't. The same rule as the iOS
- * app's `PlayerChannel`.
+ * other headphones do. Headphones with Spatial Audio on (AirPods and Beats that have it) don't, as tvOS
+ * renders surround on them itself with Apple's head tracking, which a stereo mix would replace. HDMI,
+ * AirPlay and the rest don't. The same rule as the iOS app's `PlayerChannel`.
  */
 struct BinauralOutput: Equatable {
     let takesBinaural: Bool
@@ -34,9 +33,10 @@ struct BinauralOutput: Equatable {
         guard headphones.contains(port.portType) else {
             return BinauralOutput(takesBinaural: false, reason: "output is \(port.portType.rawValue)")
         }
-        let name = port.portName.lowercased()
-        if port.isSpatialAudioEnabled || name.contains("airpods") || name.contains("beats") {
-            return BinauralOutput(takesBinaural: false, reason: "\(port.portName) has Spatial Audio")
+        // By what the headphones do, not who made them: AirPods and Beats without Spatial Audio (AirPods 1st and 2nd
+        // generation, Beats Solo3) or with it turned off in Control Center get binaural like any other headphones.
+        if port.isSpatialAudioEnabled {
+            return BinauralOutput(takesBinaural: false, reason: "\(port.portName) has Spatial Audio on")
         }
         return BinauralOutput(takesBinaural: true, reason: "")
     }
