@@ -521,7 +521,7 @@ index 3a3c8aa..71017bb 100644
  }
  
 diff --git a/packages/web/src/app/settings/audio.tsx b/packages/web/src/app/settings/audio.tsx
-index 3642bff..5794844 100644
+index 3642bff..7ba8071 100644
 --- a/packages/web/src/app/settings/audio.tsx
 +++ b/packages/web/src/app/settings/audio.tsx
 @@ -130,11 +130,15 @@ function OutputCard() {
@@ -573,7 +573,7 @@ index 3642bff..5794844 100644
 +        <Switch
 +          side="right"
 +          label={t`Binaural for headphones`}
-+          help={t`Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers.`}
++          help={t`Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected.`}
 +          value={binaural}
 +          onValueChange={setBinaural}
 +        />
@@ -2900,7 +2900,7 @@ index 2766cd2..30df54c 100644
        'aiostreams-android-pip',
      ]),
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index edeb79e..1f6e4fb 100644
+index edeb79e..bf54125 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
 @@ -6561,3 +6561,99 @@ msgstr "سجل مشاهدتك وإجمالياتها."
@@ -2913,8 +2913,8 @@ index edeb79e..1f6e4fb 100644
 +msgstr "صوت ثنائي الأذن للسماعات"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "يضع صوت 5.1 و7.1 وAtmos من حولك على أي سماعات بدلًا من دمجه إلى ستيريو. للسماعات فقط، وليس لمكبرات الصوت."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "يوزّع صوت 5.1 و7.1 وAtmos من حولك على السماعات السلكية وسماعات البلوتوث بدلًا من دمجه إلى ستيريو. تحتفظ AirPods وBeats بالصوت المكاني من Apple، ولا تتأثر مكبرات الصوت وAirPlay."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3028,7 +3028,7 @@ index 6a7db76..dabfefb 100644
 +msgid "Disk"
 +msgstr "Disc"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 6903794..7207f59 100644
+index 6903794..4285f6b 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
 @@ -6544,3 +6544,99 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
@@ -3041,8 +3041,8 @@ index 6903794..7207f59 100644
 +msgstr "Binaural für Kopfhörer"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Verteilt 5.1, 7.1 und Atmos auf beliebigen Kopfhörern rund um dich, statt sie zu Stereo zusammenzufassen. Nur für Kopfhörer, nicht für Lautsprecher."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Verteilt 5.1, 7.1 und Atmos auf kabelgebundenen und Bluetooth-Kopfhörern rund um dich, statt sie zu Stereo zusammenzufassen. AirPods und Beats behalten Apples 3D-Audio, und Lautsprecher und AirPlay bleiben unverändert."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3132,7 +3132,7 @@ index 6903794..7207f59 100644
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Zeigt beim Öffnen an, wenn eine neuere Version der App erschienen ist."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index 929d579..2681fb9 100644
+index 929d579..11bb45b 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
 @@ -6471,3 +6471,99 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
@@ -3145,8 +3145,8 @@ index 929d579..2681fb9 100644
 +msgstr "Binaural για ακουστικά"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Τοποθετεί τον ήχο 5.1, 7.1 και Atmos γύρω σας σε οποιαδήποτε ακουστικά αντί να τον συμπτύσσει σε στερεοφωνικό. Μόνο για ακουστικά, όχι για ηχεία."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Τοποθετεί τον ήχο 5.1, 7.1 και Atmos γύρω σας σε ενσύρματα και Bluetooth ακουστικά αντί να τον συμπτύσσει σε στερεοφωνικό. Τα AirPods και τα Beats διατηρούν τον Χωρικό ήχο της Apple, ενώ τα ηχεία και το AirPlay δεν επηρεάζονται."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3236,7 +3236,7 @@ index 929d579..2681fb9 100644
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Σας ενημερώνει όταν ανοίγει αν κυκλοφόρησε νεότερη έκδοση της εφαρμογής."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 7766f09..b5ac099 100644
+index 7766f09..1b94add 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
 @@ -6716,3 +6716,99 @@ msgstr "Your watch history and totals."
@@ -3249,8 +3249,8 @@ index 7766f09..b5ac099 100644
 +msgstr "Binaural for headphones"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3364,7 +3364,7 @@ index 0141e68..ccd913d 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index 3a58e18..a7c1d1a 100644
+index 3a58e18..dbd8265 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
 @@ -6565,3 +6565,99 @@ msgstr "Tu historial de visualizaciones y totales."
@@ -3377,8 +3377,8 @@ index 3a58e18..a7c1d1a 100644
 +msgstr "Binaural para auriculares"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Coloca el sonido 5.1, 7.1 y Atmos a tu alrededor en cualquier auricular en lugar de reducirlo a estéreo. Solo para auriculares, no para altavoces."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Coloca el sonido 5.1, 7.1 y Atmos a tu alrededor en auriculares con cable y Bluetooth en lugar de reducirlo a estéreo. Los AirPods y los Beats conservan el Audio espacial de Apple, y los altavoces y AirPlay no se ven afectados."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3492,7 +3492,7 @@ index 60bf403..59a27d5 100644
 +msgid "Disk"
 +msgstr "Levy"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index c7ea34e..e1735ac 100644
+index c7ea34e..05692a8 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
 @@ -6617,3 +6617,99 @@ msgstr "Votre historique de visionnage et totaux."
@@ -3505,8 +3505,8 @@ index c7ea34e..e1735ac 100644
 +msgstr "Binaural pour casque"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Place le son 5.1, 7.1 et Atmos autour de vous sur n’importe quel casque au lieu de le réduire en stéréo. Pour casque uniquement, pas pour enceintes."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Place le son 5.1, 7.1 et Atmos autour de vous sur un casque filaire ou Bluetooth au lieu de le réduire en stéréo. Les AirPods et les Beats gardent l’audio spatial d’Apple, et les enceintes et AirPlay ne sont pas concernés."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3620,7 +3620,7 @@ index 8791a21..07b84ec 100644
 +msgid "Disk"
 +msgstr "דיסק"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 7c42d94..4ff635c 100644
+index 7c42d94..72d0dcf 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
 @@ -6584,3 +6584,99 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
@@ -3633,8 +3633,8 @@ index 7c42d94..4ff635c 100644
 +msgstr "Binaural untuk headphone"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Menempatkan suara 5.1, 7.1 dan Atmos di sekitar Anda di headphone apa pun alih-alih melipatnya ke stereo. Hanya untuk headphone, bukan speaker."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Menempatkan suara 5.1, 7.1 dan Atmos di sekitar Anda di headphone berkabel dan Bluetooth alih-alih melipatnya ke stereo. AirPods dan Beats tetap memakai Audio Spasial Apple, dan speaker serta AirPlay tidak terpengaruh."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3724,7 +3724,7 @@ index 7c42d94..4ff635c 100644
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Memberi tahu saat dibuka jika versi aplikasi yang lebih baru sudah tersedia."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 429e63d..014e174 100644
+index 429e63d..fe1e800 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
 @@ -6465,3 +6465,99 @@ msgstr "Cronologia di visione e totali."
@@ -3737,8 +3737,8 @@ index 429e63d..014e174 100644
 +msgstr "Binaurale per cuffie"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Colloca l’audio 5.1, 7.1 e Atmos intorno a te su qualsiasi cuffia invece di ridurlo a stereo. Solo per cuffie, non per altoparlanti."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Colloca l’audio 5.1, 7.1 e Atmos intorno a te su cuffie con filo e Bluetooth invece di ridurlo a stereo. Gli AirPods e le Beats mantengono l’audio spaziale di Apple, e altoparlanti e AirPlay non ne sono interessati."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3828,7 +3828,7 @@ index 429e63d..014e174 100644
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Ti avvisa all'apertura quando è uscita una versione più recente dell'app."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 92ba8c3..b816aab 100644
+index 92ba8c3..e7afae6 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
 @@ -6465,3 +6465,99 @@ msgstr "Sejarah tontonan dan jumlah anda."
@@ -3841,8 +3841,8 @@ index 92ba8c3..b816aab 100644
 +msgstr "Binaural untuk fon kepala"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Meletakkan bunyi 5.1, 7.1 dan Atmos di sekeliling anda pada mana-mana fon kepala dan bukannya menggabungkannya kepada stereo. Untuk fon kepala sahaja, bukan pembesar suara."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Meletakkan bunyi 5.1, 7.1 dan Atmos di sekeliling anda pada fon kepala berwayar dan Bluetooth dan bukannya menggabungkannya kepada stereo. AirPods dan Beats kekal dengan Audio Ruang Apple, dan pembesar suara serta AirPlay tidak terjejas."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -3980,7 +3980,7 @@ index 429f7cd..e1af451 100644
 +msgid "Disk"
 +msgstr "Schijf"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 6168c2d..87a87c3 100644
+index 6168c2d..2d87a8a 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
 @@ -6471,3 +6471,99 @@ msgstr "Twoja historia oglądania i podsumowania."
@@ -3993,8 +3993,8 @@ index 6168c2d..87a87c3 100644
 +msgstr "Dźwięk binauralny na słuchawki"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Rozmieszcza dźwięk 5.1, 7.1 i Atmos wokół ciebie na dowolnych słuchawkach zamiast łączyć go do stereo. Tylko dla słuchawek, nie głośników."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Rozmieszcza dźwięk 5.1, 7.1 i Atmos wokół ciebie na słuchawkach przewodowych i Bluetooth zamiast łączyć go do stereo. AirPods i Beats zachowują dźwięk przestrzenny Apple, a głośniki i AirPlay pozostają bez zmian."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -4084,7 +4084,7 @@ index 6168c2d..87a87c3 100644
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Przy otwarciu informuje, że wyszła nowsza wersja aplikacji."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 1749c94..6acfe80 100644
+index 1749c94..59f4bdf 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
 @@ -6465,3 +6465,99 @@ msgstr "Seu histórico de exibição e totais."
@@ -4097,8 +4097,8 @@ index 1749c94..6acfe80 100644
 +msgstr "Binaural para fones de ouvido"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Coloca o som 5.1, 7.1 e Atmos ao seu redor em qualquer fone de ouvido em vez de reduzi-lo a estéreo. Apenas para fones, não para alto-falantes."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Coloca o som 5.1, 7.1 e Atmos ao seu redor em fones com fio e Bluetooth em vez de reduzi-lo a estéreo. AirPods e Beats mantêm o Áudio Espacial da Apple, e alto-falantes e AirPlay não são afetados."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -4188,7 +4188,7 @@ index 1749c94..6acfe80 100644
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Avisa ao abrir quando sair uma versão mais nova do app."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 0555b3c..474065e 100644
+index 0555b3c..aead5e1 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
 @@ -6603,3 +6603,99 @@ msgstr "O seu histórico e totais."
@@ -4201,8 +4201,8 @@ index 0555b3c..474065e 100644
 +msgstr "Binaural para auscultadores"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Coloca o som 5.1, 7.1 e Atmos à sua volta em quaisquer auscultadores em vez de o reduzir a estéreo. Apenas para auscultadores, não para colunas."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Coloca o som 5.1, 7.1 e Atmos à sua volta em auscultadores com fios e Bluetooth em vez de o reduzir a estéreo. Os AirPods e os Beats mantêm o Áudio espacial da Apple, e as colunas e o AirPlay não são afetados."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -4292,7 +4292,7 @@ index 0555b3c..474065e 100644
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Avisa ao abrir quando sair uma versão mais recente da app."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index ae52c24..4b1e675 100644
+index ae52c24..63a98ef 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
 @@ -6561,3 +6561,99 @@ msgstr "Istoricul tău de vizionare și totalurile."
@@ -4305,8 +4305,8 @@ index ae52c24..4b1e675 100644
 +msgstr "Binaural pentru căști"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "Așază sunetul 5.1, 7.1 și Atmos în jurul tău pe orice căști, în loc să-l reducă la stereo. Doar pentru căști, nu pentru boxe."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "Așază sunetul 5.1, 7.1 și Atmos în jurul tău pe căști cu fir și Bluetooth, în loc să-l reducă la stereo. AirPods și Beats își păstrează Audio spațial de la Apple, iar boxele și AirPlay nu sunt afectate."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -4468,7 +4468,7 @@ index fa2db95..5411876 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index a2c432e..beafbf1 100644
+index a2c432e..dc32d8b 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
 @@ -6613,3 +6613,99 @@ msgstr "İzleme geçmişin ve toplamların."
@@ -4481,8 +4481,8 @@ index a2c432e..beafbf1 100644
 +msgstr "Kulaklık için binaural"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "5.1, 7.1 ve Atmos sesi stereoya indirmek yerine herhangi bir kulaklıkta etrafınıza yerleştirir. Yalnızca kulaklık içindir, hoparlör için değil."
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "5.1, 7.1 ve Atmos sesi stereoya indirmek yerine kablolu ve Bluetooth kulaklıklarda etrafınıza yerleştirir. AirPods ve Beats, Apple'ın Uzamsal Ses özelliğini korur; hoparlörler ve AirPlay etkilenmez."
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
@@ -4596,7 +4596,7 @@ index 59c31b3..0d2ae19 100644
 +msgid "Disk"
 +msgstr "Ổ đĩa"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index 3348bf9..e2b2741 100644
+index 3348bf9..70334bd 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
 @@ -6622,3 +6622,99 @@ msgstr "你的观看历史和统计数据。"
@@ -4609,8 +4609,8 @@ index 3348bf9..e2b2741 100644
 +msgstr "耳机双耳音效"
 +
 +#: src/app/settings/audio.tsx
-+msgid "Places 5.1, 7.1 and Atmos around you on any headphones instead of folding them to stereo. For headphones only, not speakers."
-+msgstr "在任何耳机上将 5.1、7.1 和全景声环绕在你周围，而不是缩混为立体声。仅适用于耳机，不适用于扬声器。"
++msgid "Places 5.1, 7.1 and Atmos around you on wired and Bluetooth headphones instead of folding them to stereo. AirPods and Beats keep Apple's Spatial Audio, and speakers and AirPlay aren't affected."
++msgstr "在有线和蓝牙耳机上将 5.1、7.1 和全景声环绕在你周围，而不是缩混为立体声。AirPods 和 Beats 保留 Apple 的空间音频，扬声器和 AirPlay 不受影响。"
 +
 +#: src/app/settings/about.tsx
 +msgid "iOS app"
