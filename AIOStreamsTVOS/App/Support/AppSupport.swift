@@ -424,7 +424,7 @@ enum AppAnswers {
     static let licenses: Message = [
         "type": "licenses",
         "texts": [
-            "GNU Lesser General Public License, version 3, with AetherEngine's Apple Store exception: https://github.com/mickey2266/AetherEngine/blob/b9f45e434808656b2b7361f4d4b1a71da30c77f1/LICENSE",
+            "GNU Lesser General Public License, version 3, with AetherEngine's Apple Store exception: https://github.com/mickey2266/AetherEngine/blob/7ba8b911bf3dad8966d6283eb4d789814bcbd452/LICENSE",
             "GNU Lesser General Public License, version 2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html",
             "MIT License: https://opensource.org/license/mit",
             "BSD 2-Clause License: https://opensource.org/license/bsd-2-clause",
