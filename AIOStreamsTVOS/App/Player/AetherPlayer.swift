@@ -312,6 +312,9 @@ final class AetherPlayer {
         // The app plays no other sound, so the session goes when playback does; otherwise a
         // receiver can keep repeating the last Atmos frame after the player is gone.
         engine.deactivatesAudioSessionOnStop = true
+        // We mount the bare AVPlayerLayer. Activate after the display switch and in order
+        // with any pending release from the previous episode (AetherEngine #1110).
+        engine.nativeAudioSessionActivationEnabled = true
         // A video paused on the way to the Home screen (the app pauses it as it goes to the background) keeps its session
         // through the background, so coming back doesn't open it again (`becameActive`). It doesn't play in the
         // background. Where tvOS took the decoder all the same, the engine says so (`needsForegroundVideoRestore`)
@@ -521,10 +524,8 @@ final class AetherPlayer {
         let waitsForSession = primes
         loading = Task { [weak self] in
             async let checked: LiveHLS.Verdict? = checks ? LiveHLS.check(url, headers: request.headers) : nil
-            // The session's activation is a round trip to the system's audio server, and it went in front
-            // of the whole load. It runs beside the load now, which opens the file for far longer; AVPlayer
-            // activates the session itself as it plays (engine #24), so nothing in the load needs it
-            // first. The Dolby primer plays into the session, so with the primer on the load still waits.
+            // Start the audio server round trip alongside the file open. The native path
+            // activates again before play. Only the Dolby primer needs the session this early.
             let activation = Task { @MainActor [weak self] in
                 await withCheckedContinuation { done in AudioOutput.activate { done.resume() } }
                 guard let self, generation == self.generation else { return }
