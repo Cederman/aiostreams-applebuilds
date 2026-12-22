@@ -92,6 +92,8 @@ final class Bridge: NSObject {
             miniPlayer: true,
             // Picture in Picture, which shows the player's button for it.
             pip: true,
+            // Built with TrueHD Atmos and DTS:X height channels, which links LibTrueHD (the page's credits).
+            heightChannels: \(AppInfo.heightChannels),
             // What the page may ask of the player, and the settings it shows for it. The stats overlay
             // is the app's own, drawn over the video, and Picture in Picture is AVKit's, over
             // AetherEngine. No passthrough: iOS sends Dolby over AirPlay or HDMI itself. No buffer

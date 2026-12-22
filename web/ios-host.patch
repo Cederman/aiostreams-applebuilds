@@ -466,10 +466,18 @@ index ecf634b..bfc9591 100644
      const more = !!state && state.queue.length > state.playingIndex + 1;
      party.request(
 diff --git a/packages/web/src/app/settings/about.tsx b/packages/web/src/app/settings/about.tsx
-index 7d219ed..d17a5ac 100644
+index 7d219ed..9e8547a 100644
 --- a/packages/web/src/app/settings/about.tsx
 +++ b/packages/web/src/app/settings/about.tsx
-@@ -16,6 +16,8 @@ import { SettingsCard, SettingsRow } from './_components/settings-card';
+@@ -9,6 +9,7 @@ import { chooseUsageStats, usageStatsOffered } from '@/lib/usage-stats';
+ import { usageStatsText } from '@/components/shell/usage-stats';
+ import { currentHost, inBrowser } from '@/lib/hosts';
+ import { useShellInfo, type ShellInfo } from '@/lib/hosts/shell';
++import { iosHeightChannels } from '@/lib/hosts/shell/ios';
+ import { serverAddress } from '@/lib/jellyfin/servers';
+ import { useServerInfo } from '@/lib/jellyfin/server-info';
+ import { LicensesSetting } from './_components/licenses';
+@@ -16,6 +17,8 @@ import { SettingsCard, SettingsRow } from './_components/settings-card';
  import { DOCS_URL } from './_components/common';
  
  const REPO_URL = 'https://github.com/Viren070/AIOStreams';
@@ -478,7 +486,7 @@ index 7d219ed..d17a5ac 100644
  
  /** The desktop app's stable release, whose notes link each download. */
  const DESKTOP_DOWNLOAD_URL = `${REPO_URL}/releases/tag/desktop`;
-@@ -24,7 +26,7 @@ const links = () => [
+@@ -24,7 +27,7 @@ const links = () => [
    {
      name: t`Source code`,
      help: t`Where the app is made, and where to report a problem.`,
@@ -487,6 +495,86 @@ index 7d219ed..d17a5ac 100644
    },
    {
      name: t`Documentation`,
+@@ -150,6 +153,7 @@ function UsageStatsCard() {
+ function credits(
+   shell: ShellInfo | null
+ ): { name: string; help: string; url: string }[] {
++  const ios = currentHost().name === 'ios-app';
+   return [
+     {
+       name: 'Seanime',
+@@ -161,7 +165,8 @@ function credits(
+       help: t`The API this app speaks.`,
+       url: 'https://jellyfin.org',
+     },
+-    ...(shell
++    ...(shell && ios ? iosCredits() : []),
++    ...(shell && !ios
+       ? [
+           { name: 'mpv', help: t`Plays the video.`, url: 'https://mpv.io' },
+           {
+@@ -182,3 +187,61 @@ function credits(
+       : []),
+   ];
+ }
++
++/*
++ * What plays and decodes video in the iOS app, which plays with AetherEngine rather than mpv, as the
++ * Apple TV app's credits. LibTrueHD only in a build with height channels, which links it.
++ */
++/* eslint-disable lingui/no-unlocalized-strings -- names and addresses */
++const iosCredits = (): { name: string; help: string; url: string }[] => [
++  {
++    name: 'AetherEngine',
++    help: t`Plays the video.`,
++    url: 'https://github.com/superuser404notfound/AetherEngine',
++  },
++  {
++    name: 'FFmpeg',
++    help: t`Reads every file and decodes what this device has no decoder for.`,
++    url: 'https://ffmpeg.org',
++  },
++  {
++    name: 'dav1d',
++    help: t`Decodes AV1, inside FFmpeg.`,
++    url: 'https://code.videolan.org/videolan/dav1d',
++  },
++  {
++    name: 'libdovi',
++    help: t`Reads and converts the Dolby Vision metadata.`,
++    url: 'https://github.com/quietvoid/dovi_tool',
++  },
++  ...(iosHeightChannels()
++    ? [
++        {
++          name: 'LibTrueHD',
++          help: t`Decodes TrueHD Atmos objects for object audio.`,
++          url: 'https://github.com/superuser404notfound/LibTrueHD',
++        },
++      ]
++    : []),
++  {
++    name: 'libzvbi',
++    help: t`Decodes teletext subtitles, inside FFmpeg.`,
++    url: 'https://github.com/zapping-vbi/zvbi',
++  },
++  {
++    name: 'libass',
++    help: t`Draws ASS and SSA subtitles with their styles.`,
++    url: 'https://github.com/libass/libass',
++  },
++  {
++    name: 'VideoToolbox',
++    help: t`Apple's hardware decoder, for HEVC, H.264 and this device's other formats.`,
++    url: 'https://developer.apple.com/documentation/videotoolbox',
++  },
++  {
++    name: 'Anime4K',
++    help: t`Upscales anime in the engine's line-art scaler.`,
++    url: 'https://github.com/bloc97/Anime4K',
++  },
++];
++/* eslint-enable lingui/no-unlocalized-strings */
 diff --git a/packages/web/src/app/settings/apps.tsx b/packages/web/src/app/settings/apps.tsx
 index 3a3c8aa..71017bb 100644
 --- a/packages/web/src/app/settings/apps.tsx
@@ -870,7 +958,7 @@ index 08e98c2..88fdb8d 100644
          />
          {artBackground.length > 0 && surface !== 'solid' && (
 diff --git a/packages/web/src/bridge/index.ts b/packages/web/src/bridge/index.ts
-index 64e3473..eac685e 100644
+index 64e3473..7a545a9 100644
 --- a/packages/web/src/bridge/index.ts
 +++ b/packages/web/src/bridge/index.ts
 @@ -12,7 +12,7 @@ export interface AppPlayer {
@@ -882,7 +970,7 @@ index 64e3473..eac685e 100644
    platform: string;
    systemVersion?: string;
    tv?: boolean;
-@@ -31,6 +31,11 @@ export interface AppFacts {
+@@ -31,6 +31,13 @@ export interface AppFacts {
    usenet?: boolean;
    /** The app's player opens video files on the device by their path. */
    files?: boolean;
@@ -891,6 +979,8 @@ index 64e3473..eac685e 100644
 +   * page reports as `nav-bar`; the page's own bar stays, unseen, to be tapped.
 +   */
 +  nativeBar?: boolean;
++  /** The iOS app is built with TrueHD Atmos and DTS:X height channels, which links LibTrueHD. */
++  heightChannels?: boolean;
    /** The app sends a controller's buttons as `gamepad` messages. */
    gamepadButtons?: boolean;
    /** The system's 12- or 24-hour clock, where the app can tell. */
@@ -2287,10 +2377,10 @@ index 3720226..992c343 100644
      case 'webos':
 diff --git a/packages/web/src/lib/hosts/shell/ios.ts b/packages/web/src/lib/hosts/shell/ios.ts
 new file mode 100644
-index 0000000..f9ad4e0
+index 0000000..58494cf
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/ios.ts
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,124 @@
 +import { t } from '@lingui/core/macro';
 +import { appHost, appNowPlaying } from './app-host';
 +import { appBridge, ask } from './bridge';
@@ -2306,6 +2396,9 @@ index 0000000..f9ad4e0
 +let rotation: 'landscape' | 'free' | null = null;
 +
 +/** Follows the iOS app's full screen, which hides the status bar and turns to landscape, and takes its back swipes. */
++/** The iOS app is built with TrueHD Atmos and DTS:X height channels (the About page's credits). */
++export const iosHeightChannels = () => appBridge()?.heightChannels === true;
++
 +export function setupIos(): () => void {
 +  // The Haptic feedback switch, to the app, which plays the haptics and keeps the choice for the
 +  // next launch.
@@ -2922,10 +3015,10 @@ index 2766cd2..30df54c 100644
        'aiostreams-android-pip',
      ]),
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index edeb79e..bf54125 100644
+index edeb79e..fe4485a 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6561,3 +6561,99 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6561,3 +6561,131 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3025,6 +3118,38 @@ index edeb79e..bf54125 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "يخبرك عند فتح التطبيق إذا صدر إصدار أحدث منه."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "يقرأ كل الملفات ويفك ترميز ما لا يملك هذا الجهاز مفكّ ترميز له."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "يفك ترميز AV1 داخل FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "يقرأ بيانات Dolby Vision الوصفية ويحوّلها."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "يفك ترميز كائنات TrueHD Atmos للصوت القائم على الكائنات."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "يفك ترميز ترجمة التليتكست داخل FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "يرسم ترجمة ASS وSSA بأنماطها."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "مفكّ الترميز العتادي من Apple، لصيغ HEVC وH.264 وصيغ هذا الجهاز الأخرى."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "يحسّن دقة الأنمي في أداة تكبير الخطوط الخاصة بالمحرّك."
 diff --git a/packages/web/src/locales/ca.po b/packages/web/src/locales/ca.po
 index 6a7db76..dabfefb 100644
 --- a/packages/web/src/locales/ca.po
@@ -3050,10 +3175,10 @@ index 6a7db76..dabfefb 100644
 +msgid "Disk"
 +msgstr "Disc"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 6903794..4285f6b 100644
+index 6903794..c908b48 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6544,3 +6544,99 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6544,3 +6544,131 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3153,11 +3278,43 @@ index 6903794..4285f6b 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Zeigt beim Öffnen an, wenn eine neuere Version der App erschienen ist."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Liest jede Datei und dekodiert, wofür dieses Gerät keinen Decoder hat."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Dekodiert AV1, innerhalb von FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Liest und konvertiert die Dolby-Vision-Metadaten."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Dekodiert TrueHD-Atmos-Objekte für Objektaudio."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Dekodiert Videotext-Untertitel, innerhalb von FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Zeichnet ASS- und SSA-Untertitel mit ihren Stilen."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Der Hardware-Decoder von Apple, für HEVC, H.264 und die anderen Formate dieses Geräts."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Skaliert Anime im Linienzeichnungs-Scaler der Engine hoch."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index 929d579..11bb45b 100644
+index 929d579..e9f7db5 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6471,3 +6471,99 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6471,3 +6471,131 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -3257,11 +3414,43 @@ index 929d579..11bb45b 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Σας ενημερώνει όταν ανοίγει αν κυκλοφόρησε νεότερη έκδοση της εφαρμογής."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Διαβάζει κάθε αρχείο και αποκωδικοποιεί ό,τι δεν διαθέτει αποκωδικοποιητή αυτή η συσκευή."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Αποκωδικοποιεί AV1, μέσα στο FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Διαβάζει και μετατρέπει τα μεταδεδομένα Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Αποκωδικοποιεί αντικείμενα TrueHD Atmos για ήχο βάσει αντικειμένων."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Αποκωδικοποιεί υπότιτλους τελετέξτ, μέσα στο FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Σχεδιάζει υπότιτλους ASS και SSA με τα στιλ τους."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Ο αποκωδικοποιητής υλικού της Apple, για HEVC, H.264 και τις άλλες μορφές αυτής της συσκευής."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Αναβαθμίζει την εικόνα των anime στον scaler γραμμών της μηχανής."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 7766f09..1b94add 100644
+index 7766f09..bb65780 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6716,3 +6716,99 @@ msgstr "Your watch history and totals."
+@@ -6716,3 +6716,131 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -3361,6 +3550,38 @@ index 7766f09..1b94add 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Tells you when a newer version of the app is out, as it opens."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Reads every file and decodes what this device has no decoder for."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Decodes AV1, inside FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Reads and converts the Dolby Vision metadata."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Decodes TrueHD Atmos objects for object audio."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Decodes teletext subtitles, inside FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Draws ASS and SSA subtitles with their styles."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Upscales anime in the engine's line-art scaler."
 diff --git a/packages/web/src/locales/en.po b/packages/web/src/locales/en.po
 index 0141e68..ccd913d 100644
 --- a/packages/web/src/locales/en.po
@@ -3386,10 +3607,10 @@ index 0141e68..ccd913d 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index 3a58e18..dbd8265 100644
+index 3a58e18..137c7ab 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6565,3 +6565,99 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6565,3 +6565,131 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3489,6 +3710,38 @@ index 3a58e18..dbd8265 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Te avisa al abrirla cuando hay una versión más nueva de la app."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Lee todos los archivos y decodifica lo que este dispositivo no sabe decodificar."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Decodifica AV1, dentro de FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Lee y convierte los metadatos de Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Decodifica los objetos de TrueHD Atmos para el audio de objetos."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Decodifica los subtítulos de teletexto, dentro de FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Dibuja los subtítulos ASS y SSA con sus estilos."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "El decodificador por hardware de Apple, para HEVC, H.264 y los demás formatos de este dispositivo."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Escala el anime con el escalador de dibujo lineal del motor."
 diff --git a/packages/web/src/locales/fi.po b/packages/web/src/locales/fi.po
 index 60bf403..59a27d5 100644
 --- a/packages/web/src/locales/fi.po
@@ -3514,10 +3767,10 @@ index 60bf403..59a27d5 100644
 +msgid "Disk"
 +msgstr "Levy"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index c7ea34e..05692a8 100644
+index c7ea34e..36de517 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6617,3 +6617,99 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6617,3 +6617,131 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3617,6 +3870,38 @@ index c7ea34e..05692a8 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Vous prévient à l'ouverture quand une version plus récente de l'app est sortie."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Lit chaque fichier et décode ce pour quoi cet appareil n'a pas de décodeur."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Décode l'AV1, au sein de FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Lit et convertit les métadonnées Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Décode les objets TrueHD Atmos pour l'audio objet."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Décode les sous-titres télétexte, au sein de FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Affiche les sous-titres ASS et SSA avec leurs styles."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Le décodeur matériel d'Apple, pour HEVC, H.264 et les autres formats de cet appareil."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Agrandit les animes avec le scaler de dessins au trait du moteur."
 diff --git a/packages/web/src/locales/he.po b/packages/web/src/locales/he.po
 index 8791a21..07b84ec 100644
 --- a/packages/web/src/locales/he.po
@@ -3642,10 +3927,10 @@ index 8791a21..07b84ec 100644
 +msgid "Disk"
 +msgstr "דיסק"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 7c42d94..72d0dcf 100644
+index 7c42d94..b44debc 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6584,3 +6584,99 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6584,3 +6584,131 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3745,11 +4030,43 @@ index 7c42d94..72d0dcf 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Memberi tahu saat dibuka jika versi aplikasi yang lebih baru sudah tersedia."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Membaca semua file dan mendekode format yang tidak punya dekoder di perangkat ini."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Mendekode AV1, di dalam FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Membaca dan mengonversi metadata Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Mendekode objek TrueHD Atmos untuk audio berbasis objek."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Mendekode subtitel teletext, di dalam FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Menampilkan subtitel ASS dan SSA beserta gayanya."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Dekoder perangkat keras Apple, untuk HEVC, H.264, dan format lain di perangkat ini."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Meningkatkan resolusi anime dengan pengskala line-art milik mesin."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 429e63d..fe1e800 100644
+index 429e63d..0d51bf6 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6465,3 +6465,99 @@ msgstr "Cronologia di visione e totali."
+@@ -6465,3 +6465,131 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3849,11 +4166,43 @@ index 429e63d..fe1e800 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Ti avvisa all'apertura quando è uscita una versione più recente dell'app."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Legge ogni file e decodifica ciò per cui questo dispositivo non ha un decoder."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Decodifica AV1, all'interno di FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Legge e converte i metadati Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Decodifica gli oggetti TrueHD Atmos per l'audio a oggetti."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Decodifica i sottotitoli del televideo, all'interno di FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Disegna i sottotitoli ASS e SSA con i loro stili."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Il decoder hardware di Apple, per HEVC, H.264 e gli altri formati di questo dispositivo."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Esegue l'upscaling degli anime con lo scaler per il tratto delle linee del motore."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 92ba8c3..e7afae6 100644
+index 92ba8c3..54c228a 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6465,3 +6465,99 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6465,3 +6465,131 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -3953,6 +4302,38 @@ index 92ba8c3..e7afae6 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Memberitahu anda semasa dibuka jika versi aplikasi yang lebih baharu sudah keluar."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Membaca semua fail dan menyahkod format yang tiada penyahkod pada peranti ini."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Menyahkod AV1, di dalam FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Membaca dan menukar metadata Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Menyahkod objek TrueHD Atmos untuk audio objek."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Menyahkod sarikata teleteks, di dalam FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Melukis sarikata ASS dan SSA dengan gayanya."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Penyahkod perkakasan Apple, untuk HEVC, H.264 dan format lain peranti ini."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Meningkatkan skala anime dalam penskala seni garis enjin."
 diff --git a/packages/web/src/locales/nb.po b/packages/web/src/locales/nb.po
 index d3526d5..bc1c24b 100644
 --- a/packages/web/src/locales/nb.po
@@ -4002,10 +4383,10 @@ index 429f7cd..e1af451 100644
 +msgid "Disk"
 +msgstr "Schijf"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 6168c2d..2d87a8a 100644
+index 6168c2d..a91ea67 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6471,3 +6471,99 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6471,3 +6471,131 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -4105,11 +4486,43 @@ index 6168c2d..2d87a8a 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Przy otwarciu informuje, że wyszła nowsza wersja aplikacji."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Odczytuje każdy plik i dekoduje to, do czego to urządzenie nie ma dekodera."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Dekoduje AV1 wewnątrz FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Odczytuje i konwertuje metadane Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Dekoduje obiekty TrueHD Atmos na potrzeby dźwięku obiektowego."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Dekoduje napisy telegazety wewnątrz FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Rysuje napisy ASS i SSA wraz z ich stylami."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Sprzętowy dekoder Apple, obsługujący HEVC, H.264 i inne formaty tego urządzenia."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Poprawia jakość anime w skalerze linii silnika."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 1749c94..59f4bdf 100644
+index 1749c94..aca81a6 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6465,3 +6465,99 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6465,3 +6465,131 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -4209,11 +4622,43 @@ index 1749c94..59f4bdf 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Avisa ao abrir quando sair uma versão mais nova do app."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Lê todos os arquivos e decodifica o que este dispositivo não tem decodificador para tratar."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Decodifica AV1, dentro do FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Lê e converte os metadados do Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Decodifica os objetos do TrueHD Atmos para o áudio de objetos."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Decodifica legendas de teletexto, dentro do FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Desenha as legendas ASS e SSA com seus estilos."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "O decodificador de hardware da Apple, para HEVC, H.264 e os outros formatos deste dispositivo."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Melhora a imagem de animes com o escalador de traços do mecanismo."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 0555b3c..aead5e1 100644
+index 0555b3c..da098fb 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6603,3 +6603,99 @@ msgstr "O seu histórico e totais."
+@@ -6603,3 +6603,131 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4313,11 +4758,43 @@ index 0555b3c..aead5e1 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Avisa ao abrir quando sair uma versão mais recente da app."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Lê todos os ficheiros e descodifica o que este dispositivo não consegue descodificar."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Descodifica AV1, dentro do FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Lê e converte os metadados Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Descodifica os objetos TrueHD Atmos para o áudio de objetos."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Descodifica as legendas de teletexto, dentro do FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Desenha as legendas ASS e SSA com os seus estilos."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "O descodificador de hardware da Apple, para HEVC, H.264 e os outros formatos deste dispositivo."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Amplia anime com o ampliador de traço do motor."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index ae52c24..63a98ef 100644
+index ae52c24..39faec7 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6561,3 +6561,99 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6561,3 +6561,131 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4417,6 +4894,38 @@ index ae52c24..63a98ef 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Îți spune la deschidere când a apărut o versiune mai nouă a aplicației."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Citește fiecare fișier și decodează ceea ce acest dispozitiv nu are cu ce decoda."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "Decodează AV1, în interiorul FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Citește și convertește metadatele Dolby Vision."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Decodează obiectele TrueHD Atmos pentru sunetul pe obiecte."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "Decodează subtitrările teletext, în interiorul FFmpeg."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "Desenează subtitrările ASS și SSA cu stilurile lor."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Decodorul hardware Apple, pentru HEVC, H.264 și celelalte formate ale acestui dispozitiv."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Mărește rezoluția animeurilor în scalerul de linii al motorului."
 diff --git a/packages/web/src/locales/ru.po b/packages/web/src/locales/ru.po
 index ce4e2c7..e3bc265 100644
 --- a/packages/web/src/locales/ru.po
@@ -4490,10 +4999,10 @@ index fa2db95..5411876 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index a2c432e..dc32d8b 100644
+index a2c432e..1dfc29a 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6613,3 +6613,99 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6613,3 +6613,131 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4593,6 +5102,38 @@ index a2c432e..dc32d8b 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "Açılırken uygulamanın daha yeni bir sürümü çıktıysa size bildirir."
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "Tüm dosyaları okur ve bu cihazın çözücüsü olmayan biçimleri çözer."
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "FFmpeg içinde AV1'i çözer."
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "Dolby Vision meta verilerini okur ve dönüştürür."
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "Nesne tabanlı ses için TrueHD Atmos nesnelerini çözer."
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "FFmpeg içinde teletekst altyazılarını çözer."
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "ASS ve SSA altyazılarını stilleriyle çizer."
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Apple'ın donanım çözücüsü; HEVC, H.264 ve bu cihazın diğer biçimleri için."
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "Motorun çizgi sanatı ölçekleyicisinde animeyi yüksek çözünürlüğe yükseltir."
 diff --git a/packages/web/src/locales/vi.po b/packages/web/src/locales/vi.po
 index 59c31b3..0d2ae19 100644
 --- a/packages/web/src/locales/vi.po
@@ -4618,10 +5159,10 @@ index 59c31b3..0d2ae19 100644
 +msgid "Disk"
 +msgstr "Ổ đĩa"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index 3348bf9..70334bd 100644
+index 3348bf9..a18bddf 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6622,3 +6622,99 @@ msgstr "你的观看历史和统计数据。"
+@@ -6622,3 +6622,131 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4721,6 +5262,38 @@ index 3348bf9..70334bd 100644
 +#: src/app/settings/apps.tsx
 +msgid "Tells you when a newer version of the app is out, as it opens."
 +msgstr "打开时告诉你应用是否有更新的版本。"
++
++#: src/app/settings/about.tsx
++msgid "Reads every file and decodes what this device has no decoder for."
++msgstr "读取所有文件，并解码本设备没有解码器的格式。"
++
++#: src/app/settings/about.tsx
++msgid "Decodes AV1, inside FFmpeg."
++msgstr "在 FFmpeg 中解码 AV1。"
++
++#: src/app/settings/about.tsx
++msgid "Reads and converts the Dolby Vision metadata."
++msgstr "读取并转换 Dolby Vision 元数据。"
++
++#: src/app/settings/about.tsx
++msgid "Decodes TrueHD Atmos objects for object audio."
++msgstr "解码 TrueHD Atmos 对象，用于对象音频。"
++
++#: src/app/settings/about.tsx
++msgid "Decodes teletext subtitles, inside FFmpeg."
++msgstr "在 FFmpeg 中解码图文电视字幕。"
++
++#: src/app/settings/about.tsx
++msgid "Draws ASS and SSA subtitles with their styles."
++msgstr "按样式绘制 ASS 和 SSA 字幕。"
++
++#: src/app/settings/about.tsx
++msgid "Apple's hardware decoder, for HEVC, H.264 and this device's other formats."
++msgstr "Apple 的硬件解码器，支持 HEVC、H.264 以及本设备的其他格式。"
++
++#: src/app/settings/about.tsx
++msgid "Upscales anime in the engine's line-art scaler."
++msgstr "在引擎的线条艺术缩放器中放大动漫画面。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 6786a1a..a947913 100644
 --- a/packages/web/src/styles.css

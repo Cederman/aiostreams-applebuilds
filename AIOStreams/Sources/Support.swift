@@ -131,33 +131,94 @@ enum AppInfo {
 
     static var player: String { "AetherEngine \(AetherEngine.version)" }
 
-    /// What the app ships besides the page, in the page's own list's shape.
+    /// Built with TrueHD Atmos and DTS:X height channels (`HEIGHT_CHANNELS`, Packages/AetherEngineHeights), which
+    /// links LibTrueHD: the same module either way, so read from the engine.
+    static var heightChannels: Bool { enabledOptionalComponents.contains(.trueHDObjectAudio) }
+
+    /// What the app ships besides the page, for the page's Licences list, as the Apple TV app's list
+    /// (`AppAnswers.licenses` there). FFmpegBuild bundles dav1d, zimg and libzvbi (its README's licence
+    /// table; libzvbi's GPL files are left out of that build), a build with height channels links LibTrueHD
+    /// with truehdd's crates (Apache-2.0) through the engine's `TrueHDObjectAudio`, swift-libass bundles
+    /// libass with FreeType, FriBidi, HarfBuzz, fontconfig and libpng (its README's prebuilt versions), and
+    /// the engine compiles Anime4K's kernels into its line-art scaler whether or not it runs.
     static var licenses: [String: Any] {
-        let lgpl = "GNU Lesser General Public License v3.0, with the AetherEngine App Store / DRM exception. https://github.com/mickey2266/AetherEngine/blob/b9f45e434808656b2b7361f4d4b1a71da30c77f1/LICENSE"
-        let ffmpeg = "GNU Lesser General Public License v2.1 or later. Built by FFmpegBuild, whose LICENSES folder lists every component: https://github.com/superuser404notfound/FFmpegBuild/tree/main/LICENSES"
-        let mit = { (holder: String) in """
-        MIT License
-
-        Copyright (c) \(holder)
-
-        Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-        The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-        """ }
+        let engine: [String: Any] = ["name": "AIOStreams engine", "licence": "AGPL-3.0-only",
+                                     "url": "https://github.com/AIOStreams/engine", "texts": [11, 2]]
+        var libraries: [[String: Any]] = [
+            // The fork the app is built with, at its pin.
+            ["name": "AetherEngine", "version": AetherEngine.version, "licence": "LGPL-3.0",
+             "url": "https://github.com/mickey2266/AetherEngine", "texts": [0]],
+            // Its yenc and gf16 crates are MIT; the crates.io crates it builds in follow, each its own (`engineCrates`).
+            engine.merging(EngineHost.version.map { ["version": $0] } ?? [:]) { $1 },
+            ["name": "FFmpeg (FFmpegBuild)", "licence": "LGPL-2.1-or-later", "url": "https://github.com/superuser404notfound/FFmpegBuild", "texts": [1]],
+            ["name": "dav1d (FFmpegBuild)", "licence": "BSD-2-Clause", "url": "https://code.videolan.org/videolan/dav1d", "texts": [3]],
+            ["name": "zimg (FFmpegBuild)", "licence": "WTFPL", "url": "https://github.com/sekrit-twc/zimg", "texts": [4]],
+            ["name": "libzvbi (FFmpegBuild)", "licence": "LGPL-2.0-or-later", "url": "https://github.com/zapping-vbi/zvbi", "texts": [5, 2]],
+            ["name": "libdovi (LibDovi)", "licence": "MIT", "url": "https://github.com/quietvoid/dovi_tool", "texts": [2]],
+        ]
+        if heightChannels {
+            libraries += [
+                ["name": "LibTrueHD", "licence": "MIT", "url": "https://github.com/superuser404notfound/LibTrueHD", "texts": [2]],
+                ["name": "truehd and oamd (truehdd, in LibTrueHD)", "licence": "Apache-2.0", "url": "https://github.com/truehdd/truehdd", "texts": [10]],
+            ]
+        }
+        libraries += [
+            ["name": "swift-libass", "licence": "MIT", "url": "https://github.com/mihai8804858/swift-libass", "texts": [2]],
+            ["name": "libass", "version": "0.17.3", "licence": "ISC", "url": "https://github.com/libass/libass", "texts": [6]],
+            ["name": "FreeType", "version": "2.13.2", "licence": "FTL OR GPL-2.0-or-later", "url": "https://freetype.org", "texts": [7]],
+            ["name": "FriBidi", "version": "1.0.14", "licence": "LGPL-2.1-or-later", "url": "https://github.com/fribidi/fribidi", "texts": [1]],
+            ["name": "HarfBuzz", "version": "8.5.0", "licence": "MIT", "url": "https://github.com/harfbuzz/harfbuzz", "texts": [2]],
+            ["name": "fontconfig", "version": "2.15.0", "url": "https://www.freedesktop.org/wiki/Software/fontconfig/", "texts": [9]],
+            ["name": "libpng", "version": "1.6.43", "licence": "libpng-2.0", "url": "http://www.libpng.org/pub/png/libpng.html", "texts": [8]],
+            ["name": "Anime4K", "licence": "MIT", "url": "https://github.com/bloc97/Anime4K", "texts": [2]],
+        ]
+        libraries += engineCrates.map { crate -> [String: Any] in
+            ["name": crate.name, "version": crate.version, "licence": crate.licence, "url": crate.url,
+             "texts": texts(of: crate.licence)]
+        }
         return [
             "type": "licenses",
-            "texts": [lgpl, ffmpeg, mit("quietvoid and contributors"), mit("2019-2021 bloc97\nAll rights reserved.")],
-            "libraries": [
-                ["name": "AetherEngine", "version": AetherEngine.version, "licence": "LGPL-3.0-only",
-                 "url": "https://github.com/mickey2266/AetherEngine", "texts": [0]],
-                ["name": "FFmpeg", "licence": "LGPL-2.1-or-later", "url": "https://ffmpeg.org", "texts": [1]],
-                ["name": "libdovi", "licence": "MIT", "url": "https://github.com/quietvoid/dovi_tool", "texts": [2]],
-                // The line-art scaler's kernels, compiled into the engine whether or not it runs.
-                ["name": "Anime4K", "licence": "MIT", "url": "https://github.com/bloc97/Anime4K", "texts": [3]],
+            "texts": [
+                "GNU Lesser General Public License, version 3, with AetherEngine's Apple Store exception: https://github.com/mickey2266/AetherEngine/blob/b9f45e434808656b2b7361f4d4b1a71da30c77f1/LICENSE",
+                "GNU Lesser General Public License, version 2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html",
+                "MIT License: https://opensource.org/license/mit",
+                "BSD 2-Clause License: https://opensource.org/license/bsd-2-clause",
+                "WTFPL: https://www.wtfpl.net/about/",
+                "GNU Library General Public License, version 2: https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html",
+                "ISC License: https://opensource.org/license/isc-license-txt",
+                "FreeType License (or GPL-2.0): https://gitlab.freedesktop.org/freetype/freetype/-/blob/master/docs/FTL.TXT",
+                "PNG Reference Library License, version 2: https://github.com/pnggroup/libpng/blob/libpng16/LICENSE",
+                "Fontconfig licence (MIT style): https://gitlab.freedesktop.org/fontconfig/fontconfig/-/blob/main/COPYING",
+                "Apache License, version 2.0: https://www.apache.org/licenses/LICENSE-2.0 (LibTrueHD's NOTICE: https://github.com/superuser404notfound/LibTrueHD/blob/main/NOTICE)",
+                "GNU Affero General Public License, version 3: https://www.gnu.org/licenses/agpl-3.0.html",
+                // The engine's crates.io crates also use these (`licenceTexts`).
+                "Apache License, version 2.0: https://www.apache.org/licenses/LICENSE-2.0",
+                "Zero-Clause BSD License: https://opensource.org/license/0bsd",
+                "The Unlicense: https://unlicense.org",
+                "BSD 3-Clause License: https://opensource.org/license/bsd-3-clause",
+                "BSD 1-Clause License: https://opensource.org/license/bsd-1-clause",
+                "zlib License: https://opensource.org/license/zlib",
+                "Unicode License v3: https://www.unicode.org/license.txt",
+                "Community Data License Agreement, Permissive, version 2.0: https://cdla.dev/permissive-2-0/",
             ],
+            "libraries": libraries,
         ]
+    }
+
+    /// Each SPDX licence the engine's crates name, by its text's place in `licenses`' texts.
+    private static let licenceTexts: [String: Int] = [
+        "LGPL-2.1": 1, "LGPL-2.1-or-later": 1, "MIT": 2, "BSD-2-Clause": 3, "WTFPL": 4, "ISC": 6,
+        "AGPL-3.0-only": 11, "AGPL-3.0": 11, "Apache-2.0": 12, "0BSD": 13, "Unlicense": 14,
+        "BSD-3-Clause": 15, "BSD-1-Clause": 16, "Zlib": 17, "Unicode-3.0": 18, "CDLA-Permissive-2.0": 19,
+    ]
+
+    /// The texts of each licence an SPDX expression names, as "MIT OR Apache-2.0", in its order and once each.
+    private static func texts(of expression: String) -> [Int] {
+        var found: [Int] = []
+        for id in expression.components(separatedBy: CharacterSet(charactersIn: " ()/")) {
+            if let text = licenceTexts[id], !found.contains(text) { found.append(text) }
+        }
+        return found
     }
 }
 

@@ -6,6 +6,11 @@ Engine/Cargo.lock, with each one's licence and repository, for the page's Licenc
 
     python3 scripts/engine-licences.py                  # cargo metadata, from Engine/ (needs cargo)
     python3 scripts/engine-licences.py --crates-io      # crates.io's API instead, for a machine without cargo
+
+The iPhone and iPad app's engine is its own crate, so it has a list of its own (`Support.licenses`), from the
+repository's root:
+
+    python3 AIOStreamsTVOS/scripts/engine-licences.py --engine native/engine --out AIOStreams/Sources/EngineLicences.swift
 """
 import json
 import pathlib
@@ -16,8 +21,18 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LOCK = ROOT / "Engine" / "Cargo.lock"
-OUT = ROOT / "App" / "Support" / "EngineLicences.swift"
+
+
+def option(name, default):
+    """`--name value` from the command line, relative to where it runs; `default` without it."""
+    if name in sys.argv:
+        return pathlib.Path(sys.argv[sys.argv.index(name) + 1]).resolve()
+    return default
+
+
+ENGINE = option("--engine", ROOT / "Engine")
+LOCK = ENGINE / "Cargo.lock"
+OUT = option("--out", ROOT / "App" / "Support" / "EngineLicences.swift")
 AGENT = "AIOStreamsTVOS licence list (github.com/mickey2266/AIOStreamsTVOS)"
 
 
@@ -36,7 +51,7 @@ def from_cargo():
     """Each locked crate's licence and repository, as cargo reads them from the crates themselves."""
     out = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--locked"],
-        cwd=ROOT / "Engine", check=True, capture_output=True, text=True,
+        cwd=ENGINE, check=True, capture_output=True, text=True,
     ).stdout
     known = {(p["name"], p["version"]): p for p in json.loads(out)["packages"]}
     found = {}
@@ -75,6 +90,8 @@ def swift(found):
     def text(s):
         return json.dumps(s, ensure_ascii=False)
 
+    lock = LOCK.relative_to(ROOT.parent if not LOCK.is_relative_to(ROOT) else ROOT)
+
     rows = []
     for (name, version), (licence, repository) in sorted(found.items()):
         url = repository or f"https://crates.io/crates/{name}"
@@ -83,9 +100,9 @@ def swift(found):
             f"licence: {text(licence or 'unknown')}, url: {text(url)}),"
         )
     return (
-        "// Written by scripts/engine-licences.py from Engine/Cargo.lock; run it again after the lock changes.\n"
+        f"// Written by AIOStreamsTVOS/scripts/engine-licences.py from {lock}; run it again after the lock changes.\n"
         "\n"
-        "/// A crates.io crate the engine is built with, for the page's Licences list (`AppAnswers.licenses`).\n"
+        "/// A crates.io crate the engine is built with, for the page's Licences list (the app's `licenses`).\n"
         "struct EngineCrate {\n"
         "    let name: String\n"
         "    let version: String\n"
@@ -104,7 +121,7 @@ def main():
     if missing:
         sys.exit("No licence found for " + ", ".join(f"{n} {v}" for n, v in missing))
     OUT.write_text(swift(found))
-    print(f"Wrote {len(found)} crates to {OUT.relative_to(ROOT)}")
+    print(f"Wrote {len(found)} crates to {OUT}")
 
 
 if __name__ == "__main__":

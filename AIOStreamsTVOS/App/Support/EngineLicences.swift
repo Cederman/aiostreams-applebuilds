@@ -1,6 +1,6 @@
-// Written by scripts/engine-licences.py from Engine/Cargo.lock; run it again after the lock changes.
+// Written by AIOStreamsTVOS/scripts/engine-licences.py from Engine/Cargo.lock; run it again after the lock changes.
 
-/// A crates.io crate the engine is built with, for the page's Licences list (`AppAnswers.licenses`).
+/// A crates.io crate the engine is built with, for the page's Licences list (the app's `licenses`).
 struct EngineCrate {
     let name: String
     let version: String
