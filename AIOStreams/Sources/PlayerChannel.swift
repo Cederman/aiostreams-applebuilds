@@ -52,8 +52,14 @@ final class PlayerChannel {
     /// catch-up archive, which can't be read from anywhere but their start.
     private var frames: FrameExtractor?
     private var framesAllowed = false
-    /// The web app's Sound settings: the channel cap, dialogue boost, night mode and binaural.
+    /// The web app's Sound settings as the page sent them: the channel cap, dialogue boost, night mode
+    /// and binaural.
+    private var askedShaping = AudioShaping()
+    /// What the engine shapes with: `askedShaping`, with binaural only where the output takes it
+    /// (`BinauralOutput`).
     private var shaping = AudioShaping()
+    /// Why binaural is off though asked for, for the log and diagnostics; nil when it's on or not asked.
+    private var binauralHeld: String?
     /// The page's Dolby Vision switch: off plays a Dolby Vision video as its HDR10 / HLG base layer.
     private var dolbyVision = true
     /// The page's Dolby Vision profile 7 FEL switch, sent only as on with Dolby Vision on too. Off until the
@@ -266,6 +272,11 @@ final class PlayerChannel {
     // MARK: - From the engine
 
     private func observe() {
+        // Headphones in or out, AirPods connected, AirPlay picked: binaural follows the output.
+        NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.applyShaping() }
+            .store(in: &bag)
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in self?.wentAway() }
             .store(in: &bag)
@@ -1033,12 +1044,34 @@ final class PlayerChannel {
     /// The Sound settings as the engine shapes audio, which a playing title takes up where it is.
     private func setShaping(_ message: [String: Any]) {
         let channels = ["stereo": 2, "5.1": 6, "7.1": 8][message["audioChannels"] as? String ?? "auto"]
-        let next = AudioShaping(
+        askedShaping = AudioShaping(
             maxChannels: channels,
             dialogueGainDB: JSON.number(message["dialogueBoost"]) ?? 0,
             compressor: JSON.flag(message["nightMode"]) == true ? .night : nil,
             binaural: JSON.flag(message["binaural"]) == true
         )
+        applyShaping()
+    }
+
+    /**
+     * The page's shaping, with binaural kept to headphones that take it: not the speaker, AirPlay, HDMI
+     * or a car, where a headphone mix would only be squeezed into stereo, and not AirPods or Beats,
+     * which render surround themselves with Apple's head-tracked Spatial Audio. Run again as the output
+     * changes, which a playing title takes up where it is.
+     */
+    private func applyShaping() {
+        var next = askedShaping
+        var held: String?
+        if next.binaural {
+            let output = BinauralOutput.check(AVAudioSession.sharedInstance().currentRoute.outputs)
+            next.binaural = output.takesBinaural
+            held = output.takesBinaural ? nil : output.reason
+        }
+        let heldChanged = held != binauralHeld
+        binauralHeld = held
+        if heldChanged, askedShaping.binaural {
+            AppLog.info("player", held.map { "binaural off: \($0)" } ?? "binaural on: headphones")
+        }
         guard next != shaping else { return }
         shaping = next
         AppLog.info("player", "audio shaping \(next.summary)")
@@ -1697,7 +1730,8 @@ final class PlayerChannel {
             "Route: \(engine.videoRoute.rawValue)",
             "Audio: \(engine.audioDelivery.rawValue) \(engine.activeAudioDecoder ?? "")",
             // Whether Dialogue boost, Night mode, the channel cap and binaural reach the sound.
-            "Audio shaping: \(shaping.summary) (\(engine.audioShapingState))",
+            "Audio shaping: \(shaping.summary) (\(engine.audioShapingState))"
+                + (binauralHeld.map { "; binaural off: \($0)" } ?? ""),
             "Video: \(engine.sourceVideoCodecName ?? "?") \(engine.sourceVideoWidth)x\(engine.sourceVideoHeight) \(engine.videoFormat)",
             "Decoder: \(engine.activeVideoDecoder ?? "?")",
         ].joined(separator: "\n") + catchUpDiagnostics
@@ -1708,5 +1742,33 @@ final class PlayerChannel {
         guard catchUpBreaks > 0 else { return "" }
         return (["", "Catch-up breaks: \(catchUpBreaks), \(catchUpSkippedMinutes) minutes skipped; last \(catchUpBreakLog.count), newest last:"]
             + catchUpBreakLog.map { "  " + $0 }).joined(separator: "\n")
+    }
+}
+
+/**
+ * Whether an output takes the binaural mix (Settings > Audio > Binaural for headphones): wired, Bluetooth
+ * and USB headphones do. AirPods and Beats don't, as they render surround themselves with Apple's
+ * head-tracked Spatial Audio, which a stereo mix would replace; they're told by the system's Spatial
+ * Audio flag for the output, and by name where that's off. Speakers, AirPlay, HDMI and CarPlay don't.
+ */
+enum BinauralOutput {
+    struct Decision {
+        let takesBinaural: Bool
+        /// Why not, for the log.
+        let reason: String
+    }
+
+    private static let headphones: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothLE, .usbAudio]
+
+    static func check(_ outputs: [AVAudioSessionPortDescription]) -> Decision {
+        guard let port = outputs.first else { return Decision(takesBinaural: false, reason: "no output") }
+        guard headphones.contains(port.portType) else {
+            return Decision(takesBinaural: false, reason: "output is \(port.portType.rawValue)")
+        }
+        let name = port.portName.lowercased()
+        if port.isSpatialAudioEnabled || name.contains("airpods") || name.contains("beats") {
+            return Decision(takesBinaural: false, reason: "\(port.portName) has Spatial Audio")
+        }
+        return Decision(takesBinaural: true, reason: "")
     }
 }
