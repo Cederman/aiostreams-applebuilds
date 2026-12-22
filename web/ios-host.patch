@@ -774,7 +774,7 @@ index b5fd808..d1af25f 100644
    );
  }
 diff --git a/packages/web/src/app/settings/player.tsx b/packages/web/src/app/settings/player.tsx
-index a4ee30f..4f41b6a 100644
+index a4ee30f..410dd62 100644
 --- a/packages/web/src/app/settings/player.tsx
 +++ b/packages/web/src/app/settings/player.tsx
 @@ -45,7 +45,10 @@ import {
@@ -930,6 +930,45 @@ index a4ee30f..4f41b6a 100644
        {(shell ? canUpscale() : webGpu) && (
          <Switch
            side="right"
+@@ -471,6 +560,7 @@ function VideoCard() {
+           onValueChange={setUpscaling}
+         />
+       )}
++      {currentHost().name === 'ios-app' && <IosUpscalingSwitches />}
+       {info?.superResolution && (
+         <Switch
+           side="right"
+@@ -633,3 +723,30 @@ function MpvConfigCard() {
+     </SettingsCard>
+   );
+ }
++
++/**
++ * The iOS app's upscaling of what isn't anime (`settings.video.upscalingOther`) and of live channels
++ * (`settings.video.upscalingLive`), as the Apple TV app's.
++ */
++function IosUpscalingSwitches() {
++  const [other, setOther] = useSetting(settings.video.upscalingOther);
++  const [live, setLive] = useSetting(settings.video.upscalingLive);
++  return (
++    <>
++      <Switch
++        side="right"
++        label={t`Upscale other video`}
++        help={t`Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is.`}
++        value={other}
++        onValueChange={setOther}
++      />
++      <Switch
++        side="right"
++        label={t`Upscale live channels`}
++        help={t`Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too.`}
++        value={live}
++        onValueChange={setLive}
++      />
++    </>
++  );
++}
 diff --git a/packages/web/src/app/settings/theme.tsx b/packages/web/src/app/settings/theme.tsx
 index 08e98c2..88fdb8d 100644
 --- a/packages/web/src/app/settings/theme.tsx
@@ -2540,9 +2579,18 @@ index 0000000..58494cf
 +  },
 +});
 diff --git a/packages/web/src/lib/hosts/shell/player.ts b/packages/web/src/lib/hosts/shell/player.ts
-index 2c6f455..0a0cfbb 100644
+index 2c6f455..533f53b 100644
 --- a/packages/web/src/lib/hosts/shell/player.ts
 +++ b/packages/web/src/lib/hosts/shell/player.ts
+@@ -15,7 +15,7 @@ import {
+   subtitleScale,
+ } from '@/lib/subtitles/style';
+ import { parseChapters } from '@/lib/playback/chapters';
+-import { upscalingOn } from '@/lib/playback/upscaling';
++import { upscalingAnime, upscalingOn } from '@/lib/playback/upscaling';
+ import type { Span } from '@/lib/subtitles/align';
+ import {
+   ownTrackLabel,
 @@ -33,6 +33,7 @@ import {
    type VideoFrame,
  } from '@/lib/playback/engine';
@@ -2560,7 +2608,7 @@ index 2c6f455..0a0cfbb 100644
    let unsubscribe = () => {};
  
    const load = (played: PlayedFile, append: boolean) => {
-@@ -140,12 +143,22 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -140,12 +143,25 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
        url: played.url,
        headers: live ? liveHeaders(played.headers) : played.headers,
        startMs: played.startMs,
@@ -2569,6 +2617,9 @@ index 2c6f455..0a0cfbb 100644
 +        ? played.source.RunTimeTicks / 10_000
 +        : undefined,
        live,
++      // A guide programme played as an item is a catch-up from its channel's archive, which the iOS
++      // app upscales as a channel rather than as a video.
++      catchUp: !append && file?.item.Type === 'Program',
        append,
        audioLanguages: audioCodes(prefs, played.source),
        subtitleLanguages: subtitleLanguages(prefs),
@@ -2583,7 +2634,7 @@ index 2c6f455..0a0cfbb 100644
      });
    };
  
-@@ -219,6 +232,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -219,6 +235,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
                ...(m.passthrough !== undefined && {
                  passthrough: m.passthrough,
                }),
@@ -2595,7 +2646,7 @@ index 2c6f455..0a0cfbb 100644
              });
              if (idle === undefined || !adopting) return;
              adopting = false;
-@@ -280,7 +298,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -280,7 +301,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
              });
            }
            case 'fullscreen':
@@ -2606,7 +2657,7 @@ index 2c6f455..0a0cfbb 100644
              return;
            case 'error':
              return console.warn(m.message);
-@@ -306,8 +326,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -306,8 +329,11 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
          subtitleDelayMs: next.subtitleDelayMs,
          ...next.volume,
        });
@@ -2620,7 +2671,7 @@ index 2c6f455..0a0cfbb 100644
        if (!adopting) load(next, false);
      },
      close() {
-@@ -348,6 +371,12 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -348,6 +374,12 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
      },
      setSubtitleDelay: (subtitleDelayMs) =>
        send('player-set', { subtitleDelayMs }),
@@ -2633,7 +2684,7 @@ index 2c6f455..0a0cfbb 100644
      skipAhead: has('skips')
        ? (skips) => send('player-skips', { segments: skips })
        : undefined,
-@@ -372,7 +401,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
+@@ -372,7 +404,9 @@ export const appEngine: EngineFactory = (emit, { launched }) => {
      },
      toggleFullscreen: external
        ? () => send('player-set', { fullscreen: !fullscreen })
@@ -2644,7 +2695,7 @@ index 2c6f455..0a0cfbb 100644
      togglePictureInPicture: has('pictureInPicture')
        ? () => shell.send({ type: 'pip' })
        : undefined,
-@@ -560,9 +591,19 @@ export function playerSettings() {
+@@ -560,9 +594,23 @@ export function playerSettings() {
      dolbyVision: video.dolbyVision.read(),
      dialogueBoost: audio.dialogueBoost.read(),
      nightMode: audio.nightMode.read(),
@@ -2660,6 +2711,10 @@ index 2c6f455..0a0cfbb 100644
 +      dolbyVisionFel: video.dolbyVision.read() && video.dolbyVisionFel.read(),
 +      // Where the software player keeps what it has read: auto, memory or disk.
 +      softwareCache: settings.player.softwareCache.read(),
++      // Anime goes through the line-art scaler, anything else the engine's automatic route.
++      upscalingAnime: upscalingAnime(),
++      // Live channels and catch-up programmes upscaled, from the next one tuned to.
++      upscalingLive: video.upscalingLive.read(),
 +    }),
      frameRate: video.frameRate.read(),
      tunneling: video.tunneling.read(),
@@ -2902,6 +2957,40 @@ index 7327aaa..27aa262 100644
        if (stopped) return address.revoke();
        addresses.push(address);
        kept = new Map(kept).set(ms, { ...thumbnail, src: address.src });
+diff --git a/packages/web/src/lib/playback/upscaling.ts b/packages/web/src/lib/playback/upscaling.ts
+index 8ae6a20..4d39259 100644
+--- a/packages/web/src/lib/playback/upscaling.ts
++++ b/packages/web/src/lib/playback/upscaling.ts
+@@ -1,5 +1,6 @@
+ import React from 'react';
+ import { useItem } from '@/lib/jellyfin/queries';
++import { currentHost } from '@/lib/hosts';
+ import { settings } from '@/lib/settings';
+ import type { BaseItemDto } from '@/lib/jellyfin/types';
+ 
+@@ -26,8 +27,21 @@ export function onUpscalingChange(listener: () => void): () => void {
+   return () => listeners.delete(listener);
+ }
+ 
++/**
++ * The iOS app also has a setting of its own for what isn't anime, which its player upscales with the
++ * device's super resolution and Lanczos. Everywhere else only anime is upscaled.
++ */
+ export const upscalingOn = () =>
+-  picked ?? (anime && settings.video.upscaling.read());
++  picked ??
++  (anime
++    ? settings.video.upscaling.read()
++    : currentHost().name === 'ios-app' && settings.video.upscalingOther.read());
++
++/**
++ * Whether what plays is anime, by the test the Anime upscaling setting goes by. The iOS app takes its
++ * line-art scaler (Anime4K) from it, which suits drawn content only.
++ */
++export const upscalingAnime = () => anime;
+ 
+ export function pickUpscaling(on: boolean): void {
+   picked = on;
 diff --git a/packages/web/src/lib/playback/use-player.ts b/packages/web/src/lib/playback/use-player.ts
 index a348cbb..a7ab8f9 100644
 --- a/packages/web/src/lib/playback/use-player.ts
@@ -2939,7 +3028,7 @@ index a348cbb..a7ab8f9 100644
    };
  }
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index 2766cd2..30df54c 100644
+index 2766cd2..5962749 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
 @@ -280,6 +280,14 @@ export const PARTY_REACTIONS = ['👍', '😂', '😮', '😢', '❤️', '🔥'
@@ -3001,7 +3090,22 @@ index 2766cd2..30df54c 100644
      quality: device<number>('aiostreams-web-player-quality', 0, QUALITIES),
      back: device<PlayerBack>(
        'aiostreams-web-player-back',
-@@ -827,6 +858,26 @@ export const settings = {
+@@ -822,11 +853,41 @@ export const settings = {
+     ),
+     gpuSubtitles: device<boolean>('aiostreams-web-video-gpu-subtitles', true),
+     upscaling: device<boolean>('aiostreams-web-video-upscaling', false),
++    /** The iOS app's upscaling of everything that isn't anime, as the Apple TV app's. */
++    upscalingOther: device<boolean>(
++      'aiostreams-web-video-upscaling-other',
++      false
++    ),
++    /** The iOS app upscales live channels and catch-up programmes, as the Apple TV app does. */
++    upscalingLive: device<boolean>(
++      'aiostreams-web-video-upscaling-live',
++      false
++    ),
+     superResolution: device<boolean>(
+       'aiostreams-web-video-super-resolution',
        false
      ),
      hdrOutput: device<boolean>('aiostreams-web-video-hdr-output', false),
@@ -3028,7 +3132,7 @@ index 2766cd2..30df54c 100644
    },
    audio: {
      channels: device<AudioChannels>(
-@@ -871,6 +922,10 @@ export const settings = {
+@@ -871,6 +932,10 @@ export const settings = {
        undefined,
        ['aiostreams-app-night-mode']
      ),
@@ -3039,7 +3143,7 @@ index 2766cd2..30df54c 100644
      /** Positive plays the sound later than the picture. */
      delayMs: device<number>(
        'aiostreams-web-audio-delay',
-@@ -907,6 +962,8 @@ export const settings = {
+@@ -907,6 +972,8 @@ export const settings = {
          ['aiostreams-desktop-update-channel']
        )
      ),
@@ -3049,10 +3153,10 @@ index 2766cd2..30df54c 100644
        'aiostreams-android-pip',
      ]),
 diff --git a/packages/web/src/locales/ar.po b/packages/web/src/locales/ar.po
-index edeb79e..fe4485a 100644
+index edeb79e..1e93441 100644
 --- a/packages/web/src/locales/ar.po
 +++ b/packages/web/src/locales/ar.po
-@@ -6561,3 +6561,131 @@ msgstr "سجل مشاهدتك وإجمالياتها."
+@@ -6561,3 +6561,147 @@ msgstr "سجل مشاهدتك وإجمالياتها."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3184,6 +3288,22 @@ index edeb79e..fe4485a 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "يحسّن دقة الأنمي في أداة تكبير الخطوط الخاصة بالمحرّك."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "تحسين دقة الفيديو الآخر"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "يرفع دقة الأفلام والمسلسلات غير الأنمي التي تقل عن 1080p، بدءًا من iOS 26: فيديو SD مثل أقراص DVD بتقنية الدقة الفائقة في الجهاز، التي تنظّف آثار الضغط لكنها قد تُنعّم الوجوه والتفاصيل الدقيقة، و720p بتقنية Lanczos التي تحافظ على الحدة. تبقى فيديوهات HDR وDolby Vision والقنوات المباشرة والإعلانات التشويقية كما هي، ولا تُرفع دقة أي شيء عبر AirPlay. تغييره أثناء الفيديو يعيد فتح الفيديو من حيث هو."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "تحسين دقة القنوات المباشرة"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "يرفع دقة القنوات المباشرة التي تقل عن 1080p، بدءًا من iOS 26: قنوات SD بتقنية الدقة الفائقة في الجهاز، و720p بتقنية Lanczos. القناة المرفوعة الدقة تشغّل Dolby Digital Plus Atmos دون قنوات الارتفاع، وقد تُعرض ثوانيها الأولى قبل أن يبدأ رفع الدقة. تبقى قنوات HDR كما هي. يسري من القناة التالية التي تنتقل إليها. وتتبعه برامج الإعادة أيضًا."
 diff --git a/packages/web/src/locales/ca.po b/packages/web/src/locales/ca.po
 index 6a7db76..dabfefb 100644
 --- a/packages/web/src/locales/ca.po
@@ -3209,10 +3329,10 @@ index 6a7db76..dabfefb 100644
 +msgid "Disk"
 +msgstr "Disc"
 diff --git a/packages/web/src/locales/de.po b/packages/web/src/locales/de.po
-index 6903794..c908b48 100644
+index 6903794..c8798c9 100644
 --- a/packages/web/src/locales/de.po
 +++ b/packages/web/src/locales/de.po
-@@ -6544,3 +6544,131 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
+@@ -6544,3 +6544,147 @@ msgstr "Dein Wiedergabeverlauf und deine Gesamtstatistiken."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3344,11 +3464,27 @@ index 6903794..c908b48 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Skaliert Anime im Linienzeichnungs-Scaler der Engine hoch."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Anderes Video hochskalieren"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Skaliert Filme und Serien, die kein Anime sind, unter 1080p hoch, ab iOS 26: SD-Video wie DVDs mit der Super-Resolution des Geräts, die Kompressionsartefakte glättet, Gesichter und feine Details aber weicher machen kann, und 720p mit Lanczos, das scharf bleibt. HDR- und Dolby-Vision-Videos, Live-Sender und Trailer bleiben, wie sie sind, und über AirPlay wird nichts hochskaliert. Umschalten während eines Videos öffnet es an derselben Stelle neu."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Live-Kanäle hochskalieren"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Skaliert Live-Sender unter 1080p hoch, ab iOS 26: SD-Sender mit der Super-Resolution des Geräts, 720p mit Lanczos. Ein hochskalierter Sender spielt Dolby Digital Plus Atmos ohne Höhenkanäle, und seine ersten Sekunden können vor dem Hochskalieren laufen. HDR-Sender bleiben, wie sie sind. Gilt ab dem nächsten Sender, den du einschaltest. Catch-up-Sendungen folgen der Einstellung ebenfalls."
 diff --git a/packages/web/src/locales/el.po b/packages/web/src/locales/el.po
-index 929d579..e9f7db5 100644
+index 929d579..affaba5 100644
 --- a/packages/web/src/locales/el.po
 +++ b/packages/web/src/locales/el.po
-@@ -6471,3 +6471,131 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
+@@ -6471,3 +6471,147 @@ msgstr "Το ιστορικό παρακολούθησης και τα συνο
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Βίντεο YouTube"
@@ -3480,11 +3616,27 @@ index 929d579..e9f7db5 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Αναβαθμίζει την εικόνα των anime στον scaler γραμμών της μηχανής."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Αναβάθμιση άλλων βίντεο"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Αναβαθμίζει την ανάλυση ταινιών και σειρών που δεν είναι anime, κάτω από 1080p, από το iOS 26: βίντεο SD, όπως DVD, με την υπερανάλυση της συσκευής, που καθαρίζει τη συμπίεση αλλά μπορεί να μαλακώσει πρόσωπα και λεπτές λεπτομέρειες, και 720p με Lanczos, που κρατά την ευκρίνεια. Τα βίντεο HDR και Dolby Vision, τα ζωντανά κανάλια και τα τρέιλερ μένουν ως έχουν, και τίποτα δεν αναβαθμίζεται μέσω AirPlay. Η αλλαγή του κατά τη διάρκεια ενός βίντεο το ανοίγει ξανά στο ίδιο σημείο."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Αναβάθμιση ζωντανών καναλιών"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Αναβαθμίζει την ανάλυση ζωντανών καναλιών κάτω από 1080p, από το iOS 26: κανάλια SD με την υπερανάλυση της συσκευής, 720p με Lanczos. Ένα αναβαθμισμένο κανάλι παίζει Dolby Digital Plus Atmos χωρίς τα κανάλια ύψους, και τα πρώτα του δευτερόλεπτα μπορεί να παίξουν πριν ξεκινήσει η αναβάθμιση. Τα κανάλια HDR μένουν ως έχουν. Ισχύει από το επόμενο κανάλι που θα επιλέξετε. Τα προγράμματα catch-up το ακολουθούν επίσης."
 diff --git a/packages/web/src/locales/en-GB.po b/packages/web/src/locales/en-GB.po
-index 7766f09..bb65780 100644
+index 7766f09..c7f032a 100644
 --- a/packages/web/src/locales/en-GB.po
 +++ b/packages/web/src/locales/en-GB.po
-@@ -6716,3 +6716,131 @@ msgstr "Your watch history and totals."
+@@ -6716,3 +6716,147 @@ msgstr "Your watch history and totals."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "YouTube video"
@@ -3616,6 +3768,22 @@ index 7766f09..bb65780 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Upscales anime in the engine's line-art scaler."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Upscale other video"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Upscale live channels"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
 diff --git a/packages/web/src/locales/en.po b/packages/web/src/locales/en.po
 index 0141e68..ccd913d 100644
 --- a/packages/web/src/locales/en.po
@@ -3641,10 +3809,10 @@ index 0141e68..ccd913d 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/es.po b/packages/web/src/locales/es.po
-index 3a58e18..137c7ab 100644
+index 3a58e18..3db264f 100644
 --- a/packages/web/src/locales/es.po
 +++ b/packages/web/src/locales/es.po
-@@ -6565,3 +6565,131 @@ msgstr "Tu historial de visualizaciones y totales."
+@@ -6565,3 +6565,147 @@ msgstr "Tu historial de visualizaciones y totales."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3776,6 +3944,22 @@ index 3a58e18..137c7ab 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Escala el anime con el escalador de dibujo lineal del motor."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Escalar otros videos"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Escala las películas y series que no son anime, por debajo de 1080p, desde iOS 26: el vídeo SD, como los DVD, con la superresolución del dispositivo, que limpia la compresión pero puede suavizar caras y detalles finos, y el 720p con Lanczos, que lo mantiene nítido. Los vídeos HDR y Dolby Vision, los canales en directo y los tráileres se quedan como están, y nada se escala por AirPlay. Cambiarlo durante un vídeo lo vuelve a abrir donde está."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Escalar canales en directo"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Escala los canales en directo por debajo de 1080p, desde iOS 26: los canales SD con la superresolución del dispositivo, el 720p con Lanczos. Un canal escalado reproduce Dolby Digital Plus Atmos sin sus canales de altura, y sus primeros segundos pueden reproducirse antes de que empiece el escalado. Los canales HDR se quedan como están. Se aplica desde el siguiente canal que sintonices. Los programas de catch-up también lo siguen."
 diff --git a/packages/web/src/locales/fi.po b/packages/web/src/locales/fi.po
 index 60bf403..59a27d5 100644
 --- a/packages/web/src/locales/fi.po
@@ -3801,10 +3985,10 @@ index 60bf403..59a27d5 100644
 +msgid "Disk"
 +msgstr "Levy"
 diff --git a/packages/web/src/locales/fr.po b/packages/web/src/locales/fr.po
-index c7ea34e..36de517 100644
+index c7ea34e..e5fda10 100644
 --- a/packages/web/src/locales/fr.po
 +++ b/packages/web/src/locales/fr.po
-@@ -6617,3 +6617,131 @@ msgstr "Votre historique de visionnage et totaux."
+@@ -6617,3 +6617,147 @@ msgstr "Votre historique de visionnage et totaux."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -3936,6 +4120,22 @@ index c7ea34e..36de517 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Agrandit les animes avec le scaler de dessins au trait du moteur."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Agrandir les autres vidéos"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Met à l'échelle les films et séries qui ne sont pas des anime, en dessous de 1080p, à partir d'iOS 26 : la vidéo SD, comme les DVD, avec la super-résolution de l'appareil, qui nettoie la compression mais peut adoucir les visages et les détails fins, et le 720p avec Lanczos, qui garde la netteté. Les vidéos HDR et Dolby Vision, les chaînes en direct et les bandes-annonces restent telles quelles, et rien n'est mis à l'échelle via AirPlay. Le changer pendant une vidéo la rouvre là où elle en est."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Améliorer la résolution des chaînes en direct"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Met à l'échelle les chaînes en direct en dessous de 1080p, à partir d'iOS 26 : les chaînes SD avec la super-résolution de l'appareil, le 720p avec Lanczos. Une chaîne mise à l'échelle lit le Dolby Digital Plus Atmos sans ses canaux de hauteur, et ses premières secondes peuvent passer avant que la mise à l'échelle commence. Les chaînes HDR restent telles quelles. Prend effet à partir de la prochaine chaîne regardée. Les programmes en replay le suivent aussi."
 diff --git a/packages/web/src/locales/he.po b/packages/web/src/locales/he.po
 index 8791a21..07b84ec 100644
 --- a/packages/web/src/locales/he.po
@@ -3961,10 +4161,10 @@ index 8791a21..07b84ec 100644
 +msgid "Disk"
 +msgstr "דיסק"
 diff --git a/packages/web/src/locales/id.po b/packages/web/src/locales/id.po
-index 7c42d94..b44debc 100644
+index 7c42d94..7b9a048 100644
 --- a/packages/web/src/locales/id.po
 +++ b/packages/web/src/locales/id.po
-@@ -6584,3 +6584,131 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
+@@ -6584,3 +6584,147 @@ msgstr "Riwayat tontonan dan total aktivitas menonton Anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4096,11 +4296,27 @@ index 7c42d94..b44debc 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Meningkatkan resolusi anime dengan pengskala line-art milik mesin."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Tingkatkan resolusi video lain"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Meningkatkan resolusi film dan serial yang bukan anime, di bawah 1080p, mulai iOS 26: video SD, seperti DVD, dengan resolusi super perangkat, yang membersihkan kompresi tetapi bisa melembutkan wajah dan detail halus, dan 720p dengan Lanczos, yang tetap tajam. Video HDR dan Dolby Vision, saluran langsung, dan trailer tetap seperti apa adanya, dan tidak ada yang ditingkatkan melalui AirPlay. Mengubahnya saat video diputar membuka ulang video di posisi yang sama."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Tingkatkan resolusi saluran langsung"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Meningkatkan resolusi saluran langsung di bawah 1080p, mulai iOS 26: saluran SD dengan resolusi super perangkat, 720p dengan Lanczos. Saluran yang ditingkatkan memutar Dolby Digital Plus Atmos tanpa kanal ketinggian, dan beberapa detik pertamanya bisa diputar sebelum peningkatan dimulai. Saluran HDR tetap seperti apa adanya. Berlaku mulai saluran berikutnya yang Anda pilih. Program tayangan ulang juga mengikutinya."
 diff --git a/packages/web/src/locales/it.po b/packages/web/src/locales/it.po
-index 429e63d..0d51bf6 100644
+index 429e63d..c651449 100644
 --- a/packages/web/src/locales/it.po
 +++ b/packages/web/src/locales/it.po
-@@ -6465,3 +6465,131 @@ msgstr "Cronologia di visione e totali."
+@@ -6465,3 +6465,147 @@ msgstr "Cronologia di visione e totali."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -4232,11 +4448,27 @@ index 429e63d..0d51bf6 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Esegue l'upscaling degli anime con lo scaler per il tratto delle linee del motore."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Upscaling di altri video"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Aumenta la risoluzione di film e serie che non sono anime, sotto i 1080p, da iOS 26: il video SD, come i DVD, con la super risoluzione del dispositivo, che ripulisce la compressione ma può ammorbidire volti e dettagli fini, e il 720p con Lanczos, che resta nitido. I video HDR e Dolby Vision, i canali in diretta e i trailer restano come sono, e niente viene aumentato tramite AirPlay. Cambiarlo durante un video lo riapre dove si trova."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Upscaling dei canali in diretta"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Aumenta la risoluzione dei canali in diretta sotto i 1080p, da iOS 26: i canali SD con la super risoluzione del dispositivo, il 720p con Lanczos. Un canale aumentato riproduce il Dolby Digital Plus Atmos senza i canali di altezza, e i primi secondi possono passare prima che inizi l'aumento. I canali HDR restano come sono. Vale dal prossimo canale sintonizzato. Anche i programmi in catch-up lo seguono."
 diff --git a/packages/web/src/locales/ms.po b/packages/web/src/locales/ms.po
-index 92ba8c3..54c228a 100644
+index 92ba8c3..6ca9116 100644
 --- a/packages/web/src/locales/ms.po
 +++ b/packages/web/src/locales/ms.po
-@@ -6465,3 +6465,131 @@ msgstr "Sejarah tontonan dan jumlah anda."
+@@ -6465,3 +6465,147 @@ msgstr "Sejarah tontonan dan jumlah anda."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Video YouTube"
@@ -4368,6 +4600,22 @@ index 92ba8c3..54c228a 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Meningkatkan skala anime dalam penskala seni garis enjin."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Tingkatkan skala video lain"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Meningkatkan resolusi filem dan siri yang bukan anime, di bawah 1080p, mulai iOS 26: video SD, seperti DVD, dengan resolusi super peranti, yang membersihkan pemampatan tetapi boleh melembutkan wajah dan butiran halus, dan 720p dengan Lanczos, yang kekal tajam. Video HDR dan Dolby Vision, saluran langsung dan treler kekal seperti asal, dan tiada apa yang ditingkatkan melalui AirPlay. Menukarnya semasa video dimainkan membuka semula video di kedudukan yang sama."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Tingkatkan skala saluran langsung"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Meningkatkan resolusi saluran langsung di bawah 1080p, mulai iOS 26: saluran SD dengan resolusi super peranti, 720p dengan Lanczos. Saluran yang ditingkatkan memainkan Dolby Digital Plus Atmos tanpa saluran ketinggian, dan beberapa saat pertamanya mungkin dimainkan sebelum peningkatan bermula. Saluran HDR kekal seperti asal. Berkuat kuasa mulai saluran seterusnya yang anda pilih. Rancangan tonton semula juga mengikutinya."
 diff --git a/packages/web/src/locales/nb.po b/packages/web/src/locales/nb.po
 index d3526d5..bc1c24b 100644
 --- a/packages/web/src/locales/nb.po
@@ -4417,10 +4665,10 @@ index 429f7cd..e1af451 100644
 +msgid "Disk"
 +msgstr "Schijf"
 diff --git a/packages/web/src/locales/pl.po b/packages/web/src/locales/pl.po
-index 6168c2d..a91ea67 100644
+index 6168c2d..b062751 100644
 --- a/packages/web/src/locales/pl.po
 +++ b/packages/web/src/locales/pl.po
-@@ -6471,3 +6471,131 @@ msgstr "Twoja historia oglądania i podsumowania."
+@@ -6471,3 +6471,147 @@ msgstr "Twoja historia oglądania i podsumowania."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Wideo z YouTube"
@@ -4552,11 +4800,27 @@ index 6168c2d..a91ea67 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Poprawia jakość anime w skalerze linii silnika."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Poprawa jakości innego wideo"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Skaluje w górę filmy i seriale, które nie są anime, poniżej 1080p, od iOS 26: wideo SD, takie jak DVD, za pomocą superrozdzielczości urządzenia, która usuwa artefakty kompresji, ale może zmiękczać twarze i drobne szczegóły, a 720p za pomocą Lanczos, który zachowuje ostrość. Filmy HDR i Dolby Vision, kanały na żywo i zwiastuny pozostają bez zmian, a przez AirPlay nic nie jest skalowane. Przełączenie w trakcie filmu otwiera go ponownie w tym samym miejscu."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Skalowanie kanałów na żywo"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Skaluje w górę kanały na żywo poniżej 1080p, od iOS 26: kanały SD za pomocą superrozdzielczości urządzenia, 720p za pomocą Lanczos. Skalowany kanał odtwarza Dolby Digital Plus Atmos bez kanałów wysokości, a jego pierwsze sekundy mogą się odtworzyć, zanim zacznie się skalowanie. Kanały HDR pozostają bez zmian. Obowiązuje od następnego włączonego kanału. Programy catch-up też za nim podążają."
 diff --git a/packages/web/src/locales/pt-BR.po b/packages/web/src/locales/pt-BR.po
-index 1749c94..aca81a6 100644
+index 1749c94..7acc925 100644
 --- a/packages/web/src/locales/pt-BR.po
 +++ b/packages/web/src/locales/pt-BR.po
-@@ -6465,3 +6465,131 @@ msgstr "Seu histórico de exibição e totais."
+@@ -6465,3 +6465,147 @@ msgstr "Seu histórico de exibição e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr "Vídeo do YouTube"
@@ -4688,11 +4952,27 @@ index 1749c94..aca81a6 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Melhora a imagem de animes com o escalador de traços do mecanismo."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Melhorar a imagem de outros vídeos"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Aumenta a resolução de filmes e séries que não são anime, abaixo de 1080p, a partir do iOS 26: vídeo SD, como DVDs, com a super-resolução do dispositivo, que limpa a compressão mas pode suavizar rostos e detalhes finos, e 720p com Lanczos, que mantém a nitidez. Vídeos HDR e Dolby Vision, canais ao vivo e trailers ficam como estão, e nada é aumentado via AirPlay. Mudar durante um vídeo o reabre onde ele está."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Aumentar a resolução dos canais ao vivo"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Aumenta a resolução de canais ao vivo abaixo de 1080p, a partir do iOS 26: canais SD com a super-resolução do dispositivo, 720p com Lanczos. Um canal aumentado reproduz Dolby Digital Plus Atmos sem os canais de altura, e os primeiros segundos podem tocar antes de o aumento começar. Canais HDR ficam como estão. Vale a partir do próximo canal que você sintonizar. Programas de catch-up também seguem a configuração."
 diff --git a/packages/web/src/locales/pt.po b/packages/web/src/locales/pt.po
-index 0555b3c..da098fb 100644
+index 0555b3c..9582f1e 100644
 --- a/packages/web/src/locales/pt.po
 +++ b/packages/web/src/locales/pt.po
-@@ -6603,3 +6603,131 @@ msgstr "O seu histórico e totais."
+@@ -6603,3 +6603,147 @@ msgstr "O seu histórico e totais."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4824,11 +5104,27 @@ index 0555b3c..da098fb 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Amplia anime com o ampliador de traço do motor."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Ampliar outros vídeos"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Aumenta a resolução de filmes e séries que não são anime, abaixo de 1080p, a partir do iOS 26: vídeo SD, como DVDs, com a super-resolução do dispositivo, que limpa a compressão mas pode suavizar rostos e detalhes finos, e 720p com Lanczos, que mantém a nitidez. Vídeos HDR e Dolby Vision, canais em direto e trailers ficam como estão, e nada é aumentado via AirPlay. Mudar durante um vídeo reabre-o onde está."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Aumentar a resolução dos canais em direto"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Aumenta a resolução de canais em direto abaixo de 1080p, a partir do iOS 26: canais SD com a super-resolução do dispositivo, 720p com Lanczos. Um canal aumentado reproduz Dolby Digital Plus Atmos sem os canais de altura, e os primeiros segundos podem passar antes de o aumento começar. Canais HDR ficam como estão. Aplica-se a partir do próximo canal que sintonizar. Os programas de catch-up também o seguem."
 diff --git a/packages/web/src/locales/ro.po b/packages/web/src/locales/ro.po
-index ae52c24..39faec7 100644
+index ae52c24..7b33f38 100644
 --- a/packages/web/src/locales/ro.po
 +++ b/packages/web/src/locales/ro.po
-@@ -6561,3 +6561,131 @@ msgstr "Istoricul tău de vizionare și totalurile."
+@@ -6561,3 +6561,147 @@ msgstr "Istoricul tău de vizionare și totalurile."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -4960,6 +5256,22 @@ index ae52c24..39faec7 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Mărește rezoluția animeurilor în scalerul de linii al motorului."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Mărește rezoluția altor videoclipuri"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Mărește rezoluția filmelor și serialelor care nu sunt anime, sub 1080p, începând cu iOS 26: video SD, precum DVD-urile, cu super-rezoluția dispozitivului, care curăță compresia, dar poate înmuia fețele și detaliile fine, și 720p cu Lanczos, care păstrează claritatea. Videoclipurile HDR și Dolby Vision, canalele live și trailerele rămân cum sunt, iar prin AirPlay nu se mărește nimic. Schimbarea în timpul unui video îl redeschide unde a rămas."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Mărește rezoluția canalelor live"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "Mărește rezoluția canalelor live sub 1080p, începând cu iOS 26: canalele SD cu super-rezoluția dispozitivului, 720p cu Lanczos. Un canal mărit redă Dolby Digital Plus Atmos fără canalele de înălțime, iar primele secunde pot rula înainte să înceapă mărirea. Canalele HDR rămân cum sunt. Se aplică de la următorul canal pe care îl alegi. Și emisiunile catch-up o urmează."
 diff --git a/packages/web/src/locales/ru.po b/packages/web/src/locales/ru.po
 index ce4e2c7..e3bc265 100644
 --- a/packages/web/src/locales/ru.po
@@ -5033,10 +5345,10 @@ index fa2db95..5411876 100644
 +msgid "Disk"
 +msgstr "Disk"
 diff --git a/packages/web/src/locales/tr.po b/packages/web/src/locales/tr.po
-index a2c432e..1dfc29a 100644
+index a2c432e..7db9e36 100644
 --- a/packages/web/src/locales/tr.po
 +++ b/packages/web/src/locales/tr.po
-@@ -6613,3 +6613,131 @@ msgstr "İzleme geçmişin ve toplamların."
+@@ -6613,3 +6613,147 @@ msgstr "İzleme geçmişin ve toplamların."
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -5168,6 +5480,22 @@ index a2c432e..1dfc29a 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "Motorun çizgi sanatı ölçekleyicisinde animeyi yüksek çözünürlüğe yükseltir."
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "Diğer videoları yükselt"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "Anime olmayan film ve dizileri 1080p'nin altında, iOS 26'dan itibaren ölçekler: DVD gibi SD videoyu cihazın süper çözünürlüğüyle (sıkıştırmayı temizler ama yüzleri ve ince ayrıntıları yumuşatabilir), 720p'yi ise netliği koruyan Lanczos ile. HDR ve Dolby Vision videolar, canlı kanallar ve fragmanlar olduğu gibi kalır; AirPlay üzerinden hiçbir şey ölçeklenmez. Video sırasında değiştirmek videoyu kaldığı yerden yeniden açar."
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "Canlı kanalları yükselt"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "1080p'nin altındaki canlı kanalları iOS 26'dan itibaren ölçekler: SD kanalları cihazın süper çözünürlüğüyle, 720p'yi Lanczos ile. Ölçeklenen bir kanal Dolby Digital Plus Atmos'u yükseklik kanalları olmadan oynatır ve ilk saniyeleri ölçekleme başlamadan oynayabilir. HDR kanallar olduğu gibi kalır. Açtığınız bir sonraki kanaldan itibaren geçerli olur. Catch-up programları da bu ayarı izler."
 diff --git a/packages/web/src/locales/vi.po b/packages/web/src/locales/vi.po
 index 59c31b3..0d2ae19 100644
 --- a/packages/web/src/locales/vi.po
@@ -5193,10 +5521,10 @@ index 59c31b3..0d2ae19 100644
 +msgid "Disk"
 +msgstr "Ổ đĩa"
 diff --git a/packages/web/src/locales/zh-Hans.po b/packages/web/src/locales/zh-Hans.po
-index 3348bf9..a18bddf 100644
+index 3348bf9..5b59903 100644
 --- a/packages/web/src/locales/zh-Hans.po
 +++ b/packages/web/src/locales/zh-Hans.po
-@@ -6622,3 +6622,131 @@ msgstr "你的观看历史和统计数据。"
+@@ -6622,3 +6622,147 @@ msgstr "你的观看历史和统计数据。"
  #: src/lib/playback/links.ts
  msgid "YouTube video"
  msgstr ""
@@ -5328,6 +5656,22 @@ index 3348bf9..a18bddf 100644
 +#: src/app/settings/about.tsx
 +msgid "Upscales anime in the engine's line-art scaler."
 +msgstr "在引擎的线条艺术缩放器中放大动漫画面。"
++
++#: src/app/settings/player.tsx
++msgid "Upscale other video"
++msgstr "放大其他视频"
++
++#: src/app/settings/player.tsx
++msgid "Upscales films and shows that aren't anime, below 1080p, from iOS 26: SD video, such as DVDs, with the device's super resolution, which cleans up compression but can soften faces and fine detail, and 720p with Lanczos, which keeps it sharp. HDR and Dolby Vision videos, live channels and trailers stay as they are, and nothing is upscaled over AirPlay. Switching it during a video reopens the video where it is."
++msgstr "从 iOS 26 起，提升 1080p 以下非动漫电影和剧集的画质：SD 视频（如 DVD）使用设备的超分辨率，可清除压缩痕迹，但可能让面部和细节变软；720p 使用 Lanczos，保持锐利。HDR 和 Dolby Vision 视频、直播频道和预告片保持原样，通过 AirPlay 播放时不会提升。在播放视频时切换会在当前位置重新打开视频。"
++
++#: src/app/settings/player.tsx
++msgid "Upscale live channels"
++msgstr "提升直播频道分辨率"
++
++#: src/app/settings/player.tsx
++msgid "Upscales live channels below 1080p, from iOS 26: SD channels with the device's super resolution, 720p with Lanczos. An upscaled channel plays Dolby Digital Plus Atmos without its heights, and its first seconds can play before the upscaling starts. HDR channels stay as they are. Takes effect from the next channel you tune to. Catch-up programmes follow it too."
++msgstr "从 iOS 26 起，提升 1080p 以下直播频道的画质：SD 频道使用设备的超分辨率，720p 使用 Lanczos。提升画质的频道播放 Dolby Digital Plus Atmos 时不含高度声道，开头几秒可能在提升开始前播放。HDR 频道保持原样。从你切换到的下一个频道开始生效。回看节目也遵循此设置。"
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
 index 6786a1a..a947913 100644
 --- a/packages/web/src/styles.css

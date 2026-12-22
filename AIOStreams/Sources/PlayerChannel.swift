@@ -1035,6 +1035,9 @@ final class PlayerChannel {
             if let on = JSON.flag(message["dolbyVisionFel"]) { dolbyVisionFel = on }
             if let on = JSON.flag(message["objectAudio"]) { objectAudio = on }
             if let on = JSON.flag(message["hardwareDecoding"]) { hardwareDecoding = on }
+            // Before the switch, which a playing video's rebuild reads the scaler from.
+            if let on = JSON.flag(message["upscalingAnime"]) { upscalingAnime = on }
+            if let on = JSON.flag(message["upscalingLive"]) { upscalingLive = on }
             if let on = JSON.flag(message["upscaling"]) { setUpscaling(on) }
             if let minutes = JSON.number(message["liveRewindMinutes"]) { liveRewindMinutes = max(minutes, 0) }
             if let cache = message["softwareCache"] as? String {
@@ -1255,11 +1258,19 @@ final class PlayerChannel {
         if !hardwareDecoding { options.preferredDecodePath = .software }
         // The page's Software player cache: memory, disk, or the engine's own pick (disk on iOS).
         options.softwarePacketCacheStorage = softwarePacketCache
-        // Anime upscaling: the page asks for it on a title it knows is anime, with its setting on. A trailer
-        // stays as it is.
+        // Upscaling, as on the Apple TV. A video goes by the page's Anime upscaling and Upscale other video
+        // (`upscaling`, asked per title): anime through the engine's line-art scaler, anything else its
+        // automatic route, the device's super resolution for SD and Lanczos-3 for 720p (iOS 26 and later;
+        // HDR, Dolby Vision, AirPlay and a screen no larger than the video keep their route). A live channel,
+        // and a catch-up from a channel's archive, go by Upscale live channels instead, read at each load, so
+        // a change takes effect from the next one tuned to; never line art, as a channel isn't taken for
+        // anime. A trailer stays as it is.
         let trailer = JSON.flag(message["trailer"]) == true
-        options.upscalesLowResolutionVideo = upscaling && !trailer
-        options.upscaleScaler = .lineArt
+        let channel = options.isLive || JSON.flag(message["catchUp"]) == true
+        loadedChannel = channel
+        options.upscalesLowResolutionVideo = (channel ? upscalingLive : upscaling) && !trailer
+        let lineArt = !channel && upscalingAnime
+        options.upscaleScaler = lineArt ? .lineArt : .automatic
         // AV1, VP9, VC-1 and the rest the device decodes itself reach an AirPlay TV as sound alone;
         // with this, they're re-encoded with the hardware encoder so the picture goes too.
         options.transcodesVideoForAirPlayReceiver = true
@@ -1363,6 +1374,7 @@ final class PlayerChannel {
                 }
                 self.reopenedFrom = nil
                 self.playingUpscaled = options.upscalesLowResolutionVideo
+                self.playingLineArt = lineArt
                 if let within = self.landWithin {
                     // Paused at the minute's start until the read holds the place asked for.
                     self.landWithin = nil
@@ -1438,11 +1450,19 @@ final class PlayerChannel {
         overlay.setTime(seconds + (external ? archiveOffset : 0))
     }
 
-    /// Whether the line-art scaler runs, as the page's player settings last said. A change while a
-    /// title plays rebuilds it where it is, which the engine does without starting it over.
+    /// Whether a video is upscaled, as the page's player settings last said (Anime upscaling for anime,
+    /// Upscale other video for the rest). A change while a video plays rebuilds it where it is, which the
+    /// engine does without starting it over.
     private var upscaling = false
+    /// What plays is anime, which takes the line-art scaler rather than the automatic route.
+    private var upscalingAnime = false
+    /// The page's Upscale live channels, read at each load of a channel or catch-up.
+    private var upscalingLive = false
+    /// What plays was loaded as a channel or catch-up, which a change of `upscaling` leaves alone.
+    private var loadedChannel = false
     /// What the title playing was loaded or last rebuilt with; nil until a load finishes.
     private var playingUpscaled: Bool?
+    private var playingLineArt = false
 
     private func setUpscaling(_ on: Bool) {
         upscaling = on
@@ -1451,16 +1471,22 @@ final class PlayerChannel {
 
     /// Brings the title playing in line with the setting. One still loading catches up once it has.
     private func applyUpscaling() {
-        guard let current = playingUpscaled, current != upscaling else { return }
+        guard !loadedChannel, let current = playingUpscaled else { return }
         let on = upscaling
+        let lineArt = upscalingAnime
+        guard current != on || (on && lineArt != playingLineArt) else { return }
         playingUpscaled = on
+        playingLineArt = lineArt
         // The engine's reload where it is can't pick up a straight read partway: a catch-up's archive again
         // from here, which reads the setting afresh.
         if catchUpReadsStraight { return reopenArchive(at: shownSeconds) }
         Task { [weak self] in
             guard let self else { return }
             do {
-                try await self.engine.reloadAtCurrentPosition { $0.upscalesLowResolutionVideo = on; $0.upscaleScaler = .lineArt }
+                try await self.engine.reloadAtCurrentPosition {
+                    $0.upscalesLowResolutionVideo = on
+                    $0.upscaleScaler = lineArt ? .lineArt : .automatic
+                }
             } catch {
                 AppLog.warn("player", "upscaling not changed: \(error)")
             }
