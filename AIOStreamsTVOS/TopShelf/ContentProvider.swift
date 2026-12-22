@@ -73,9 +73,9 @@ final class ContentProvider: TVTopShelfContentProvider {
      */
     private func carousel(_ items: [TopShelfItem], text: TopShelfText, from: String) -> TVTopShelfContent? {
         let shown = items.compactMap { carouselItem($0, text: text) }
-        let withArt = items.filter { $0.art.flatMap(URL.init(string:)) != nil }.count
+        let drawn = items.filter { $0.carouselFileName.flatMap(TopShelfStore.carouselFile(named:)) != nil }.count
         let unlinked = items.filter { $0.playURL == nil }.count
-        var why = "\(items.count) in \(from), carousel, \(withArt) with their title's art"
+        var why = "\(items.count) in \(from), carousel, \(drawn) with their drawn picture"
         if unlinked > 0 { why += ", \(unlinked) without a link" }
         if items.isEmpty { why += "; the list is empty (nothing in Continue Watching or Next Up)" }
         TopShelfStore.noteAsked(shown: shown.count, why: why)
@@ -91,8 +91,13 @@ final class ContentProvider: TVTopShelfContentProvider {
         shelf.contextTitle = [row, item.episodeLabel].compactMap { $0 }.joined(separator: " · ")
         shelf.summary = item.overview
         if let durationMs = item.durationMs, durationMs > 0 { shelf.duration = durationMs / 1000 }
-        if let art = item.art {
-            // The page asks for 1920 wide; twice that for a 4K screen, where the server has it.
+        if let file = item.carouselFileName.flatMap(TopShelfStore.carouselFile(named:)) {
+            // The app's own picture (`TopShelfCarousel`): the backdrop with the logo, drawn for a 4K screen.
+            shelf.setImageURL(file, for: .screenScale1x)
+            shelf.setImageURL(file, for: .screenScale2x)
+        } else if let art = item.art {
+            // Until it's drawn: the landscape poster, which carries the title. The page asks for 1920 wide;
+            // twice that for a 4K screen, where the server has it.
             if let url = URL(string: art) { shelf.setImageURL(url, for: .screenScale1x) }
             if let url = URL(string: TopShelfStore.sized(art, width: TopShelfStore.artWidth * 2)) {
                 shelf.setImageURL(url, for: .screenScale2x)
@@ -101,8 +106,8 @@ final class ContentProvider: TVTopShelfContentProvider {
             shelf.setImageURL(url, for: .screenScale1x)
             shelf.setImageURL(url, for: .screenScale2x)
         }
+        // Play only, as NuvioTVOS does: tvOS shows a More Info button for a display action too.
         shelf.playAction = TVTopShelfAction(url: play)
-        shelf.displayAction = TVTopShelfAction(url: item.detailsURL ?? play)
         return shelf
     }
 

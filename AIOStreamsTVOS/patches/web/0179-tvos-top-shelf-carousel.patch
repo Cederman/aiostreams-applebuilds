@@ -11,19 +11,25 @@ index 6758d3a..8ad5a64 100644
    };
    return (
 diff --git a/packages/web/src/components/shell/watch-next.tsx b/packages/web/src/components/shell/watch-next.tsx
-index b439607..38739c9 100644
+index b439607..385c0ad 100644
 --- a/packages/web/src/components/shell/watch-next.tsx
 +++ b/packages/web/src/components/shell/watch-next.tsx
-@@ -2,7 +2,7 @@ import React from 'react';
+@@ -2,7 +2,13 @@ import React from 'react';
  import { playLink } from '@/lib/app-links';
  import { itemTitle, ticksToMs } from '@/lib/format';
  import { currentHost, type WatchNextItem } from '@/lib/hosts';
 -import { landscapeUrl, posterUrl } from '@/lib/artwork/urls';
-+import { landscapeUrl, posterUrl, titleArtUrl } from '@/lib/artwork/urls';
++import {
++  landscapeUrl,
++  logoUrl,
++  posterUrl,
++  titleArtUrl,
++  titleBackdropUrl,
++} from '@/lib/artwork/urls';
  import { appleTv, appLog } from '@/lib/hosts/shell/bridge';
  import { scrubbed } from '@/features/trailers/preview';
  import {
-@@ -60,6 +60,11 @@ export function WatchNextSync() {
+@@ -60,6 +66,19 @@ export function WatchNextSync() {
            poster: appleTv()
              ? (posterUrl(client, item, { maxWidth: 400 }) ?? undefined)
              : undefined,
@@ -32,14 +38,22 @@ index b439607..38739c9 100644
 +          art: appleTv()
 +            ? (titleArtUrl(client, item, { maxWidth: 1920 }) ?? undefined)
 +            : undefined,
++          // The backdrop without its title, and the title's logo, which the app draws the carousel
++          // from, the logo at the same place on each (AIOStreamsTVOS).
++          backdrop: appleTv()
++            ? (titleBackdropUrl(client, item, { maxWidth: 1920 }) ?? undefined)
++            : undefined,
++          logo: appleTv()
++            ? (logoUrl(client, item, { maxWidth: 1280 }) ?? undefined)
++            : undefined,
            positionMs,
            durationMs: ticksToMs(item.RunTimeTicks) || undefined,
            playedAt: playedAt || undefined,
 diff --git a/packages/web/src/lib/artwork/urls.ts b/packages/web/src/lib/artwork/urls.ts
-index 9e7e424..ee76c07 100644
+index 9e7e424..e27bd0c 100644
 --- a/packages/web/src/lib/artwork/urls.ts
 +++ b/packages/web/src/lib/artwork/urls.ts
-@@ -188,6 +188,40 @@ export function backdropUrl(
+@@ -188,6 +188,61 @@ export function backdropUrl(
    );
  }
  
@@ -77,14 +91,35 @@ index 9e7e424..ee76c07 100644
 +  );
 +}
 +
++/**
++ * The movie's or show's own backdrop, without its title, never an episode's still. The Apple TV app
++ * draws its carousel Top Shelf from it, with the title's logo at the same place on each (AIOStreamsTVOS).
++ */
++export function titleBackdropUrl(
++  client: JellyfinClient,
++  item: BaseItemDto,
++  size?: Size
++): string | null {
++  if (item.Type === 'Episode') {
++    return image(
++      client,
++      item.ParentBackdropItemId ?? item.SeriesId,
++      'Backdrop',
++      item.ParentBackdropImageTags?.[0],
++      size
++    );
++  }
++  return backdropUrl(client, item, size);
++}
++
  export function backdropUrls(
    client: JellyfinClient,
    item: BaseItemDto,
 diff --git a/packages/web/src/lib/hosts/index.ts b/packages/web/src/lib/hosts/index.ts
-index 571a8b7..dae4a6c 100644
+index 571a8b7..ed2b473 100644
 --- a/packages/web/src/lib/hosts/index.ts
 +++ b/packages/web/src/lib/hosts/index.ts
-@@ -41,6 +41,11 @@ export interface WatchNextItem {
+@@ -41,6 +41,15 @@ export interface WatchNextItem {
    image?: string;
    /** The movie's or show's poster, for the Apple TV app's Top Shelf set to show posters (AIOStreamsTVOS). */
    poster?: string;
@@ -93,11 +128,15 @@ index 571a8b7..dae4a6c 100644
 +   * never an episode's still (AIOStreamsTVOS).
 +   */
 +  art?: string;
++  /** The movie's or show's backdrop without its title, for the carousel the app draws (AIOStreamsTVOS). */
++  backdrop?: string;
++  /** The title's logo, which the app draws on the carousel's backdrop (AIOStreamsTVOS). */
++  logo?: string;
    positionMs: number;
    durationMs?: number;
    playedAt?: number;
 diff --git a/packages/web/src/lib/hosts/shell/tvos-text.ts b/packages/web/src/lib/hosts/shell/tvos-text.ts
-index 9b54d72..2500ea5 100644
+index 9b54d72..720d386 100644
 --- a/packages/web/src/lib/hosts/shell/tvos-text.ts
 +++ b/packages/web/src/lib/hosts/shell/tvos-text.ts
 @@ -69,9 +69,10 @@ const TEXT = {
@@ -105,7 +144,7 @@ index 9b54d72..2500ea5 100644
      "topShelf.card": "Home screen",
      "topShelf.label": "Top Shelf",
 -    "topShelf.help": "What the Top Shelf over AIOStreams on the Apple TV home screen shows: continue watching and next up with their pictures, the same titles as movie and show posters, or only the app's own image.",
-+    "topShelf.help": "What the Top Shelf over AIOStreams on the Apple TV home screen shows: continue watching and next up with their pictures, the same titles as movie and show posters, the same titles full screen as a carousel with each movie's or show's landscape poster, or only the app's own image.",
++    "topShelf.help": "What the Top Shelf over AIOStreams on the Apple TV home screen shows: continue watching and next up with their pictures, the same titles as movie and show posters, the same titles full screen as a carousel, each with its backdrop and logo, or only the app's own image.",
      "topShelf.thumbnails": "Thumbnails",
      "topShelf.posters": "Posters",
 +    "topShelf.carousel": "Carousel",
@@ -133,7 +172,7 @@ index 9b54d72..2500ea5 100644
      "topShelf.card": "Home-Bildschirm",
      "topShelf.label": "Top Shelf",
 -    "topShelf.help": "Was das Top Shelf über AIOStreams auf dem Home-Bildschirm des Apple TV zeigt: Weiterschauen und Als Nächstes mit ihren Bildern, dieselben Titel als Film- und Serienposter oder nur das eigene Bild der App.",
-+    "topShelf.help": "Was das Top Shelf über AIOStreams auf dem Home-Bildschirm des Apple TV zeigt: Weiterschauen und Als Nächstes mit ihren Bildern, dieselben Titel als Film- und Serienposter, dieselben Titel im Vollbild als Karussell mit dem Querformat-Poster jedes Films und jeder Serie oder nur das eigene Bild der App.",
++    "topShelf.help": "Was das Top Shelf über AIOStreams auf dem Home-Bildschirm des Apple TV zeigt: Weiterschauen und Als Nächstes mit ihren Bildern, dieselben Titel als Film- und Serienposter, dieselben Titel im Vollbild als Karussell mit Hintergrundbild und Logo oder nur das eigene Bild der App.",
      "topShelf.thumbnails": "Vorschaubilder",
      "topShelf.posters": "Poster",
 +    "topShelf.carousel": "Karussell",
@@ -301,7 +340,7 @@ index 9b54d72..2500ea5 100644
      "upscaling.fullHdHelp": "使用 Lanczos 将 1080p 电影和剧集提升到 4K 电视的分辨率，比 Apple TV 自带的缩放更清晰。HDR 和 Dolby Vision 视频、直播频道和预告片保持原样。提升后的 1080p 视频不支持画中画，Dolby Digital Plus Atmos 播放时没有高度声道。在播放中切换会从当前位置重新打开视频。",
      "upscaling.liveLabel": "提升直播频道分辨率",
 diff --git a/packages/web/src/lib/settings/index.ts b/packages/web/src/lib/settings/index.ts
-index 670290b..6e7df6f 100644
+index 670290b..3cb4545 100644
 --- a/packages/web/src/lib/settings/index.ts
 +++ b/packages/web/src/lib/settings/index.ts
 @@ -276,9 +276,15 @@ export type LiveRewindMinutes = (typeof LIVE_REWIND_MINUTES)[number];
@@ -309,8 +348,8 @@ index 670290b..6e7df6f 100644
  /**
   * What the Apple TV app's Top Shelf shows of Continue watching and Next up: their landscape
 - * pictures, the movies' and shows' posters, or nothing, which leaves the app's own image (AIOStreamsTVOS).
-+ * pictures, the movies' and shows' posters, a full-screen carousel of the movies' and shows'
-+ * landscape posters, or nothing, which leaves the app's own image (AIOStreamsTVOS).
++ * pictures, the movies' and shows' posters, a full-screen carousel of their backdrops with their
++ * logos, or nothing, which leaves the app's own image (AIOStreamsTVOS).
   */
 -export const TOP_SHELF_STYLES = ['thumbnails', 'posters', 'off'] as const;
 +export const TOP_SHELF_STYLES = [

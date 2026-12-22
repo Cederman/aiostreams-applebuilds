@@ -19,6 +19,11 @@ struct TopShelfItem: Codable, Equatable {
     var art: String?
     /// The title's overview, which the carousel shows under it. Missing in a list saved before the carousel.
     var overview: String?
+    /// The movie's or show's backdrop without its title, which the app draws the carousel's picture from
+    /// (`TopShelfCarousel`), with `logo` on it.
+    var backdrop: String?
+    /// The title's logo, drawn on the backdrop at the same place on every title.
+    var logo: String?
     var positionMs: Double
     var durationMs: Double?
     /// `aiostreams://play/<id>?server=…&start=…`
@@ -47,6 +52,18 @@ struct TopShelfItem: Codable, Equatable {
     }
 
     var playURL: URL? { URL(string: link) }
+
+    /// The carousel picture the app draws for this title, named after what it's drawn from, so a new backdrop,
+    /// logo or way of drawing gives a new file; nil without a backdrop.
+    var carouselFileName: String? {
+        guard let backdrop else { return nil }
+        var hash: UInt64 = 1_469_598_103_934_665_603 // FNV-1a
+        for byte in [TopShelfStore.carouselDrawing, backdrop, logo ?? "", title].joined(separator: "\u{1F}").utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 1_099_511_628_211
+        }
+        return "carousel-\(String(hash, radix: 16)).jpg"
+    }
 
     /// The item's page rather than playing it: `aiostreams://item/<id>?server=…`.
     var detailsURL: URL? {
@@ -89,6 +106,9 @@ enum TopShelfStore {
     /// The carousel's, in pixels: it fills the screen, 1920 points wide. The extension asks for twice that
     /// for a 4K screen (`sized`), where the server has it.
     static let artWidth = 1920
+
+    /// The way the app draws the carousel's pictures; a change here draws them again.
+    static let carouselDrawing = "1"
 
     /// The App Groups this process was signed with.
     static let entitled = entitledGroups()
@@ -161,6 +181,40 @@ enum TopShelfStore {
         if files > 0 { lastError = nil }
         lastWrite = (settings, files)
         return settings + files > 0
+    }
+
+    /// Each group's folder for the carousel's pictures.
+    private static var carouselFolders: [URL] { folders.map { $0.appendingPathComponent("Carousel", isDirectory: true) } }
+
+    /// The drawn picture, from the first group that has it.
+    static func carouselFile(named name: String) -> URL? {
+        carouselFolders.map { $0.appendingPathComponent(name) }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Into every group's folder, as the list is; true if any took it.
+    @discardableResult
+    static func saveCarouselFile(_ data: Data, named name: String) -> Bool {
+        var saved = false
+        for folder in carouselFolders {
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try data.write(to: folder.appendingPathComponent(name), options: .atomic)
+                saved = true
+            } catch {
+                NSLog("[top-shelf] writing %@ to %@: %@", name, folder.path, String(describing: error))
+            }
+        }
+        return saved
+    }
+
+    /// Takes away the pictures of titles no longer on the list.
+    static func pruneCarouselFiles(keeping names: Set<String>) {
+        for folder in carouselFolders {
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for file in files where !names.contains(file.lastPathComponent) {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
     }
 
     /// The app has written a list, even an empty one, where this process can read it.

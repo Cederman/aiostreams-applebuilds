@@ -22,6 +22,8 @@ enum TopShelf {
         let dropped = entries.count - items.count
         if items == TopShelfStore.load(), merged == TopShelfStore.merged, style == TopShelfStore.style, lastSaved {
             received = (Date(), items, dropped, style, merged, true)
+            // Pictures tvOS cleared from the caches are drawn again; those still there are kept.
+            if style == .carousel { TopShelfCarousel.draw(items) }
             return
         }
         let saved = TopShelfStore.save(items, merged: merged, style: style)
@@ -43,6 +45,7 @@ enum TopShelf {
         if saved {
             TVTopShelfContentProvider.topShelfContentDidChange()
             checkPicture(items, style: style)
+            if style == .carousel { TopShelfCarousel.draw(items) }
         } else {
             NSLog("[top-shelf] no App Group container took the list; groups: %@", TopShelfStore.entitled.joined(separator: ", "))
         }
@@ -108,6 +111,8 @@ enum TopShelf {
             poster: entry.text("poster").map { TopShelfStore.sized($0, width: TopShelfStore.posterWidth) },
             art: entry.text("art").map { TopShelfStore.sized($0, width: TopShelfStore.artWidth) },
             overview: entry.text("description"),
+            backdrop: entry.text("backdrop"),
+            logo: entry.text("logo"),
             positionMs: entry.number("positionMs") ?? 0,
             durationMs: entry.number("durationMs"),
             link: link
@@ -189,11 +194,15 @@ enum TopShelf {
         let images = items.compactMap(\.image)
         let posters = items.compactMap(\.poster)
         let art = items.compactMap(\.art)
+        let backdrops = items.compactMap(\.backdrop)
+        let logos = items.compactMap(\.logo).count
+        let drawn = items.compactMap(\.carouselFileName).filter { TopShelfStore.carouselFile(named: $0) != nil }.count
         let noImage = items.count - images.count
         let noPoster = items.count - posters.count
         let noArt = items.count - art.count
         return "thumbnails \(count(images)), \(noImage) without; posters \(count(posters)), \(noPoster) without; "
-            + "carousel art \(count(art)), \(noArt) without"
+            + "carousel art \(count(art)), \(noArt) without; backdrops \(count(backdrops)), \(logos) logos, "
+            + "\(drawn) carousel pictures drawn"
     }
 
     /// The end of a group's name, which is what differs: `group.43bbbe81cd2851c0.1` is `…c0.1`.
