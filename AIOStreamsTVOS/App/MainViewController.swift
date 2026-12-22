@@ -160,6 +160,9 @@ final class MainViewController: UIViewController, RemoteReceiver {
         web.thumbnailAtPath = { ThumbnailStore.image($0) }
         web.fitImage = { source, width, blur, done in ImageFit.fit(source, width: width, blur: blur, done: done) }
         web.washImage = { source, done in ArtWash.make(source) { done($0?.png, $0?.tint, $0?.panel) } }
+        web.fetchFont = { source, done in SubtitleFontFile.fetch(source) { done($0, $1) } }
+        // The subtitle font kept at an earlier launch, registered again before anything plays.
+        SubtitleFontFile.shared.restore()
 
         startPlayer()
         setUpInput()
@@ -868,6 +871,16 @@ final class MainViewController: UIViewController, RemoteReceiver {
             sendToPage(AppAnswers.licenses)
         case "crash-report":
             sendToPage(["type": "crash-report"])
+        case "subtitle-font":
+            // Settings > Subtitles > Font from a link: kept and registered for the player's subtitles, or dropped,
+            // as the iOS app does with its font file (SubtitleFontFile).
+            do {
+                try SubtitleFontFile.shared.keep(name: message["name"] as? String, base64: message["data"] as? String)
+                sendToPage(["type": "subtitle-font"])
+            } catch {
+                EngineLogBook.note("[subtitles] font file: \(error.localizedDescription)")
+                sendToPage(["type": "error", "message": "subtitle font: \(error.localizedDescription)"])
+            }
         case "update-check", "update-apply":
             sendToPage(AppAnswers.updateState)
         case "youtube-resolve":

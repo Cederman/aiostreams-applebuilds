@@ -211,6 +211,32 @@ static NSString *AIOMimeType(NSString *extension) {
         });
         return;
     }
+    if ([path isEqualToString:@"/font"]) {
+        // A subtitle font from a link, downloaded by the app (patches/web/0178, SubtitleFontFile.swift).
+        AIOWebView *owner = self.owner;
+        NSString *address = nil;
+        for (NSURLQueryItem *item in [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO].queryItems) {
+            if ([item.name isEqualToString:@"u"]) address = item.value;
+        }
+        NSURL *source = address ? [NSURL URLWithString:address] : nil;
+        if (!owner.fetchFont || !source) {
+            [self answer:task url:url path:path data:nil type:nil];
+            return;
+        }
+        [self.liveTasks addObject:task];
+        __weak AIOWebKitDelegate *weakSelf = self;
+        owner.fetchFont(source, ^(NSData *data, NSString *kind) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                AIOWebKitDelegate *strongSelf = weakSelf;
+                if (!strongSelf || ![strongSelf.liveTasks containsObject:task]) return;
+                [strongSelf.liveTasks removeObject:task];
+                NSDictionary *extra = data && kind ? @{@"X-Font-Kind": kind} : nil;
+                [strongSelf answer:task url:url path:path data:(extra ? data : nil)
+                              type:([kind isEqualToString:@"otf"] ? @"font/otf" : @"font/ttf") extra:extra];
+            });
+        });
+        return;
+    }
     if ([path hasPrefix:@"/fit/"]) {
         // A picture the page asked the app to draw down (patches/web/0042, ImageFit.swift).
         AIOWebView *owner = self.owner;

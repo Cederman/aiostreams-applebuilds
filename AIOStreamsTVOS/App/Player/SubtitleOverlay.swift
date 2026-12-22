@@ -424,7 +424,7 @@ final class SubtitleOverlay: UIView {
         let outline = Self.assColor(look?.outlineColor, default: 0xFF00_0000)
         let boxed = look?.box == true
         return AssRenderer.ForcedStyle(
-            fontName: SubtitleFonts.family(look?.font),
+            fontName: SubtitleFontFile.shared.familyName(for: look) ?? SubtitleFonts.family(look?.font),
             bold: look?.bold == true,
             color: color,
             outlineColor: outline,
@@ -676,7 +676,12 @@ final class SubtitleOverlay: UIView {
             if (run.bold && !forced) || look?.bold == true { traits.insert(.traitBold) }
             if run.italic && !forced { traits.insert(.traitItalic) }
             var font: UIFont
-            if let chosen = SubtitleFonts.font(
+            // The page's font file, which the app keeps (`SubtitleFontFile`), else one of its named fonts.
+            if let kept = SubtitleFontFile.shared.font(
+                for: look, size: size, bold: traits.contains(.traitBold), italic: traits.contains(.traitItalic)
+            ) {
+                font = kept
+            } else if let chosen = SubtitleFonts.font(
                 look?.font, size: size, bold: traits.contains(.traitBold), italic: traits.contains(.traitItalic)
             ) {
                 font = chosen

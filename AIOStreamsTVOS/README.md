@@ -343,6 +343,14 @@ MKV aren't read, as the engine doesn't hand them over, so a typeset that names o
 nearest tvOS font. When the page forces its style on ASS (Apply to styled subtitles too), libass
 puts it on the dialogue, as mpv does, and signs keep their own look.
 
+**Font from a link** (Settings > Subtitles, `patches/web/0178-tvos-subtitle-font-from-a-link.patch`) stands in
+for the page's Font file, which needs a file picker tvOS doesn't have. The app downloads the link itself
+(`/font?u=<address>` on its scheme, http or https, a `.ttf` or `.otf` of at most 20 MB), the page keeps it
+as it does a picked file, so it shows in the Font list and its preview, and sends it back as `subtitle-font`.
+The app keeps it, registered for itself alone (`App/Player/SubtitleFontFile.swift`, as the iOS app's
+`SubtitleFont`), and draws the text subtitles and libass's forced style in it. It's registered again at
+each launch.
+
 The engine's clock is read about every 0.1 s, so on its own it would draw ASS animation, fades and
 karaoke at 10 frames a second and show or remove each subtitle up to 100 ms late. While the video
 plays and a subtitle is selected, a display link runs the time on from the last reading at the

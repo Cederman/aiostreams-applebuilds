@@ -103,6 +103,8 @@ struct SubtitleLook {
     let shadowSize: Double
     /// One of the page's font names (`SubtitleFonts`), or nil for the system's.
     let font: String?
+    /// The page's font file chosen (`SubtitleFontFile`): its name, drawn in the font the app keeps.
+    var fontFile: String? = nil
     let backColor: String
     let box: Bool
     let forceStyle: Bool
@@ -248,6 +250,7 @@ enum PlayerProtocol {
                 outlineSize: look.number("outlineSize") ?? 0,
                 shadowSize: look.number("shadowSize") ?? 0,
                 font: try look.text("font").flatMap(font),
+                fontFile: look.text("fontFile").flatMap { $0.isEmpty ? nil : $0 },
                 backColor: try colour("backColor"),
                 box: look.flag("box") == true,
                 forceStyle: look.text("override") == "force",

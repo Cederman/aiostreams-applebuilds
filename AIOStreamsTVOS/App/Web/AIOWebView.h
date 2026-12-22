@@ -68,6 +68,13 @@ typedef NS_ENUM(NSInteger, AIOPageEnd) {
 @property (nonatomic, copy, nullable) void (^washImage)(NSURL *source,
                                                         void (^done)(NSData *_Nullable png, NSString *_Nullable tint,
                                                                      NSString *_Nullable panel));
+/**
+ * The font at `source`, for a `/font?u=<address>` path (Settings > Subtitles > Font from a link,
+ * SubtitleFontFile.swift): `done` with its bytes and `ttf` or `otf`, or nils. Called on the main
+ * thread; `done` may be called on any.
+ */
+@property (nonatomic, copy, nullable) void (^fetchFont)(NSURL *source,
+                                                        void (^done)(NSData *_Nullable data, NSString *_Nullable kind));
 /** In place of WebKit's own user agent. */
 @property (nonatomic, copy, nullable) NSString *userAgent;
 
