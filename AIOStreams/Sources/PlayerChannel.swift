@@ -274,9 +274,16 @@ final class PlayerChannel {
     // MARK: - From the engine
 
     private func observe() {
-        // Headphones in or out, AirPods connected, AirPlay picked: binaural follows the output. Read again on
-        // coming back too, as a route can change unannounced while the app is suspended.
-        NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+        // Headphones in or out, AirPods connected, AirPlay picked, Spatial Audio turned on or off (which posts no
+        // route change): binaural follows the output. Read again on coming back too, as a route can change
+        // unannounced while the app is suspended. Posted on any thread, so taken up on the main queue.
+        Publishers.MergeMany([
+            AVAudioSession.routeChangeNotification,
+            AVAudioSession.spatialPlaybackCapabilitiesChangedNotification,
+            AVAudioSession.renderingModeChangeNotification,
+            AVAudioSession.renderingCapabilitiesChangeNotification,
+        ].map { NotificationCenter.default.publisher(for: $0) })
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.readOutput() }
             .store(in: &bag)
         readOutput()
@@ -1060,10 +1067,10 @@ final class PlayerChannel {
     }
 
     /**
-     * The page's shaping, with binaural kept to headphones that take it: not the speaker, AirPlay, HDMI
-     * or a car, where a headphone mix would only be squeezed into stereo, and not AirPods or Beats,
-     * which render surround themselves with Apple's head-tracked Spatial Audio. Run again as the output
-     * changes, which a playing title takes up where it is.
+     * The page's shaping, with binaural kept to headphones that take it (`BinauralOutput`): not the
+     * speaker, AirPlay, HDMI or a car, where a headphone mix would only be squeezed into stereo, and not
+     * headphones with Spatial Audio on, which render surround themselves with Apple's head tracking. Run
+     * again as the output changes, which a playing title takes up where it is.
      */
     private func applyShaping() {
         var next = askedShaping

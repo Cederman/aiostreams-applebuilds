@@ -335,10 +335,19 @@ final class AetherPlayer {
                     self?.readOutput()
                 }
             },
-            lifecycle.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.readOutput() }
-            },
         ]
+        // Headphones connected or gone, and Spatial Audio turned on or off, which posts no route change: binaural
+        // follows the output (`readOutput`).
+        observers += [
+            AVAudioSession.routeChangeNotification,
+            AVAudioSession.spatialPlaybackCapabilitiesChangedNotification,
+            AVAudioSession.renderingModeChangeNotification,
+            AVAudioSession.renderingCapabilitiesChangeNotification,
+        ].map { name in
+            lifecycle.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.readOutput() }
+            }
+        }
         readOutput()
     }
 
@@ -828,7 +837,7 @@ final class AetherPlayer {
     /// Where the sound goes, for binaural: the last read (`readOutput`), never read on the main thread.
     private var binauralOutput = BinauralOutput.unread
 
-    /// Reads the output again: at start, on each route change and on coming back, as a route can change unannounced
+    /// Reads the output again: at start, on each route and Spatial Audio change, and on coming back, as a route can change unannounced
     /// while the app is suspended.
     private func readOutput() {
         BinauralOutput.read { [weak self] output in
