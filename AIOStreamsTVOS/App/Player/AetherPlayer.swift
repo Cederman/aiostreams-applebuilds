@@ -332,6 +332,9 @@ final class AetherPlayer {
             lifecycle.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.becameActive() }
             },
+            lifecycle.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.outputChanged() }
+            },
         ]
     }
 
@@ -668,6 +671,7 @@ final class AetherPlayer {
         let passthrough = asksPassthrough(request)
         options.audioBitstreamPassthroughCodecs = passthrough ? Self.bitstreamCodecs(settings.bitstreamFormats) : []
         options.audioBitstreamDTSHDHighBitRate = passthrough && settings.bitstreamDtsHdHbr
+        binauralOutput = BinauralOutput.current()
         options.audioShaping = shaping
         options.audioDelaySeconds = settings.audioDelayMs / 1000
         // The page's Anime upscaling for anime, and its Upscale other video (patches/web/0033) for the rest:
@@ -799,9 +803,10 @@ final class AetherPlayer {
     /// A catch-up read straight through: a minute ahead.
     private static let catchUpWindowSegments = 15
 
-    /// The page's channel limit, dialogue boost and night mode. Shaping needs the decoded sound, so any of them
+    /// The page's channel limit, dialogue boost, night mode and binaural. Shaping needs the decoded sound, so any of them
     /// costs passthrough, and Atmos unless Object audio renders it: since engine 7.82 dialogue boost and night
     /// mode shape that bed with its heights. 7.1 and Automatic with no boost and night mode off shape nothing.
+    /// Binaural counts only on headphones that take it (`binauralOutput`), so an HDMI receiver never pays for it.
     private var shaping: AudioShaping {
         let maxChannels: Int?
         switch settings.audioChannels {
@@ -812,8 +817,24 @@ final class AetherPlayer {
         return AudioShaping(
             maxChannels: maxChannels,
             dialogueGainDB: settings.dialogueBoost,
-            compressor: settings.nightMode ? .night : nil
+            compressor: settings.nightMode ? .night : nil,
+            binaural: settings.binaural && binauralOutput.takesBinaural
         )
+    }
+
+    /// Where the sound goes, for binaural: read at each load and route change (`outputChanged`).
+    private var binauralOutput = BinauralOutput.current()
+
+    /**
+     * Headphones connected or gone: binaural follows the output, on a playing title too, where it is. Logs the
+     * change only with the switch on, as the reason it's on or off.
+     */
+    private func outputChanged() {
+        let old = binauralOutput
+        binauralOutput = BinauralOutput.current()
+        guard settings.binaural, binauralOutput != old else { return }
+        EngineLogBook.note("[player] " + (binauralOutput.takesBinaural ? "binaural on: headphones" : "binaural off: \(binauralOutput.reason)"))
+        if current != nil, !ended { engine.setAudioShaping(shaping) }
     }
 
     private func loaded(_ request: LoadRequest) {
@@ -1861,7 +1882,7 @@ final class AetherPlayer {
         // The rest is read at the next load.
         if next.audioDelayMs != old.audioDelayMs { engine.setAudioDelay(next.audioDelayMs / 1000) }
         if next.audioChannels != old.audioChannels || next.dialogueBoost != old.dialogueBoost
-            || next.nightMode != old.nightMode {
+            || next.nightMode != old.nightMode || next.binaural != old.binaural {
             engine.setAudioShaping(shaping)
         }
         // Before the load returns, `loaded` takes it up.
@@ -3255,7 +3276,8 @@ final class AetherPlayer {
             lines.append("Object audio: \(object.layout.rawValue) bed, \(object.activeObjects) of \(object.objects) objects active, "
                 + "\(object.elevatedObjects) overhead, \(object.heightChannels) height channels")
         }
-        lines.append("Audio shaping: \(engine.audioShapingState.rawValue)")
+        lines.append("Audio shaping: \(engine.audioShapingState.rawValue)"
+            + (settings.binaural && !binauralOutput.takesBinaural ? "; binaural off: \(binauralOutput.reason)" : ""))
         lines.append("Audio output: \(AudioOutput.routeSummary)")
         if !AudioOutput.primerEnabled {
             lines.append("Dolby primer: off (app menu)")

@@ -131,6 +131,9 @@ struct PlayerSettings: Equatable {
     var dialogueBoost = 0.0
     /// Evens out loud and quiet scenes.
     var nightMode = false
+    /// The page's Binaural for headphones switch (tvOS, patches/web/0172): surround rendered for Bluetooth
+    /// headphones, applied only while they're the output and they aren't AirPods or Beats (`BinauralOutput`).
+    var binaural = false
     /// The page's Object audio switch (tvOS only): TrueHD Atmos and DTS:X keep their objects and heights,
     /// rendered into `objectAudioLayout`, instead of playing as their 7.1 (`AetherPlayer.options`).
     var objectAudio = false
@@ -267,6 +270,7 @@ enum PlayerProtocol {
         settings.audioDelayMs = message.number("audioDelayMs") ?? 0
         settings.dialogueBoost = max(0, message.number("dialogueBoost") ?? 0)
         settings.nightMode = message.flag("nightMode") == true
+        settings.binaural = message.flag("binaural") == true
         settings.objectAudio = message.flag("objectAudio") == true
         settings.objectAudioLayout = message.text("objectAudioLayout") == "9.1.6" ? .l916 : .l714
         // Both can be on: passthrough sends its formats whole, object audio renders the rest (patches/web/0165).

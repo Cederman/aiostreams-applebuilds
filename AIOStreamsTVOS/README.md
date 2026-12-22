@@ -163,6 +163,11 @@ PCM and never Atmos.
   and its pause and play are skipped for it too, as the engine plays its own silent Atmos first. Once the
   engine reports the track decoded after all, the app widens the route again as for any decoded sound.
   The page's passthrough indicator counts DTS bursts as well as Dolby Digital (Plus). Needs AetherEngine 7.84.0 (`Packages/AetherHost`).
+- **Binaural for headphones** (patches/web/0172, the Sound card): 5.1, 7.1 and Atmos rendered around you
+  on Bluetooth headphones instead of folded to stereo, as the iOS app has. It applies only while such
+  headphones are the output, not AirPods or Beats (they keep Apple's Spatial Audio, told by the output's
+  Spatial Audio flag or its name) and not HDMI, so a receiver keeps passthrough. It follows route changes
+  during playback (`BinauralOutput`), and the log and the player's diagnostics say why it's off.
 - **What turns Atmos off**: the page's Audio channels set to Stereo or 5.1 (the engine decodes the
   sound to fit), and any output but HDMI, which alone carries Dolby MAT: Bluetooth gets a stereo
   mix, AirPods a spatial render. So does video the engine decodes itself (AV1, which it decodes itself
