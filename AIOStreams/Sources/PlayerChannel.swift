@@ -1087,16 +1087,30 @@ final class PlayerChannel {
         if loadedURL != nil { engine.setAudioShaping(next) }
     }
 
-    /// Reads the output again off the main thread (`BinauralOutput.read`), then shapes by it.
+    /// Reads the output again off the main thread (`BinauralOutput.read`), then shapes by it. One read at a
+    /// time, as each can wait seconds on the audio server while a route renegotiates; asked again while one
+    /// runs, one more follows it, so the last read always comes after the last change.
     private func readOutput() {
+        guard !readingOutput else { outputStale = true; return }
+        readingOutput = true
         BinauralOutput.read { [weak self] output in
             MainActor.assumeIsolated {
-                guard let self, output != self.output else { return }
-                self.output = output
-                self.applyShaping()
+                guard let self else { return }
+                self.readingOutput = false
+                if output != self.output {
+                    self.output = output
+                    self.applyShaping()
+                }
+                if self.outputStale {
+                    self.outputStale = false
+                    self.readOutput()
+                }
             }
         }
     }
+
+    private var readingOutput = false
+    private var outputStale = false
 
     /// An http(s) address, or a finished download's file inside the app's downloads folder,
     /// which the page names by the path the queue reported.

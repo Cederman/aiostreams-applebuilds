@@ -839,11 +839,27 @@ final class AetherPlayer {
 
     /// Reads the output again: at start, on each route and Spatial Audio change, and on coming back, as a route can change unannounced
     /// while the app is suspended.
+    /// One read at a time: a start sets the channel count four times and HDMI renegotiates, each posting several
+    /// notifications, and each read can wait seconds on the audio server. Asked again while one runs, one more
+    /// follows it, so the last read always comes after the last change.
     private func readOutput() {
+        guard !readingOutput else { outputStale = true; return }
+        readingOutput = true
         BinauralOutput.read { [weak self] output in
-            MainActor.assumeIsolated { self?.outputRead(output) }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.readingOutput = false
+                self.outputRead(output)
+                if self.outputStale {
+                    self.outputStale = false
+                    self.readOutput()
+                }
+            }
         }
     }
+
+    private var readingOutput = false
+    private var outputStale = false
 
     /**
      * Headphones connected or gone: binaural follows the output, on a playing title too, where it is (the engine
