@@ -14,6 +14,11 @@ struct TopShelfItem: Codable, Equatable {
     /// The movie's or show's poster, for the Top Shelf set to posters (`TopShelfStyle.posters`). Missing in
     /// a list saved before the setting.
     var poster: String?
+    /// The movie's or show's landscape poster, else its backdrop, never an episode's still, for the Top Shelf
+    /// set to a carousel (`TopShelfStyle.carousel`). Missing in a list saved before the setting.
+    var art: String?
+    /// The title's overview, which the carousel shows under it. Missing in a list saved before the carousel.
+    var overview: String?
     var positionMs: Double
     var durationMs: Double?
     /// `aiostreams://play/<id>?server=…&start=…`
@@ -23,14 +28,17 @@ struct TopShelfItem: Codable, Equatable {
 
     /// "Show · S1 E3", or the film's name.
     var label: String {
-        guard episode else { return title }
-        var parts = [title]
+        [title, episodeLabel].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "S1 E3", or the episode's name where it has no number; nil for a film.
+    var episodeLabel: String? {
+        guard episode else { return nil }
         switch (season, number) {
-        case let (s?, n?): parts.append("S\(s) E\(n)")
-        case let (nil, n?): parts.append("E\(n)")
-        default: if let episodeTitle { parts.append(episodeTitle) }
+        case let (s?, n?): return "S\(s) E\(n)"
+        case let (nil, n?): return "E\(n)"
+        default: return episodeTitle
         }
-        return parts.joined(separator: " · ")
     }
 
     var progress: Double? {
@@ -56,6 +64,9 @@ enum TopShelfStyle: String {
     case thumbnails
     /// The movies' and shows' posters.
     case posters
+    /// Full screen, as the TV app's own: each movie's or show's landscape poster, its overview and its
+    /// buttons, never an episode's still.
+    case carousel
     /// Nothing: tvOS shows the app's Top Shelf image.
     case off
 }
@@ -75,6 +86,9 @@ enum TopShelfStore {
     static let imageWidth = 1096
     /// A poster's, in pixels: the sectioned Top Shelf draws them 404 points wide, at 2x.
     static let posterWidth = 808
+    /// The carousel's, in pixels: it fills the screen, 1920 points wide. The extension asks for twice that
+    /// for a 4K screen (`sized`), where the server has it.
+    static let artWidth = 1920
 
     /// The App Groups this process was signed with.
     static let entitled = entitledGroups()

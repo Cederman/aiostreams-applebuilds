@@ -4,6 +4,7 @@ import TVServices
  * The Top Shelf over AIOStreams' icon on the home screen: Continue Watching
  * and Next Up, from the list the app saved when the page last sent it, or
  * one Continue Watching row where the page merges them, as its home page does.
+ * Set to a carousel, the same titles full screen, as the TV app shows its own.
  * Selecting a title opens its page in the app; Play plays it from where it
  * stopped. With nothing to show, tvOS shows the app's Top Shelf image.
  */
@@ -39,6 +40,9 @@ final class ContentProvider: TVTopShelfContentProvider {
         posters = style == .posters
         // The rows' titles in the page's language, as its home page words them.
         let text = TopShelfText.text(for: snapshot.language)
+        if style == .carousel {
+            return completionHandler(carousel(items, text: text, from: from))
+        }
         // With the page's "Merge Continue Watching and Next Up" on, one row in the home page's order.
         let sections = (snapshot.merged
             ? [section(text.continueWatching, items)]
@@ -59,6 +63,47 @@ final class ContentProvider: TVTopShelfContentProvider {
         if items.isEmpty { why += "; the list is empty (nothing in Continue Watching or Next Up)" }
         TopShelfStore.noteAsked(shown: shown, why: why)
         completionHandler(sections.isEmpty ? nil : TVTopShelfSectionedContent(sections: sections))
+    }
+
+    /**
+     * The carousel: the list in the page's order, newest first, one title per page of the carousel. Each shows
+     * its movie's or show's landscape poster, else its backdrop (`TopShelfItem.art`), never an episode's still;
+     * a title the page sent no such art for keeps its thumbnail rather than showing blank. Above the title, the
+     * row it's from and the episode; under it, its overview and running time.
+     */
+    private func carousel(_ items: [TopShelfItem], text: TopShelfText, from: String) -> TVTopShelfContent? {
+        let shown = items.compactMap { carouselItem($0, text: text) }
+        let withArt = items.filter { $0.art.flatMap(URL.init(string:)) != nil }.count
+        let unlinked = items.filter { $0.playURL == nil }.count
+        var why = "\(items.count) in \(from), carousel, \(withArt) with their title's art"
+        if unlinked > 0 { why += ", \(unlinked) without a link" }
+        if items.isEmpty { why += "; the list is empty (nothing in Continue Watching or Next Up)" }
+        TopShelfStore.noteAsked(shown: shown.count, why: why)
+        return shown.isEmpty ? nil : TVTopShelfCarouselContent(style: .actions, items: shown)
+    }
+
+    private func carouselItem(_ item: TopShelfItem, text: TopShelfText) -> TVTopShelfCarouselItem? {
+        guard let play = item.playURL else { return nil }
+        let shelf = TVTopShelfCarouselItem(identifier: item.id)
+        shelf.title = item.title
+        // "Continue watching · S1 E3": why it's here, and which episode.
+        let row = item.resumes ? text.continueWatching : text.nextUp
+        shelf.contextTitle = [row, item.episodeLabel].compactMap { $0 }.joined(separator: " · ")
+        shelf.summary = item.overview
+        if let durationMs = item.durationMs, durationMs > 0 { shelf.duration = durationMs / 1000 }
+        if let art = item.art {
+            // The page asks for 1920 wide; twice that for a 4K screen, where the server has it.
+            if let url = URL(string: art) { shelf.setImageURL(url, for: .screenScale1x) }
+            if let url = URL(string: TopShelfStore.sized(art, width: TopShelfStore.artWidth * 2)) {
+                shelf.setImageURL(url, for: .screenScale2x)
+            }
+        } else if let url = item.image.flatMap(URL.init(string:)) {
+            shelf.setImageURL(url, for: .screenScale1x)
+            shelf.setImageURL(url, for: .screenScale2x)
+        }
+        shelf.playAction = TVTopShelfAction(url: play)
+        shelf.displayAction = TVTopShelfAction(url: item.detailsURL ?? play)
+        return shelf
     }
 
     private func section(_ title: String, _ items: [TopShelfItem]) -> TVTopShelfItemCollection<TVTopShelfSectionedItem>? {

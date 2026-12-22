@@ -61,7 +61,7 @@ enum TopShelf {
      */
     private static func checkPicture(_ items: [TopShelfItem], style: TopShelfStyle) {
         guard style != .off, let first = items.first else { return }
-        let address = (style == .posters ? first.poster : nil) ?? first.image
+        let address = (style == .posters ? first.poster : nil) ?? (style == .carousel ? first.art : nil) ?? first.image
         guard let address, address != checkedPicture else { return }
         checkedPicture = address
         let host = URLComponents(string: address)?.host ?? "no host"
@@ -106,6 +106,8 @@ enum TopShelf {
             number: entry.number("episode").map { Int($0) },
             image: entry.text("image").map { TopShelfStore.sized($0) },
             poster: entry.text("poster").map { TopShelfStore.sized($0, width: TopShelfStore.posterWidth) },
+            art: entry.text("art").map { TopShelfStore.sized($0, width: TopShelfStore.artWidth) },
+            overview: entry.text("description"),
             positionMs: entry.number("positionMs") ?? 0,
             durationMs: entry.number("durationMs"),
             link: link
@@ -186,9 +188,12 @@ enum TopShelf {
         }
         let images = items.compactMap(\.image)
         let posters = items.compactMap(\.poster)
+        let art = items.compactMap(\.art)
         let noImage = items.count - images.count
         let noPoster = items.count - posters.count
-        return "thumbnails \(count(images)), \(noImage) without; posters \(count(posters)), \(noPoster) without"
+        let noArt = items.count - art.count
+        return "thumbnails \(count(images)), \(noImage) without; posters \(count(posters)), \(noPoster) without; "
+            + "carousel art \(count(art)), \(noArt) without"
     }
 
     /// The end of a group's name, which is what differs: `group.43bbbe81cd2851c0.1` is `…c0.1`.

@@ -528,9 +528,16 @@ again.
   and sends it again when the setting changes.
 - **Top Shelf**, in a Home screen card of its own after the Home card in the settings, a setting
   of the Apple TV app's own for this Apple TV, picks how it shows them: as **Thumbnails**, each title's landscape picture (the
-  default), as **Posters**, each movie's or show's poster (an episode shows its show's), or Off, which
-  leaves the Top Shelf image. The page sends the choice with the list (`shelf` on `watch-next`, and
+  default), as **Posters**, each movie's or show's poster (an episode shows its show's), as a **Carousel**,
+  or Off, which leaves the Top Shelf image. The page sends the choice with the list (`shelf` on `watch-next`, and
   each title's `poster`, `patches/web/0104-tvos-top-shelf-setting.patch`).
+- **Carousel** shows the same titles full screen, as the TV app shows its own (`TVTopShelfCarouselContent`,
+  `.actions` style), in the list's order: each movie's or show's landscape poster (its Thumb, which carries
+  the title), else its backdrop, never an episode's still, as those are mostly small. Above the title, the row
+  it's from and the episode (`Continue watching · S1 E3`); under it, its overview and running time. Play
+  plays it from where it stopped, select opens its page. The page sends the picture 1920 wide as each title's
+  `art`, and its overview as `description` (`patches/web/0179-tvos-top-shelf-carousel.patch`); the extension
+  asks for twice that width for a 4K screen. A title without such art keeps its thumbnail rather than showing blank.
 - Selecting a title opens its page in the app (`aiostreams://item/…`); Play plays it, from where it
   stopped (`aiostreams://play/…`).
 - The list is as of the app's last run: the page asks the server again a couple of seconds after
