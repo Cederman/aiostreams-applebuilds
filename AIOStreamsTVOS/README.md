@@ -544,7 +544,8 @@ again.
   The page sends each title's `backdrop`, `logo`
   and landscape poster `art`, and its overview as `description` (`patches/web/0181-tvos-top-shelf-carousel.patch`).
 - Selecting a title opens its page in the app (`aiostreams://item/…`); Play plays it, from where it
-  stopped (`aiostreams://play/…`). The carousel's titles have only the Play action.
+  stopped (`aiostreams://play/…`). The carousel has a button for each:
+  Play, and More Info for the title's page.
 - The list is as of the app's last run: the page asks the server again a couple of seconds after
   the app leaves the screen, and the app stays awake that long.
 - With nothing to show, or no list from the app where the extension can read it (the app not yet

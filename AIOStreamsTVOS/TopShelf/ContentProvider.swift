@@ -79,7 +79,7 @@ final class ContentProvider: TVTopShelfContentProvider {
         if unlinked > 0 { why += ", \(unlinked) without a link" }
         if items.isEmpty { why += "; the list is empty (nothing in Continue Watching or Next Up)" }
         TopShelfStore.noteAsked(shown: shown.count, why: why)
-        // The details style, as NuvioTVOS uses: tvOS lays no Play button over the picture, as it does in the
+        // The details style, as NuvioTVOS uses: tvOS lays no buttons over the picture, as it does in the
         // actions style.
         return shown.isEmpty ? nil : TVTopShelfCarouselContent(style: .details, items: shown)
     }
@@ -108,8 +108,10 @@ final class ContentProvider: TVTopShelfContentProvider {
             shelf.setImageURL(url, for: .screenScale1x)
             shelf.setImageURL(url, for: .screenScale2x)
         }
-        // Play only, as NuvioTVOS does: a display action would add a More Info button.
+        // Two buttons: Play, from where it stopped, and More Info, the title's page, which a click opens
+        // in the other styles.
         shelf.playAction = TVTopShelfAction(url: play)
+        if let details = item.detailsURL { shelf.displayAction = TVTopShelfAction(url: details) }
         return shelf
     }
 
