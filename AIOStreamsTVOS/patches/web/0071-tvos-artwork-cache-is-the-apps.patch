@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/lib/cache/images.ts b/packages/web/src/lib/cache/images.ts
-index 7c687f6..288d0ce 100644
+index 7c687f67..288d0ce4 100644
 --- a/packages/web/src/lib/cache/images.ts
 +++ b/packages/web/src/lib/cache/images.ts
 @@ -3,6 +3,7 @@ import { imageAccept, noteRead, refused } from '@/lib/artwork/reads';
@@ -22,25 +22,22 @@ index 7c687f6..288d0ce 100644
  
  /**
 diff --git a/packages/web/src/lib/cache/index.ts b/packages/web/src/lib/cache/index.ts
-index 1f112a1..4da6f3e 100644
+index 9197be91..7a3b08b9 100644
 --- a/packages/web/src/lib/cache/index.ts
 +++ b/packages/web/src/lib/cache/index.ts
-@@ -9,6 +9,7 @@ import { isReachable } from '@/lib/jellyfin/connection';
+@@ -1,15 +1,34 @@
  import { settings } from '@/lib/settings';
  import { storage } from '@/lib/storage';
  import type { UserDto } from '@/lib/jellyfin/types';
 +import { appleTv } from '@/lib/hosts/shell/bridge';
  import {
    prune,
-   readQuery,
-@@ -16,11 +17,29 @@ import {
+   removeAll,
    removeCategory,
    removeScope,
    savedImageUrls,
 +  usage as savedUsage,
-   writeQuery,
    type CacheCategory,
-   type SavedQuery,
  } from './store';
  
 +/**
@@ -63,8 +60,8 @@ index 1f112a1..4da6f3e 100644
  declare module '@tanstack/react-query' {
    interface Register {
      queryMeta: {
-@@ -41,6 +60,8 @@ const USER_KEY = 'aiostreams-web-saved-user:';
- const signedOut = new Set<string>();
+@@ -29,6 +48,8 @@ const signedOut = new Set<string>();
+ export const isSignedOut = (scope: string): boolean => signedOut.has(scope);
  
  export function saving(category: CacheCategory): boolean {
 +  // The Apple TV app keeps the artwork (`appArtwork` above), so the page saves none of its own.
@@ -72,7 +69,7 @@ index 1f112a1..4da6f3e 100644
    return (
      settings.cache.enabled.read() && settings.cache.categories[category].read()
    );
-@@ -76,12 +97,20 @@ export function pruneCache(): Promise<void> {
+@@ -64,12 +85,20 @@ export function pruneCache(): Promise<void> {
        counted = total;
        savedSince -= before;
        for (const id of removed) savedArtwork?.delete(id);
@@ -93,7 +90,7 @@ index 1f112a1..4da6f3e 100644
    if (counted !== null && counted + savedSince <= maxBytes()) return;
    clearTimeout(pruneTimer);
    pruneTimer = setTimeout(() => void pruneCache(), 10_000);
-@@ -232,13 +261,26 @@ export function forgetUser(base: string, userId: string | undefined): void {
+@@ -108,13 +137,26 @@ export function forgetUser(base: string, userId: string | undefined): void {
  export async function clearCategory(category: CacheCategory): Promise<void> {
    if (category === 'account') forgetSavedUsers();
    if (category === 'artwork') savedArtwork = new Set();

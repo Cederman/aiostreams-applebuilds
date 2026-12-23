@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/item/_components/backdrop.tsx b/packages/web/src/app/item/_components/backdrop.tsx
-index cef6924..84cda6d 100644
+index 6c664883..8b6ccac3 100644
 --- a/packages/web/src/app/item/_components/backdrop.tsx
 +++ b/packages/web/src/app/item/_components/backdrop.tsx
 @@ -5,7 +5,7 @@ import { useTrailersOn } from '@/features/trailers/preview';
@@ -24,7 +24,7 @@ index cef6924..84cda6d 100644
      <DrawnWash
        key={src}
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index bf6acbd..5550126 100644
+index dc7e536a..cd314ff2 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
 @@ -14,6 +14,7 @@ import { settings, useSetting } from '@/lib/settings';
@@ -35,7 +35,7 @@ index bf6acbd..5550126 100644
    CORNER_FADE,
    useAppBackdrop,
  } from '@/lib/hosts/shell/app-backdrop';
-@@ -873,8 +874,10 @@ export function Hero({
+@@ -876,8 +877,10 @@ export function Hero({
                className={cn(slideClass(role), role && 'z-[1]')}
              >
                <BackdropFrame className="max-w-[calc(26rem*2.6)] sm:max-w-[calc(30rem*2.6)] lg:max-w-[calc(var(--hero-height)*2.6)]">
@@ -47,7 +47,7 @@ index bf6acbd..5550126 100644
                  )}
                </BackdropFrame>
              </div>
-@@ -1001,7 +1004,11 @@ function FollowBackdrop({
+@@ -1004,7 +1007,11 @@ function FollowBackdrop({
            )}
          >
            <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_45%,rgb(0_0_0/0.4)_75%,transparent)]">
@@ -60,9 +60,9 @@ index bf6acbd..5550126 100644
            </div>
          </div>
        </>
-@@ -1014,7 +1021,11 @@ function FollowBackdrop({
+@@ -1017,7 +1024,11 @@ function FollowBackdrop({
        {box}
-       <div ref={art} data-ui="hero-art" className="absolute inset-0">
+       <div ref={art} data-ui="hero-art" className="over-art absolute inset-0">
          <BackdropFrame className={cn('max-w-[calc(100vh*2.6)]', fade)}>
 -          {copy && <Backdrops current={src} />}
 +          {copy ? (
@@ -74,7 +74,7 @@ index bf6acbd..5550126 100644
        </div>
        <Shade />
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index d4f41f0..42c0ccf 100644
+index d4f41f0b..42c0ccf7 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -95,6 +95,246 @@ const frameFadeOf = (target: HTMLElement) =>
@@ -401,7 +401,7 @@ index d4f41f0..42c0ccf 100644
        hold(false);
        // Already put away where the layout effect's cleanup ran first, as it does.
 diff --git a/packages/web/src/lib/page-open.ts b/packages/web/src/lib/page-open.ts
-index b1a67b7..7d502ed 100644
+index b1a67b7e..7d502ed0 100644
 --- a/packages/web/src/lib/page-open.ts
 +++ b/packages/web/src/lib/page-open.ts
 @@ -44,7 +44,10 @@ const opened = (before: Element | null, title: boolean) =>

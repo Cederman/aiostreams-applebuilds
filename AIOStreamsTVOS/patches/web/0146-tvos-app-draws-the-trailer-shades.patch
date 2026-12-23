@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index 1bb56a4..555aa6d 100644
+index a37d2922..7d07dc3d 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
 @@ -6,6 +6,7 @@ import { LuChevronUp } from 'react-icons/lu';
@@ -21,7 +21,7 @@ index 1bb56a4..555aa6d 100644
    const [over, setOver] = React.useState(false);
    // The page goes inert under it, which drops focus.
 @@ -167,6 +171,7 @@ export function useItemTrailer(item: BaseItemDto | undefined) {
-           className="pointer-events-none fixed inset-0 -z-[4]"
+           className="over-art pointer-events-none fixed inset-0 -z-[4]"
          >
            <div
 +            ref={setShades}
@@ -29,7 +29,7 @@ index 1bb56a4..555aa6d 100644
                'absolute inset-0 transition-opacity duration-500',
                // The app draws the art beneath the page, so nothing of the page's covers these
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index 5550126..d8c2cfc 100644
+index cd314ff2..30738e6a 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
 @@ -17,6 +17,7 @@ import {
@@ -40,7 +40,7 @@ index 5550126..d8c2cfc 100644
  } from '@/lib/hosts/shell/app-backdrop';
  import { usePageShown } from '@/lib/page-shown';
  import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
-@@ -627,6 +628,9 @@ function HeroTrailer({
+@@ -630,6 +631,9 @@ function HeroTrailer({
  }) {
    const [spot, setSpot] = React.useState<HTMLDivElement | null>(null);
    const [shown, setShown] = React.useState(false);
@@ -50,8 +50,8 @@ index 5550126..d8c2cfc 100644
    return (
      <div
        ref={setSpot}
-@@ -635,6 +639,7 @@ function HeroTrailer({
-       className="pointer-events-none absolute end-0 top-0 aspect-[2.39/1] h-full"
+@@ -638,6 +642,7 @@ function HeroTrailer({
+       className="over-art pointer-events-none absolute end-0 top-0 aspect-[2.39/1] h-full"
      >
        <div
 +        ref={setShades}
@@ -59,7 +59,7 @@ index 5550126..d8c2cfc 100644
            'absolute -inset-px',
            // The app draws the art beneath the page, so nothing of the page's covers these until the
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index cfc0d82..145f6b3 100644
+index cfc0d823..145f6b3f 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -1476,3 +1476,207 @@ export function useAppPageArt() {

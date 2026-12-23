@@ -1,18 +1,15 @@
 diff --git a/packages/web/src/lib/input/glide.ts b/packages/web/src/lib/input/glide.ts
-index 6acd868..5cb2c01 100644
+index d3b59f85..4f36625c 100644
 --- a/packages/web/src/lib/input/glide.ts
 +++ b/packages/web/src/lib/input/glide.ts
-@@ -205,13 +205,20 @@ export function glideTo(box: Element, left: number, top: number): void {
-     left === box.scrollLeft ? left : clampX(box, left),
-     Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight)),
-   ];
--  if (!glides.has(box) && to[0] === box.scrollLeft && to[1] === box.scrollTop)
-+  if (
-+    !glides.has(box) &&
+@@ -229,15 +229,18 @@ export function glideTo(box: Element, left: number, top: number): void {
+   // A jump under a pixel would only restart the eases under way.
+   if (
+     !glides.has(box) &&
 +    !natives.has(box) &&
-+    to[0] === box.scrollLeft &&
-+    to[1] === box.scrollTop
-+  )
+     Math.abs(to[0] - box.scrollLeft) < 1 &&
+     Math.abs(to[1] - box.scrollTop) < 1
+   )
      return;
    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
      glides.delete(box);
@@ -24,7 +21,7 @@ index 6acd868..5cb2c01 100644
    const layer = to[0] === box.scrollLeft ? layerOf(box) : null;
    if (layer && !pinned(box, layer, to[1] - box.scrollTop))
      return easeJump(box, layer, to[1]);
-@@ -240,6 +247,65 @@ export function glideTo(box: Element, left: number, top: number): void {
+@@ -266,6 +269,65 @@ export function glideTo(box: Element, left: number, top: number): void {
    frame ||= requestAnimationFrame(step);
  }
  
@@ -90,7 +87,7 @@ index 6acd868..5cb2c01 100644
  /**
   * The longest work waits for scrolls to end: a held key keeps one running,
   * and what waits must still come in time (AIOStreamsTVOS).
-@@ -261,8 +327,8 @@ export function whenStill(run: () => void): () => void {
+@@ -287,8 +349,8 @@ export function whenStill(run: () => void): () => void {
      clearTimeout(timer);
      run();
    };
@@ -101,7 +98,7 @@ index 6acd868..5cb2c01 100644
    return () => {
      done = true;
      stillWaiting.delete(go);
-@@ -272,7 +338,7 @@ export function whenStill(run: () => void): () => void {
+@@ -298,7 +360,7 @@ export function whenStill(run: () => void): () => void {
  
  /** After the frame the last scroll ended in, so it's drawn first. */
  function wakeStill(): void {
@@ -110,7 +107,7 @@ index 6acd868..5cb2c01 100644
    const waiting = [...stillWaiting];
    stillWaiting.clear();
    setTimeout(() => waiting.forEach((go) => go()));
-@@ -280,11 +346,12 @@ function wakeStill(): void {
+@@ -306,11 +368,12 @@ function wakeStill(): void {
  
  /** Where `box` ends up once a scroll under way finishes. */
  export const headedTo = (box: Element): [number, number] =>

@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/item/_components/backdrop.tsx b/packages/web/src/app/item/_components/backdrop.tsx
-index 494f76d..d6fbaa3 100644
+index b1e17773..17799292 100644
 --- a/packages/web/src/app/item/_components/backdrop.tsx
 +++ b/packages/web/src/app/item/_components/backdrop.tsx
 @@ -5,6 +5,8 @@ import { useTrailersOn } from '@/features/trailers/preview';
@@ -43,7 +43,7 @@ index 494f76d..d6fbaa3 100644
        data-ui="item-backdrop"
        data-band={band || undefined}
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index 8c9297e..1bb56a4 100644
+index ee6fc3f8..a37d2922 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
 @@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
@@ -66,7 +66,7 @@ index 8c9297e..1bb56a4 100644
            >
              <div className="absolute inset-0 bg-gradient-to-r from-[--background] to-transparent rtl:bg-gradient-to-l" />
 diff --git a/packages/web/src/components/media/hero.tsx b/packages/web/src/components/media/hero.tsx
-index 023d802..5a17b18 100644
+index d3e61c3b..dc7e536a 100644
 --- a/packages/web/src/components/media/hero.tsx
 +++ b/packages/web/src/components/media/hero.tsx
 @@ -13,6 +13,10 @@ import { useSession } from '@/lib/jellyfin/session';
@@ -80,9 +80,9 @@ index 023d802..5a17b18 100644
  import { usePageShown } from '@/lib/page-shown';
  import { useFetchNextUp, useItem } from '@/lib/jellyfin/queries';
  import { focusOn, keyboardFocus, useAction } from '@/lib/input';
-@@ -627,7 +631,15 @@ function HeroTrailer({
+@@ -632,7 +636,15 @@ function HeroTrailer({
        // Wide, so a trailer's own bars are cropped away, even where that runs past the hero's start.
-       className="pointer-events-none absolute end-0 top-0 aspect-[2.39/1] h-full"
+       className="over-art pointer-events-none absolute end-0 top-0 aspect-[2.39/1] h-full"
      >
 -      <div className="absolute -inset-px">
 +      <div
@@ -97,7 +97,7 @@ index 023d802..5a17b18 100644
          {fades && (
            <>
              <div className="absolute inset-y-0 start-0 w-2/5 bg-[--background] [mask-image:linear-gradient(to_right,black,rgb(0_0_0/0.6)_30%,transparent)] rtl:[mask-image:linear-gradient(to_left,black,rgb(0_0_0/0.6)_30%,transparent)]" />
-@@ -785,6 +797,15 @@ export function Hero({
+@@ -790,6 +802,15 @@ export function Hero({
      chosen && (focused || paused) ? (featured[index] ?? null) : null,
      false
    );
@@ -113,7 +113,7 @@ index 023d802..5a17b18 100644
  
    if (loading) return <HeroSkeleton />;
    if (!featured[index]) return null;
-@@ -830,6 +851,7 @@ export function Hero({
+@@ -835,6 +856,7 @@ export function Hero({
      >
        {trailer.box}
        <div
@@ -121,7 +121,7 @@ index 023d802..5a17b18 100644
          data-ui="hero-art"
          // Fades out at its edge, where some GPUs draw the art's last row past
          // the shade. Not on the art's own box, which moves as the page scrolls.
-@@ -849,7 +871,9 @@ export function Hero({
+@@ -854,7 +876,9 @@ export function Hero({
                className={cn(slideClass(role), role && 'z-[1]')}
              >
                <BackdropFrame className="max-w-[calc(26rem*2.6)] sm:max-w-[calc(30rem*2.6)] lg:max-w-[calc(var(--hero-height)*2.6)]">
@@ -132,7 +132,7 @@ index 023d802..5a17b18 100644
                </BackdropFrame>
              </div>
            ))}
-@@ -940,6 +964,18 @@ function FollowBackdrop({
+@@ -945,6 +969,18 @@ function FollowBackdrop({
      'transition-opacity duration-700',
      trailer.shown && 'opacity-0'
    );
@@ -151,7 +151,7 @@ index 023d802..5a17b18 100644
    const box = (
      <div className="absolute inset-x-0 top-0 h-[var(--hero-h)]">
        {trailer.box}
-@@ -953,6 +989,7 @@ function FollowBackdrop({
+@@ -958,6 +994,7 @@ function FollowBackdrop({
            {box}
          </div>
          <div
@@ -159,7 +159,7 @@ index 023d802..5a17b18 100644
            aria-hidden
            data-ui="hero-corner"
            // Masks rather than shades, which leave a seam beside the fading layers.
-@@ -962,7 +999,7 @@ function FollowBackdrop({
+@@ -967,7 +1004,7 @@ function FollowBackdrop({
            )}
          >
            <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_45%,rgb(0_0_0/0.4)_75%,transparent)]">
@@ -168,12 +168,12 @@ index 023d802..5a17b18 100644
            </div>
          </div>
        </>
-@@ -973,9 +1010,9 @@ function FollowBackdrop({
+@@ -978,9 +1015,9 @@ function FollowBackdrop({
        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
      >
        {box}
--      <div data-ui="hero-art" className="absolute inset-0">
-+      <div ref={art} data-ui="hero-art" className="absolute inset-0">
+-      <div data-ui="hero-art" className="over-art absolute inset-0">
++      <div ref={art} data-ui="hero-art" className="over-art absolute inset-0">
          <BackdropFrame className={cn('max-w-[calc(100vh*2.6)]', fade)}>
 -          <Backdrops current={src} />
 +          {copy && <Backdrops current={src} />}
@@ -181,7 +181,7 @@ index 023d802..5a17b18 100644
        </div>
        <Shade />
 diff --git a/packages/web/src/components/shell/art-wash.tsx b/packages/web/src/components/shell/art-wash.tsx
-index 7beb8a8..2b6bf7f 100644
+index 7beb8a8c..2b6bf7f1 100644
 --- a/packages/web/src/components/shell/art-wash.tsx
 +++ b/packages/web/src/components/shell/art-wash.tsx
 @@ -2,23 +2,114 @@ import React from 'react';
@@ -311,7 +311,7 @@ index 7beb8a8..2b6bf7f 100644
      <div
        data-ui="art-wash"
 diff --git a/packages/web/src/components/shell/layout.tsx b/packages/web/src/components/shell/layout.tsx
-index a2ba497..65783c7 100644
+index b9b3c3f2..1cd43b27 100644
 --- a/packages/web/src/components/shell/layout.tsx
 +++ b/packages/web/src/components/shell/layout.tsx
 @@ -75,6 +75,7 @@ import {
@@ -343,7 +343,7 @@ index a2ba497..65783c7 100644
    );
  }
 diff --git a/packages/web/src/features/trailers/preview.tsx b/packages/web/src/features/trailers/preview.tsx
-index e118a7d..fb52a16 100644
+index 39fa6441..a9f1b212 100644
 --- a/packages/web/src/features/trailers/preview.tsx
 +++ b/packages/web/src/features/trailers/preview.tsx
 @@ -10,6 +10,7 @@ import {
@@ -354,16 +354,15 @@ index e118a7d..fb52a16 100644
  import { settings, useSetting, type TrailerSpot } from '@/lib/settings';
  import { usePageShown } from '@/lib/page-shown';
  import { usePlayback } from '@/lib/playback/session';
-@@ -222,6 +223,8 @@ function useVideoHole(box: Box | null, radius: number, soft: boolean) {
-     /* eslint-enable lingui/no-unlocalized-strings */
-     const mask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-     for (const name of MASK) background.style.setProperty(name, mask);
-+    // In place of the app's backdrop's hole, which is cut again once this one goes (app-backdrop.ts).
-+    background.removeAttribute('data-app-hole');
-     const html = document.documentElement;
-     html.setAttribute('data-video-hole', '');
-     return () => {
-@@ -234,6 +237,28 @@ function useVideoHole(box: Box | null, radius: number, soft: boolean) {
+@@ -28,6 +29,7 @@ import {
+ import type { EngineFactory, VideoFrame } from '@/lib/playback/engine';
+ import type { BaseItemDto } from '@/lib/jellyfin/types';
+ import { useLatest } from '@/hooks/use-latest';
++import { pageRtl } from '@/lib/direction';
+ import { fadeMask, useVideoHole, type Box } from '@/lib/playback/video-hole';
+ import { useWashShown } from '@/lib/artwork/background';
+ import { PlayerControls } from '@/features/player/controls';
+@@ -180,11 +182,36 @@ function useSpotBox(spot: HTMLElement, onMoved: () => void): Box {
  /** How much of a soft trailer's height and width its bottom and start fade over. */
  const FADE = 0.5;
  
@@ -389,10 +388,8 @@ index e118a7d..fb52a16 100644
 +  return shown;
 +}
 +
- /** Fades a soft trailer's hole at its bottom and start, for an element drawn over `frame`. */
- function fadeMask(frame: Box, hole: Box): React.CSSProperties {
-   const rtl = pageRtl();
-@@ -259,6 +284,9 @@ function fadeMask(frame: Box, hole: Box): React.CSSProperties {
+ /**
+  * The page's background over a trailer's box, faded out once it plays: the
   * page beneath is cut away at once, which would bare its edges.
   */
  export function TrailerVeil({ shown }: { shown: boolean }) {
@@ -402,7 +399,7 @@ index e118a7d..fb52a16 100644
    return (
      <div
        className={cn(
-@@ -474,28 +502,45 @@ function PlayedPreview({
+@@ -398,28 +425,45 @@ function PlayedPreview({
      if (error) failed.current();
    }, [error, failed]);
  
@@ -470,7 +467,7 @@ index e118a7d..fb52a16 100644
    React.useEffect(
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 new file mode 100644
-index 0000000..05bc605
+index 00000000..05bc605d
 --- /dev/null
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -0,0 +1,376 @@
@@ -850,3 +847,16 @@ index 0000000..05bc605
 +    };
 +  }, []);
 +}
+diff --git a/packages/web/src/lib/playback/video-hole.ts b/packages/web/src/lib/playback/video-hole.ts
+index 939fe41b..70220358 100644
+--- a/packages/web/src/lib/playback/video-hole.ts
++++ b/packages/web/src/lib/playback/video-hole.ts
+@@ -47,6 +47,8 @@ export function useVideoHole(box: Box | null, radius: number, fade = 0) {
+     /* eslint-enable lingui/no-unlocalized-strings */
+     const mask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+     for (const name of MASK) background.style.setProperty(name, mask);
++    // In place of the app's backdrop's hole, which is cut again once this one goes (app-backdrop.ts).
++    background.removeAttribute('data-app-hole');
+     const html = document.documentElement;
+     html.setAttribute('data-video-hole', '');
+     return () => {

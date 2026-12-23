@@ -508,7 +508,7 @@ with `stream-open`, which the engine answers with a loopback address for the pla
   a few seconds of a remux, and torrents buffered where the desktop app played them through. Upload
   stays as the page sets it; the disk cache is the page's Keep on disk, 2 GB by default on the Apple TV,
   capped at a quarter of the free space.
-- The engine is built from its v1.2.11 tag with `Engine/patches/` applied. Since v1.2.5 it polls with no timeout
+- The engine is built from its v1.2.12 tag with `Engine/patches/` applied. Since v1.2.5 it polls with no timeout
   while no timer is set; v1.2.4 asked kqueue for one Darwin refuses (`EINVAL`), which stopped the
   usenet engine on its first idle turn and left streams on "Reading the release", and patch `0001`,
   which capped that wait at an hour, is gone with it.
@@ -959,12 +959,12 @@ Back behaviour and the bundled-player path. It also means:
   entry for the page the link was in, as Home for a Home row's See all, through any further links
   from there. It used to land on the entry nearest where focus was, or the first one from a row's
   first card. A page that has its own entry is entered there as before
-  (`patches/web/0137-tvos-navigation-entered-from-a-linked-page-at-the-tab-it-came-from.patch`,
-  `data-nav-origin` on the page's root, which the bridge's Left from a row's first card reads too).
+  (upstream's own since `410b7f1`: `data-nav-origin` on that entry, which the bridge's Left from a
+  row's first card reads too).
 - When the focused control goes, as a details page's Play button turning into Trailers, focus moves
   to what is nearest where it was, rather than to nothing until the next key took it to the page's
-  top. The player's controls are left out, as they come back on what had focus
-  (`patches/web/0114-tvos-focus-comes-back-where-it-was-lost.patch`).
+  top. A dialog or menu that closes gives focus back the same way (upstream's own since `48b55b2`,
+  `lib/input/regain.ts`).
 - A page opens with focus on its first item, where nothing else has it: Home on the hero's Play
   button, and Discover, Favourites, Live TV and Activity on their grid's or list's first item. A
   page still loading waits for it (15 s at most) while anything on its first screen is still a
@@ -974,15 +974,9 @@ Back behaviour and the bundled-player path. It also means:
   entry there; only a page opened by a link, as a title or a row's See all, moves the focus into
   the page. Who's watching opens on the first profile, Choose a server on the first server, Can't
   reach the server on Try again, and Quick Connect on its first button (New code once a code has
-  expired, else Back). The
-  remote counts as in use from the app's start, so the first focus shows its ring
+  expired, else Back); those screens, and the remote counting as in use from the app's start, are
+  upstream's own (`c8d0906`, `e564eec`)
   (`patches/web/0125-tvos-focus-starts-on-the-first-item-once-the-page-has-loaded.patch`).
-- The dialogs in Settings that open from code, not from a trigger, give focus back to where it was
-  when they close: Streaming's Play torrent versions question to its switch and its WireGuard file to
-  the Add or Replace button, Account's Quick Connect to Enter a code and Cancel on Sign out to Sign
-  out, and the Donate dialog to its button. Radix returned it to the dialog's trigger, which they
-  have none of, so focus was lost
-  (`patches/web/0118-tvos-settings-dialogs-opened-from-code-give-focus-back.patch`).
 - Starting or joining a watch party puts focus on the panel's open tab, People and invite when
   you're alone and Chat once others are in. The Start a party or Join button goes with the panel's
   contents as the party comes up, and Radix's focus trap then gave focus to the panel itself, whose
@@ -990,7 +984,7 @@ Back behaviour and the bundled-player path. It also means:
 - While a channel plays in Live TV's preview, the guide's and the channel list's scrolling no longer
   makes the page measure the preview's place on every frame of the scroll, which stuttered the rows
   as Up and Down slid them. The preview is measured again only when what holds it scrolls or
-  resizes (`patches/web/0119-tvos-docked-preview-measures-only-for-scrolls-that-move-it.patch`).
+  resizes (upstream's own since `6630935`).
   The docked preview's video also goes over the page rather than through a hole cut in it
   (`patches/web/0124-tvos-docked-preview-video-goes-over-the-page.patch`, the frame's `over`, and
   `VideoStage`): the hole is a mask on the web view, which had Core Animation draw the whole page off
@@ -1000,11 +994,11 @@ Back behaviour and the bundled-player path. It also means:
   as Subtitles, rather than to Play. Only the controls' own buttons and the seek bar count: after
   picking something in the Subtitles or Audio menu, or in what it opens, focus comes back to that
   menu's button. Play is the start for each new video, or when what had focus is gone or disabled
-  (`patches/web/0022-tvos-controls-remember-focus.patch`).
+  (upstream's own since `31767c3`).
 - A live programme played **From the start** (Live TV) goes on to its channel's live edge when its
   catch-up ends, rather than stopping there: the archive plays behind the channel, so where it ends
   is what the channel is showing. An earlier programme, over before it was opened, stops at its end
-  as before (`patches/web/0123-tvos-catch-up-from-the-start-goes-on-to-the-live-channel.patch`).
+  as before (upstream's own since `f7a8f39`).
 - Pausing a video brings the controls up if they were hidden, with the Play button highlighted (the
   remote's focus is wherever it was already if it was on a control or in a menu), and after 5 seconds
   without a press the pause screen takes their place. Before, the video stood bare for those 5 seconds when the controls
@@ -1126,7 +1120,7 @@ dynamic frameworks that Xcode embeds in the app; nothing else in the app may bri
 own, or it takes the engine's symbols.
 
 `AIOSTREAMS_DIR=/path/to/AIOStreams bash scripts/fetch-web.sh` builds from a checkout you already have
-instead, and `AIOSTREAMS_REF=<branch, tag or commit>` picks what to fetch (by default `00440a17`, AIOStreams' `main` on 2026-12-21 (2.39.2), with the apps' torrent and usenet engine at v1.2.11, the commit the patches are made against; the build workflow takes the same unless run by hand with another). The script applies the patches in
+instead, and `AIOSTREAMS_REF=<branch, tag or commit>` picks what to fetch (by default `7cde9051`, AIOStreams' `main` on 2026-12-23 (2.39.2), with the apps' torrent and usenet engine at v1.2.12, the commit the patches are made against; the build workflow takes the same unless run by hand with another). The script applies the patches in
 `patches/web/` for the build and takes them out again after it, so that repo is left as it was;
 `AIOSTREAMS_PATCHES=0` builds without them. A collection
 without landscape art, and each server's card, get their blurred wash drawn once on a tiny canvas
@@ -1149,7 +1143,7 @@ the page.
 | `App/Support`  | Identity, folders, the mpv.conf note, the app menu, the app's own answers, the Top Shelf list |
 | `TopShelf`     | The Top Shelf extension: Continue Watching and Next Up                 |
 | `Shared`       | What the app and the extension both read: the saved list               |
-| `Engine`       | AIOStreams' torrent and usenet engine (its `host` crate at v1.2.11, with `Engine/patches/` applied) behind C functions, in Rust |
+| `Engine`       | AIOStreams' torrent and usenet engine (its `host` crate at v1.2.12, with `Engine/patches/` applied) behind C functions, in Rust |
 | `Packages`     | `AetherHost`: AetherEngine at a pinned commit, for the app to link; `AIOEngine`: the engine's build and its Swift side |
 | `scripts`      | Building the web app into `WebBuild` and the engine into `Packages/AIOEngine` (both git-ignored); the engine's crates for the Licences list; adding a release to the sideloading source |
 | `altstore`     | The AltStore-format sideloading source and its icon |

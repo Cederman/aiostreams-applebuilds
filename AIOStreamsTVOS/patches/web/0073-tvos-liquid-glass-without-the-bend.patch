@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/settings/theme.tsx b/packages/web/src/app/settings/theme.tsx
-index 08e98c2..ea26733 100644
+index 08e98c23..ea267338 100644
 --- a/packages/web/src/app/settings/theme.tsx
 +++ b/packages/web/src/app/settings/theme.tsx
 @@ -23,7 +23,7 @@ import {
@@ -28,7 +28,7 @@ index 08e98c2..ea26733 100644
          />
          {artBackground.length > 0 && surface !== 'solid' && (
 diff --git a/packages/web/src/components/shell/glass-surface.tsx b/packages/web/src/components/shell/glass-surface.tsx
-index c2c8929..46560c7 100644
+index c2c8929a..46560c79 100644
 --- a/packages/web/src/components/shell/glass-surface.tsx
 +++ b/packages/web/src/components/shell/glass-surface.tsx
 @@ -1,6 +1,7 @@
@@ -75,10 +75,10 @@ index c2c8929..46560c7 100644
        style={
          map ? { ...style, backdropFilter: `blur(2px) url(#${id})` } : style
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index 6786a1a..b95dc5c 100644
+index 00fbc2e4..52b7e9b4 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -506,6 +506,34 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -507,6 +507,34 @@ html[data-art-wash][data-art-glass='liquid']:not(.playing)
      inset -12px -12px 24px -16px rgb(0 0 0 / 0.32),
      0 12px 32px -12px rgb(0 0 0 / 0.6);
  }
@@ -97,9 +97,9 @@ index 6786a1a..b95dc5c 100644
 +    .UI-Tooltip__root,
 +    .UI-Modal__content,
 +    .UI-Drawer__content,
-+    [data-ui='settings-card-body'],
-+    [data-ui='settings-tab-group'],
-+    [data-ui='pill-tabs']
++    .over-art[data-ui='settings-card-body'],
++    .over-art[data-ui='settings-tab-group'],
++    .over-art[data-ui='pill-tabs']
 +  ) {
 +  /* Clear glass has no grain: only the sheen of frosted glass's background is kept. */
 +  background-image: linear-gradient(
@@ -110,6 +110,6 @@ index 6786a1a..b95dc5c 100644
 +  -webkit-backdrop-filter: blur(10px) saturate(1.8);
 +  backdrop-filter: blur(10px) saturate(1.8);
 +}
- /* Fields sit recessed in the glass rather than being glass themselves. */
- html[data-art-wash][data-art-glass]:not(.playing) .UI-Input__root {
-   --paper: rgb(0 0 0 / 0.25);
+ /* Over the art wash, the page's colour shows through its controls. */
+ html[data-art-wash]:not(.playing) .over-art[data-ui='pill-tabs'] {
+   background-color: rgb(0 0 0 / 0.28);

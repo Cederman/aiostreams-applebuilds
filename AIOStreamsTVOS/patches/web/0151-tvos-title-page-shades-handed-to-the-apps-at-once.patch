@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/app/item/_components/backdrop.tsx b/packages/web/src/app/item/_components/backdrop.tsx
-index 84cda6d..c2a7e9b 100644
+index 8b6ccac3..75ec2519 100644
 --- a/packages/web/src/app/item/_components/backdrop.tsx
 +++ b/packages/web/src/app/item/_components/backdrop.tsx
 @@ -5,7 +5,11 @@ import { useTrailersOn } from '@/features/trailers/preview';
@@ -41,8 +41,8 @@ index 84cda6d..c2a7e9b 100644
        data-band={band || undefined}
        // Fades out at its edge, where some GPUs draw the art's last row past the shade.
        className={cn(
--        'pointer-events-none absolute inset-x-0 top-[calc(var(--top-bar,0px)*-1)] h-[calc(55vh+var(--top-bar,0px))] overflow-hidden transition-opacity duration-500 [mask-image:linear-gradient(to_top,transparent,black_2px)]',
-+        'pointer-events-none absolute inset-x-0 top-[calc(var(--top-bar,0px)*-1)] h-[calc(55vh+var(--top-bar,0px))] overflow-hidden [mask-image:linear-gradient(to_top,transparent,black_2px)]',
+-        'over-art pointer-events-none absolute inset-x-0 top-[calc(var(--top-bar,0px)*-1)] h-[calc(55vh+var(--top-bar,0px))] overflow-hidden transition-opacity duration-500 [mask-image:linear-gradient(to_top,transparent,black_2px)]',
++        'over-art pointer-events-none absolute inset-x-0 top-[calc(var(--top-bar,0px)*-1)] h-[calc(55vh+var(--top-bar,0px))] overflow-hidden [mask-image:linear-gradient(to_top,transparent,black_2px)]',
 +        !trailerShades?.drawn && 'transition-opacity duration-500',
          band
            ? 'landscape:h-[calc(min(85vh,var(--hero-height))+var(--top-bar,0px))] lg:h-[calc(min(85vh,var(--hero-height))+var(--top-bar,0px))]'
@@ -54,7 +54,7 @@ index 84cda6d..c2a7e9b 100644
      >
        {wash && !moving ? (
 diff --git a/packages/web/src/app/item/_components/trailer.tsx b/packages/web/src/app/item/_components/trailer.tsx
-index 555aa6d..8596961 100644
+index 7d07dc3d..5b615d96 100644
 --- a/packages/web/src/app/item/_components/trailer.tsx
 +++ b/packages/web/src/app/item/_components/trailer.tsx
 @@ -50,7 +50,8 @@ export function useItemTrailer(item: BaseItemDto | undefined) {
@@ -83,10 +83,10 @@ index 555aa6d..8596961 100644
 +  return { shown, appShades: shadesFor, context, preview, hint };
  }
 diff --git a/packages/web/src/app/item/page.tsx b/packages/web/src/app/item/page.tsx
-index 9a7c0b6..b8657a9 100644
+index d5832e8a..f6bbcb7b 100644
 --- a/packages/web/src/app/item/page.tsx
 +++ b/packages/web/src/app/item/page.tsx
-@@ -113,6 +113,7 @@ export function ItemPage({
+@@ -114,6 +114,7 @@ export function ItemPage({
              : null
          }
          trailer={trailer.shown}
@@ -95,7 +95,7 @@ index 9a7c0b6..b8657a9 100644
          band={collection}
          onBare={collection ? onBare : undefined}
 diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index 145f6b3..29f3f41 100644
+index 145f6b3f..29f3f41d 100644
 --- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
 +++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
 @@ -1513,10 +1513,24 @@ interface ShadeBox {

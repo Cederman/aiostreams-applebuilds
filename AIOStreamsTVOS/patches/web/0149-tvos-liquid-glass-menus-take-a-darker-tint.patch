@@ -1,8 +1,8 @@
 diff --git a/packages/web/src/styles.css b/packages/web/src/styles.css
-index dfbc759..b4863cb 100644
+index b1c181d7..7ac4c4e5 100644
 --- a/packages/web/src/styles.css
 +++ b/packages/web/src/styles.css
-@@ -537,6 +537,30 @@ html[data-flat-liquid][data-art-wash][data-art-glass='liquid']:not(.playing)
+@@ -538,6 +538,30 @@ html[data-flat-liquid][data-art-wash][data-art-glass='liquid']:not(.playing)
    -webkit-backdrop-filter: blur(10px) saturate(1.8);
    backdrop-filter: blur(10px) saturate(1.8);
  }
@@ -24,12 +24,12 @@ index dfbc759..b4863cb 100644
 +    .UI-Tooltip__root,
 +    .UI-Modal__content,
 +    .UI-Drawer__content,
-+    [data-ui='settings-card-body'],
-+    [data-ui='settings-tab-group'],
-+    [data-ui='pill-tabs']
++    .over-art[data-ui='settings-card-body'],
++    .over-art[data-ui='settings-tab-group'],
++    .over-art[data-ui='pill-tabs']
 +  ) {
 +  background-color: rgb(14 14 18 / 0.42);
 +}
- /* Fields sit recessed in the glass rather than being glass themselves. */
- html[data-art-wash][data-art-glass]:not(.playing) .UI-Input__root {
-   --paper: rgb(0 0 0 / 0.25);
+ /* Over the art wash, the page's colour shows through its controls. */
+ html[data-art-wash]:not(.playing) .over-art[data-ui='pill-tabs'] {
+   background-color: rgb(0 0 0 / 0.28);

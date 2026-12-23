@@ -1,5 +1,5 @@
 diff --git a/packages/web/src/components/shell/art-wash.tsx b/packages/web/src/components/shell/art-wash.tsx
-index 2c3ead6..d9d35af 100644
+index 2c3ead69..d9d35af7 100644
 --- a/packages/web/src/components/shell/art-wash.tsx
 +++ b/packages/web/src/components/shell/art-wash.tsx
 @@ -49,8 +49,10 @@ function useAppWash(
@@ -15,11 +15,48 @@ index 2c3ead6..d9d35af 100644
          html.removeAttribute(APP_WASH);
          draw(now);
        }
-diff --git a/packages/web/src/features/trailers/preview.tsx b/packages/web/src/features/trailers/preview.tsx
-index fb52a16..3228479 100644
---- a/packages/web/src/features/trailers/preview.tsx
-+++ b/packages/web/src/features/trailers/preview.tsx
-@@ -222,11 +222,13 @@ function useVideoHole(box: Box | null, radius: number, soft: boolean) {
+diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
+index 7af04967..cfc0d823 100644
+--- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
++++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
+@@ -1098,8 +1098,10 @@ export function useAppPageColor() {
+         drawn?: boolean;
+       };
+       if (message.type !== 'tvos-page-color') return;
+-      if (message.drawn && message.color === sent) html.setAttribute(COLOR, '');
+-      else if (message.drawn === false) html.removeAttribute(COLOR);
++      if (message.drawn && message.color === sent) {
++        // Only when it changes: set again, WebKit still checks the page's style for it.
++        if (!html.hasAttribute(COLOR)) html.setAttribute(COLOR, '');
++      } else if (message.drawn === false) html.removeAttribute(COLOR);
+     });
+     check();
+     // As the page's style sheets, root attributes or focus change (`watchStyles`), as the wash and the
+@@ -1447,8 +1449,10 @@ export function useAppPageArt() {
+         drawn?: boolean;
+       };
+       if (message.type !== 'tvos-page-art' || message.id !== id) return;
+-      if (message.drawn) html.setAttribute(PAGE_ART, '');
+-      else html.removeAttribute(PAGE_ART);
++      if (message.drawn) {
++        // Only when it changes: set again, WebKit still checks the page's style for it.
++        if (!html.hasAttribute(PAGE_ART)) html.setAttribute(PAGE_ART, '');
++      } else html.removeAttribute(PAGE_ART);
+     });
+     check();
+     const stopWatching = watchStyles(check);
+diff --git a/packages/web/src/lib/playback/video-hole.ts b/packages/web/src/lib/playback/video-hole.ts
+index 70220358..d0defb97 100644
+--- a/packages/web/src/lib/playback/video-hole.ts
++++ b/packages/web/src/lib/playback/video-hole.ts
+@@ -1,5 +1,6 @@
+ import React from 'react';
+ import { pageRtl } from '@/lib/direction';
++import { appleTv } from '@/lib/hosts/shell/bridge';
+ 
+ export interface Box {
+   x: number;
+@@ -46,11 +47,13 @@ export function useVideoHole(box: Box | null, radius: number, fade = 0) {
      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${view.width}" height="${view.height}"><path fill-rule="evenodd" d="${path}"/>${edges}</svg>`;
      /* eslint-enable lingui/no-unlocalized-strings */
      const mask = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
@@ -34,8 +71,8 @@ index fb52a16..3228479 100644
      return () => {
        for (const name of MASK) background.style.removeProperty(name);
        html.removeAttribute('data-video-hole');
-@@ -234,6 +236,54 @@ function useVideoHole(box: Box | null, radius: number, soft: boolean) {
-   }, [box, radius, soft]);
+@@ -58,6 +61,54 @@ export function useVideoHole(box: Box | null, radius: number, fade = 0) {
+   }, [box, radius, fade]);
  }
  
 +/**
@@ -86,36 +123,6 @@ index fb52a16..3228479 100644
 +  return !drawn(background);
 +}
 +
- /** How much of a soft trailer's height and width its bottom and start fade over. */
- const FADE = 0.5;
- 
-diff --git a/packages/web/src/lib/hosts/shell/app-backdrop.ts b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-index 7af0496..cfc0d82 100644
---- a/packages/web/src/lib/hosts/shell/app-backdrop.ts
-+++ b/packages/web/src/lib/hosts/shell/app-backdrop.ts
-@@ -1098,8 +1098,10 @@ export function useAppPageColor() {
-         drawn?: boolean;
-       };
-       if (message.type !== 'tvos-page-color') return;
--      if (message.drawn && message.color === sent) html.setAttribute(COLOR, '');
--      else if (message.drawn === false) html.removeAttribute(COLOR);
-+      if (message.drawn && message.color === sent) {
-+        // Only when it changes: set again, WebKit still checks the page's style for it.
-+        if (!html.hasAttribute(COLOR)) html.setAttribute(COLOR, '');
-+      } else if (message.drawn === false) html.removeAttribute(COLOR);
-     });
-     check();
-     // As the page's style sheets, root attributes or focus change (`watchStyles`), as the wash and the
-@@ -1447,8 +1449,10 @@ export function useAppPageArt() {
-         drawn?: boolean;
-       };
-       if (message.type !== 'tvos-page-art' || message.id !== id) return;
--      if (message.drawn) html.setAttribute(PAGE_ART, '');
--      else html.removeAttribute(PAGE_ART);
-+      if (message.drawn) {
-+        // Only when it changes: set again, WebKit still checks the page's style for it.
-+        if (!html.hasAttribute(PAGE_ART)) html.setAttribute(PAGE_ART, '');
-+      } else html.removeAttribute(PAGE_ART);
-     });
-     check();
-     const stopWatching = watchStyles(check);
+ /** Fades a hole at its bottom and start as `useVideoHole` does, for an element drawn over `frame`. */
+ export function fadeMask(
+   frame: Box,

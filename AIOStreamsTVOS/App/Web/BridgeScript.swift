@@ -1434,16 +1434,12 @@ enum BridgeScript {
   const navEntry = () => {
     const nav = [...document.querySelectorAll(NAV_SIDE)].find(shown);
     if (!nav) return null;
+    // On a page a link opened, which has no entry of its own, the one for the page the link was in
+    // (upstream's `data-nav-origin`, which `data-nav-enter` names too).
     const named = nav.dataset.navEnter && nav.querySelector(nav.dataset.navEnter);
     if (shown(named)) return named;
     const current = nav.querySelector('[aria-current="page"]');
     if (shown(current)) return current;
-    // A page a link opened has no entry of its own: the one for the page the link was in
-    // (`data-nav-origin`, patches/web/0137), rather than the first.
-    const origin = document.documentElement.dataset.navOrigin;
-    const from =
-      origin && [...nav.querySelectorAll('[data-ui="nav-item"]')].find((el) => el.dataset.name === origin);
-    if (shown(from)) return from;
     return [...nav.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])')].find(shown) || null;
   };
   const inRow = (el) =>
