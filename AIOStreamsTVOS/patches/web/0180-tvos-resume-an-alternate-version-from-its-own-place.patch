@@ -1,0 +1,57 @@
+diff --git a/packages/web/src/features/player/use-play.ts b/packages/web/src/features/player/use-play.ts
+index bbc86ff42..94e978789 100644
+--- a/packages/web/src/features/player/use-play.ts
++++ b/packages/web/src/features/player/use-play.ts
+@@ -1,6 +1,7 @@
+ import { t } from '@lingui/core/macro';
+ import { useQueryClient } from '@tanstack/react-query';
+ import { currentHost } from '@/lib/hosts';
++import { appLog } from '@/lib/hosts/shell/bridge';
+ import { usePlaybackInfoOptions } from '@/lib/jellyfin/playback-info';
+ import { fullTitle, ticksToMs } from '@/lib/format';
+ import { navigate, to } from '@/lib/paths';
+@@ -70,6 +71,7 @@ export function usePlay() {
+   const { prefs } = usePlaybackPrefs();
+   const queryClient = useQueryClient();
+   const infoOptions = usePlaybackInfoOptions();
++  const { client, user } = useSession();
+   return async (
+     item: BaseItemDto,
+     opts: {
+@@ -82,8 +84,35 @@ export function usePlay() {
+   ) => {
+     const { source, playlist } = opts;
+     if (!source.Id) throw new Error(t`No playable version was found`);
+-    const startMs =
++    let startMs =
+       opts.startMs ?? ticksToMs(item.UserData?.PlaybackPositionTicks);
++    // Jellyfin keeps an alternate version's place on that version, not on the
++    // item that lists it, so a resume from the item's place went back to an
++    // older one. A resume of another version starts where that one was left.
++    // (AIOStreamsTVOS)
++    const itemMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
++    if (
++      itemMs > 0 &&
++      startMs === itemMs &&
++      source.Id !== item.Id &&
++      /^[0-9a-f]{32}$/i.test(source.Id.replace(/-/g, ''))
++    ) {
++      const kept = await client
++        .get<{ PlaybackPositionTicks?: number; Played?: boolean }>(
++          `/UserItems/${source.Id}/UserData`,
++          { userId: user.Id },
++          AbortSignal.timeout(3000)
++        )
++        .catch(() => undefined);
++      const versionMs = kept?.Played ? 0 : ticksToMs(kept?.PlaybackPositionTicks);
++      if (versionMs > 0 && versionMs !== startMs) {
++        appLog(
++          'info',
++          `[resume] the version played was left at ${Math.round(versionMs / 1000)} s, the item at ${Math.round(startMs / 1000)} s; resuming the version's`
++        );
++        startMs = versionMs;
++      }
++    }
+     if (party.state()?.status === 'live')
+       return playForParty(item, source, startMs, playlist);
+ 
