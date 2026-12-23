@@ -99,8 +99,9 @@ final class AssRenderer: @unchecked Sendable {
     private var wanted = Set<String>()
     /// libass's bitmap cache in MB, 0 for its own limit.
     private var cacheMB: Int32 = 0
-    /// What the last picture's colours were multiplied by.
-    private var drawnDimming = 1.0
+    /// What the last picture's colours were multiplied by. Nil when the overlay may not have that picture: libass
+    /// compares with what it drew last, also for a track before this one, and would call the same line unchanged.
+    private var drawnDimming: Double?
     private var pace = AssPace()
 
     // Main thread only.
@@ -182,6 +183,7 @@ final class AssRenderer: @unchecked Sendable {
         if let renderer { ass_renderer_done(renderer) }
         renderer = library.flatMap { ass_renderer_init($0) }
         applied = nil
+        drawnDimming = nil
         guard let renderer else { return }
         if cacheMB > 0 { ass_set_cache_limits(renderer, 0, cacheMB) }
         // tvOS's own fonts through CoreText, with Helvetica Neue in place of a family none has,
@@ -271,6 +273,7 @@ final class AssRenderer: @unchecked Sendable {
         let named = Self.styleFonts(cleaned)
         queue.async { [self] in
             if let track { ass_free_track(track) }
+            drawnDimming = nil
             track = library.flatMap { ass_new_track($0) }
             guard let track else { return }
             bytes.withUnsafeBufferPointer { buffer in
@@ -453,9 +456,11 @@ final class AssRenderer: @unchecked Sendable {
 
     /// Queue only.
     private func draw(at milliseconds: Int64, layout: Layout, dimming: Double) -> Output {
-        guard let renderer, let track else { return .empty }
-        guard layout.frameWidth > 0, layout.frameHeight > 0,
-              layout.pictureWidth > 0, layout.pictureHeight > 0 else { return .empty }
+        guard let renderer, let track, layout.frameWidth > 0, layout.frameHeight > 0,
+              layout.pictureWidth > 0, layout.pictureHeight > 0 else {
+            drawnDimming = nil
+            return .empty
+        }
         // The first frame of a layout draws every glyph anew, so it says nothing of the pace.
         let settled = applied == layout
         if !settled {
@@ -538,7 +543,7 @@ final class AssRenderer: @unchecked Sendable {
     // MARK: Timings
 
     /// Queue only: the slowest frame since the last report, and how many went over a frame's time.
-    private var slowest: (render: UInt64, compose: UInt64, pixels: Int) = (0, 0, 0)
+    private var slowest: (render: UInt64, compose: UInt64, pixels: Int, size: String) = (0, 0, 0, "")
     private var slowFrames = 0
     private var reportedAt: UInt64 = 0
 
@@ -550,13 +555,15 @@ final class AssRenderer: @unchecked Sendable {
     private func noteTiming(render: UInt64, compose: UInt64, pixels: Int, layout: Layout) {
         guard render + compose > Self.slowNanos else { return }
         slowFrames += 1
-        if render + compose > slowest.render + slowest.compose { slowest = (render, compose, pixels) }
+        if render + compose > slowest.render + slowest.compose {
+            slowest = (render, compose, pixels, "\(layout.frameWidth)x\(layout.frameHeight)")
+        }
         let now = DispatchTime.now().uptimeNanoseconds
         guard now - reportedAt > 10_000_000_000 else { return }
         reportedAt = now
-        EngineLogBook.note("[subtitles] slow: \(slowFrames) frames over \(Self.slowNanos / 1_000_000) ms; slowest libass \(slowest.render / 1_000_000) ms, blend \(slowest.compose / 1_000_000) ms, \(slowest.pixels / 1000)k pixels; drawing at \(layout.frameWidth)x\(layout.frameHeight)")
+        EngineLogBook.note("[subtitles] slow: \(slowFrames) frames over \(Self.slowNanos / 1_000_000) ms; slowest libass \(slowest.render / 1_000_000) ms, blend \(slowest.compose / 1_000_000) ms, \(slowest.pixels / 1000)k pixels, drawn at \(slowest.size)")
         slowFrames = 0
-        slowest = (0, 0, 0)
+        slowest = (0, 0, 0, "")
     }
 
     private static let slowNanos: UInt64 = 42_000_000

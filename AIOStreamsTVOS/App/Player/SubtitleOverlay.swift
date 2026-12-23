@@ -354,7 +354,8 @@ final class SubtitleOverlay: UIView {
         guard assLoaded else { return }
         switch output {
         case .unchanged:
-            break
+            // Hidden while the video had no place on screen, with its pictures kept.
+            assView.isHidden = assPieces.allSatisfy { $0.image == nil }
         case .empty:
             hideASS()
         case .frame(let pieces):
