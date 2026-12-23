@@ -81,8 +81,8 @@ enum TopShelfStyle: String {
     case thumbnails
     /// The movies' and shows' posters.
     case posters
-    /// Full screen, as the TV app's own: each movie's or show's landscape poster, its overview and its
-    /// buttons, never an episode's still.
+    /// Full screen, as the TV app's own: each movie's or show's backdrop with its logo (`TopShelfCarousel`),
+    /// its overview and its buttons, never an episode's still.
     case carousel
     /// Nothing: tvOS shows the app's Top Shelf image.
     case off

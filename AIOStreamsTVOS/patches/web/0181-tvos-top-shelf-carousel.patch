@@ -11,12 +11,14 @@ index 6758d3a..8ad5a64 100644
    };
    return (
 diff --git a/packages/web/src/components/shell/watch-next.tsx b/packages/web/src/components/shell/watch-next.tsx
-index b439607..385c0ad 100644
+index b439607..33560c8 100644
 --- a/packages/web/src/components/shell/watch-next.tsx
 +++ b/packages/web/src/components/shell/watch-next.tsx
-@@ -2,7 +2,13 @@ import React from 'react';
+@@ -1,8 +1,14 @@
+ import React from 'react';
  import { playLink } from '@/lib/app-links';
- import { itemTitle, ticksToMs } from '@/lib/format';
+-import { itemTitle, ticksToMs } from '@/lib/format';
++import { itemTitle, progressOf, ticksToMs } from '@/lib/format';
  import { currentHost, type WatchNextItem } from '@/lib/hosts';
 -import { landscapeUrl, posterUrl } from '@/lib/artwork/urls';
 +import {
@@ -29,7 +31,39 @@ index b439607..385c0ad 100644
  import { appleTv, appLog } from '@/lib/hosts/shell/bridge';
  import { scrubbed } from '@/features/trailers/preview';
  import {
-@@ -60,6 +66,19 @@ export function WatchNextSync() {
+@@ -39,6 +45,9 @@ export function WatchNextSync() {
+   const { client } = useSession();
+   const resume = useResume();
+   const nextUp = useNextUp();
++  // "Blur episodes you haven't started": the Top Shelf can't blur text, so what they'd tell stays out
++  // (AIOStreamsTVOS).
++  const [blurSpoilers] = useSetting(settings.interface.blurSpoilers);
+   const items = React.useMemo(() => {
+     if (!resume.data || !nextUp.data) return null;
+     return mergeRows(resume.data.Items, nextUp.data.Items)
+@@ -47,26 +56,46 @@ export function WatchNextSync() {
+         const episode = item.Type === 'Episode';
+         const positionMs = ticksToMs(item.UserData?.PlaybackPositionTicks);
+         const playedAt = upNextAt(item);
++        // As the page's blur goes by.
++        const spoils =
++          appleTv() &&
++          blurSpoilers &&
++          episode &&
++          !item.UserData?.Played &&
++          !((progressOf(item) ?? 0) > 0);
+         return {
+           id: item.Id!,
+           kind: episode ? 'episode' : 'movie',
+           title: itemTitle(item),
+-          episodeTitle: (episode && item.Name) || undefined,
++          episodeTitle: (episode && !spoils && item.Name) || undefined,
+           season: (episode && item.ParentIndexNumber) || undefined,
+           episode: (episode && item.IndexNumber) || undefined,
+-          description: item.Overview || undefined,
++          description: (!spoils && item.Overview) || undefined,
+           image: landscapeUrl(client, item, { maxWidth: 400 }) ?? undefined,
+           // An episode's is its show's (AIOStreamsTVOS).
            poster: appleTv()
              ? (posterUrl(client, item, { maxWidth: 400 }) ?? undefined)
              : undefined,
@@ -49,6 +83,14 @@ index b439607..385c0ad 100644
            positionMs,
            durationMs: ticksToMs(item.RunTimeTicks) || undefined,
            playedAt: playedAt || undefined,
+           link: playLink(client.base, item.Id!, positionMs),
+         };
+       });
+-  }, [client, resume.data, nextUp.data]);
++  }, [client, resume.data, nextUp.data, blurSpoilers]);
+   // Sent again as it changes: the Apple TV app's Top Shelf merges the rows as the home page does
+   // (AIOStreamsTVOS). The value this renders with goes with the list: read from the settings again as
+   // the effect runs, it could be the default for a moment, as the page's settings are put back while
 diff --git a/packages/web/src/lib/artwork/urls.ts b/packages/web/src/lib/artwork/urls.ts
 index 9e7e424..e27bd0c 100644
 --- a/packages/web/src/lib/artwork/urls.ts

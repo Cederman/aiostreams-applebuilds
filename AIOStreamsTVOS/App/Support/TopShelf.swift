@@ -51,6 +51,13 @@ enum TopShelf {
         }
     }
 
+    /// The app is back on screen: the carousel's pictures that weren't drawn are tried again, as the page
+    /// sends its list only when it changes. Before the page's first list there's nothing to do.
+    static func appWillEnterForeground() {
+        guard let received, received.saved, received.style == .carousel else { return }
+        TopShelfCarousel.draw(received.items)
+    }
+
     /// The first picture asked about, so the same one isn't fetched again with each list.
     private static var checkedPicture: String?
     /// What that fetch answered, for `report`.

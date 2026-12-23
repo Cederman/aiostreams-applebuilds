@@ -27,47 +27,75 @@ enum TopShelfCarousel {
         last?.cancel()
         drawing = Task.detached(priority: .utility) {
             await last?.value
-            var drawn = 0
-            var failed: [String] = []
-            for item in items {
-                guard !Task.isCancelled else { return }
-                guard let name = item.carouselFileName, TopShelfStore.carouselFile(named: name) == nil,
-                      let backdrop = item.backdrop else { continue }
-                // The page asks for 1920 wide; the picture is drawn at twice that.
-                let address = TopShelfStore.sized(backdrop, width: Int(size.width * scale))
-                guard case let .image(image) = await download(address) else {
-                    failed.append(item.title)
-                    continue
-                }
-                var logo: UIImage?
-                if let address = item.logo {
-                    switch await download(address) {
-                    case let .image(image): logo = image
-                    // No such logo, or not one UIKit reads: the title in type stands in for good.
-                    case .missing: break
-                    // The file is kept under the logo's name, so one drawn without it would stay that way.
-                    // Left for the next list, with the landscape poster until then.
-                    case .unreachable:
-                        failed.append(item.title)
-                        continue
-                    }
-                }
-                guard !Task.isCancelled else { return }
-                guard let data = picture(image, logo: logo, title: item.title),
-                      TopShelfStore.saveCarouselFile(data, named: name) else {
-                    failed.append(item.title)
-                    continue
-                }
-                drawn += 1
-            }
             guard !Task.isCancelled else { return }
-            TopShelfStore.pruneCarouselFiles(keeping: Set(items.compactMap(\.carouselFileName)))
-            if drawn > 0 { TVTopShelfContentProvider.topShelfContentDidChange() }
-            if drawn > 0 || !failed.isEmpty {
-                var line = "[top-shelf] carousel: \(drawn) pictures drawn"
-                if !failed.isEmpty { line += ", not drawn: \(failed.joined(separator: ", "))" }
-                EngineLogBook.note(line)
+            // The list often comes as the app leaves the screen, which keeps it awake for 8 s (AppDelegate).
+            let awake = await Awake()
+            await awake.begin()
+            await drawMissing(items)
+            await awake.end()
+        }
+    }
+
+    /// Keeps tvOS from suspending the app while pictures are drawn, for as long as tvOS allows.
+    @MainActor
+    private final class Awake {
+        private var task = UIBackgroundTaskIdentifier.invalid
+
+        func begin() {
+            task = UIApplication.shared.beginBackgroundTask(withName: "top-shelf-carousel") { [weak self] in
+                MainActor.assumeIsolated { self?.end() }
             }
+        }
+
+        func end() {
+            guard task != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+    }
+
+    private static func drawMissing(_ items: [TopShelfItem]) async {
+        var drawn = 0
+        var failed: [String] = []
+        for item in items {
+            guard !Task.isCancelled else { break }
+            guard let name = item.carouselFileName, TopShelfStore.carouselFile(named: name) == nil,
+                  let backdrop = item.backdrop else { continue }
+            // The page asks for 1920 wide; the picture is drawn at twice that.
+            let address = TopShelfStore.sized(backdrop, width: Int(size.width * scale))
+            guard case let .image(image) = await download(address) else {
+                failed.append(item.title)
+                continue
+            }
+            var logo: UIImage?
+            if let address = item.logo {
+                switch await download(address) {
+                case let .image(image): logo = image
+                // No such logo, or not one UIKit reads: the title in type stands in for good.
+                case .missing: break
+                // The file is kept under the logo's name, so one drawn without it would stay that way.
+                // Left for the next list or the app's next opening, with the landscape poster until then.
+                case .unreachable:
+                    failed.append(item.title)
+                    continue
+                }
+            }
+            guard !Task.isCancelled else { break }
+            guard let data = autoreleasepool(invoking: { picture(image, logo: logo, title: item.title) }),
+                  TopShelfStore.saveCarouselFile(data, named: name) else {
+                failed.append(item.title)
+                continue
+            }
+            drawn += 1
+        }
+        // Stopped by a newer list too, which finds these drawn and says nothing of them.
+        if drawn > 0 { TVTopShelfContentProvider.topShelfContentDidChange() }
+        guard !Task.isCancelled else { return }
+        TopShelfStore.pruneCarouselFiles(keeping: Set(items.compactMap(\.carouselFileName)))
+        if drawn > 0 || !failed.isEmpty {
+            var line = "[top-shelf] carousel: \(drawn) pictures drawn"
+            if !failed.isEmpty { line += ", not drawn: \(failed.joined(separator: ", "))" }
+            EngineLogBook.note(line)
         }
     }
 
@@ -97,7 +125,8 @@ enum TopShelfCarousel {
         guard let (data, response) = try? await URLSession(configuration: config).data(from: url) else { return .unreachable }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
         guard (200...299).contains(status) else {
-            return status == 404 || status == 410 ? .missing : .unreachable
+            // Too slow, too many requests or trouble there passes; a refusal (403, 404) stays.
+            return status == 408 || status == 429 || status >= 500 ? .unreachable : .missing
         }
         return UIImage(data: data).map(Download.image) ?? .missing
     }

@@ -538,8 +538,9 @@ again.
   the way down), or its name in large type without a logo; never an episode's still. It draws them at 3840 by
   2160 into a `Carousel` folder in each App Group container, named after what they're drawn from, and the
   extension shows them; until a picture is drawn, the landscape poster stands in.
-  A picture whose logo couldn't be fetched is tried again with the next list, and setting the Top Shelf to
-  something else takes the pictures away. Focused in the shelf, the
+  A picture that couldn't be fetched is tried again with the next list and when the app is next opened, and
+  setting the Top Shelf to something else takes the pictures away. With "Blur episodes you haven't started" on,
+  such an episode's name and overview stay out of the list. Focused in the shelf, the
   title shows the row it's from and the episode (`Continue watching · S1 E3`), its overview and running time.
   The page sends each title's `backdrop`, `logo`
   and landscape poster `art`, and its overview as `description` (`patches/web/0181-tvos-top-shelf-carousel.patch`).
