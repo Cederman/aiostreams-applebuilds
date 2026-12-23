@@ -338,10 +338,16 @@ ASS and SSA go to libass (`App/Player/AssRenderer.swift`, from
 [swift-libass](https://github.com/mihai8804858/swift-libass)), as mpv drew them: the file's
 styles, positioning, animation, karaoke and drawings. Dialogue is drawn 20% under the file's size
 and scaled by the page's subtitle size, as the text subtitles are; signs keep theirs. Fonts
-come from tvOS through CoreText, and from a script's own `[Fonts]` section; fonts attached to an
-MKV aren't read, as the engine doesn't hand them over, so a typeset that names one gets the
-nearest tvOS font. When the page forces its style on ASS (Apply to styled subtitles too), libass
+come from tvOS through CoreText, from a script's own `[Fonts]` section and from the fonts attached
+to an MKV, which the engine hands over and libass is given as the track asks for them. When the page forces its style on ASS (Apply to styled subtitles too), libass
 puts it on the dialogue, as mpv does, and signs keep their own look.
+
+libass draws in the screen's own pixels, 3840x2160 on a 4K TV, whatever the video's size, so outlines
+and small signs are sharp. Only the areas with something in them are blended, each into a picture of
+its own (`AssBox.areas`), and dimmed for HDR as they are. When three frames in a row still take over
+33 ms, as heavy typesetting can on an older Apple TV, it draws at 1080p, which tvOS scales up, until
+10 s have gone by with only quick ones (`AssPace`). Both changes are in the subtitle log, and
+`[subtitles] slow` says what size the slowest frames were drawn at.
 
 **Font from a link** (Settings > Subtitles, `patches/web/0178-tvos-subtitle-font-from-a-link.patch`) stands in
 for the page's Font file, which needs a file picker tvOS doesn't have. The app downloads the link itself
