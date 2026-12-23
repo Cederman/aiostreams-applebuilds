@@ -1,0 +1,46 @@
+diff --git a/packages/web/src/app/player/page.tsx b/packages/web/src/app/player/page.tsx
+index b25007112..c9064ce9b 100644
+--- a/packages/web/src/app/player/page.tsx
++++ b/packages/web/src/app/player/page.tsx
+@@ -609,6 +609,7 @@ function useReporting(
+         playSessionId: session,
+         userId: user.Id,
+         live,
++        runtimeTicks: item.RunTimeTicks,
+         transcode: transcoded ? { liveStreamId } : undefined,
+       },
+       () => ({
+diff --git a/packages/web/src/lib/playback/reporter.ts b/packages/web/src/lib/playback/reporter.ts
+index 763bfd7bb..7caa507d7 100644
+--- a/packages/web/src/lib/playback/reporter.ts
++++ b/packages/web/src/lib/playback/reporter.ts
+@@ -45,6 +45,13 @@ export class PlaybackReporter {
+       playSessionId?: string | null;
+       userId?: string;
+       live?: boolean;
++      /**
++       * The server's own length for the item. Sent in place of the player's
++       * measure, which for another cut than the one listed (an extended
++       * edition's 235 minutes under a theatrical 179) put the place the server
++       * and its trackers keep as a share of the wrong length. (AIOStreamsTVOS)
++       */
++      runtimeTicks?: number | null;
+       /** Set while the server's conversion plays; the server closes it with the session. */
+       transcode?: { liveStreamId?: string };
+     },
+@@ -68,9 +75,12 @@ export class PlaybackReporter {
+       MediaSourceId: this.info.mediaSourceId,
+       PlaySessionId: this.info.playSessionId ?? undefined,
+       PositionTicks: Math.round(positionMs) * TICKS_PER_MS,
+-      RunTimeTicks: measured
+-        ? Math.round(durationMs) * TICKS_PER_MS
+-        : undefined,
++      RunTimeTicks:
++        !this.info.live && this.info.runtimeTicks && this.info.runtimeTicks > 0
++          ? this.info.runtimeTicks
++          : measured
++            ? Math.round(durationMs) * TICKS_PER_MS
++            : undefined,
+       IsPaused: paused,
+       AudioStreamIndex: audio,
+       SubtitleStreamIndex: subtitle,

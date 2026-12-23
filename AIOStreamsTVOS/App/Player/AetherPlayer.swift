@@ -423,7 +423,6 @@ final class AetherPlayer {
         if current?.url != request.url { catchUpPlayed = false }
         landWithin = shift != nil ? seconds.map { $0 - timeshiftOffset }.flatMap { $0 > 1 ? $0 : nil } : nil
         shownSeconds = shift != nil ? (seconds ?? 0) : request.startMs / 1000
-        seekHold = nil
         if let shift {
             EngineLogBook.note("[player] catch-up: its archive asked for from minute \(timeshiftMinutes) of \(shift.archive.minutes)")
         }
@@ -1349,10 +1348,8 @@ final class AetherPlayer {
         if wasPlaying { keepLastVideo(ending: "stopped") }
         if wasPlaying {
             EngineLogBook.note(String(format: "[player] stopped: the page was told %.1f s, the clock read %.1f s",
-                                      shownSeconds, engine.clock.currentTime)
-                + (seekHold == nil ? "" : " (held at the seek)"))
+                                      shownSeconds, engine.clock.currentTime))
         }
-        seekHold = nil
         endLineWatch()
         current = nil
         ended = true
@@ -1661,17 +1658,6 @@ final class AetherPlayer {
     private var loadedAt: TimeInterval?
     private var seekBegan: TimeInterval?
     private var seekTarget: Double = 0
-    /**
-     * The page's last seek on a file, until the engine's clock reads near it: the place the page is told
-     * (`positionChanged`), and so the one Jellyfin keeps to resume from. On AVPlayer (Dolby Vision with
-     * TrueHD, say) the clock could stay on the place before a run of seeks for the rest of the video,
-     * and the page kept that: a title stopped at 57:58 resumed at 44:00. Counted on from the target
-     * while the video plays, so a clock that never arrives still saves about where the picture is.
-     * Cleared by a clock near it, a refused seek, a new load and a stop. (AIOStreamsTVOS)
-     */
-    private var seekHold: (target: Double, played: Double, tick: TimeInterval?, reported: Bool)?
-    /// A clock this near the held target (as it has played on) is the picture's, and the hold ends.
-    private static let seekHoldNear: Double = 30
     /// What happened during the current video's start, in order, in ms from the load: the engine's
     /// startup checkpoints, its first `playing`, and each audio route change with the channels in use.
     private var startMarks: [String] = []
@@ -1761,10 +1747,6 @@ final class AetherPlayer {
         seekBegan = ProcessInfo.processInfo.systemUptime
         seekTarget = seconds
         landing += 1
-        if !engine.isLive, Timeshift(request.url) == nil {
-            let length = engine.duration
-            seekHold = (target: length > 0 ? min(seconds, length) : seconds, played: 0, tick: nil, reported: false)
-        }
         // A catch-up's retries count from where the page now asks for.
         catchUpRecovery = nil
         // A catch-up's retry waiting (`failed`), or its straight read still loading, which would land where the
@@ -1802,11 +1784,6 @@ final class AetherPlayer {
 
     /// The engine's word on a seek: one a catch-up's read doesn't hold asks its archive for that minute.
     private func seekEvent(_ event: SeekEvent) {
-        if case .rejected = event.outcome, seekHold != nil {
-            seekHold = nil
-            EngineLogBook.note(String(format: "[player] seek to %.1f s refused; the clock stays at %.1f s",
-                                      event.target, engine.clock.currentTime))
-        }
         guard let wanted = timeshiftSeek else { return }
         switch event.outcome {
         case .rejected(.sourceNotSeekable):
@@ -2644,27 +2621,6 @@ final class AetherPlayer {
         // A catch-up's archive from a later minute plays from its own zero.
         let offset = timeshiftOffset
         shownSeconds = seconds + offset
-        if var hold = seekHold {
-            let now = ProcessInfo.processInfo.systemUptime
-            if engine.state == .playing, !engine.isSeeking, !engine.isBuffering, let tick = hold.tick {
-                hold.played += min(now - tick, 1)
-            }
-            hold.tick = now
-            let held = hold.target + hold.played
-            // Mid-seek the engine shows the target itself; only a landed, playing clock near it ends the hold.
-            let landed = engine.state == .playing && !engine.isSeeking
-            if abs(shownSeconds - held) <= Self.seekHoldNear {
-                if landed { seekHold = nil } else { seekHold = hold }
-            } else {
-                seekHold = hold
-                if !hold.reported {
-                    seekHold?.reported = true
-                    EngineLogBook.note(String(format: "[player] the clock reads %.1f s after the seek to %.1f s; "
-                        + "the page is told the seek's place until it comes near", shownSeconds, hold.target))
-                }
-                shownSeconds = held
-            }
-        }
         var state: Message = ["positionMs": shownSeconds * 1000]
         let ahead = engine.clock.bufferedPosition
         if ahead != lastBuffered {
