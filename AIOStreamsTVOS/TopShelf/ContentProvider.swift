@@ -67,9 +67,9 @@ final class ContentProvider: TVTopShelfContentProvider {
 
     /**
      * The carousel: the list in the page's order, newest first, one title per page of the carousel. Each shows
-     * its movie's or show's landscape poster, else its backdrop (`TopShelfItem.art`), never an episode's still;
-     * a title the page sent no such art for keeps its thumbnail rather than showing blank. Above the title, the
-     * row it's from and the episode; under it, its overview and running time.
+     * the picture the app drew of its movie or show (`TopShelfCarousel`), else its landscape poster or backdrop
+     * (`TopShelfItem.art`), never an episode's still; without such art, a movie keeps its thumbnail and an episode
+     * its show's poster. Above the title, the row it's from and the episode; under it, its overview and running time.
      */
     private func carousel(_ items: [TopShelfItem], text: TopShelfText, from: String) -> TVTopShelfContent? {
         let shown = items.compactMap { carouselItem($0, text: text) }
@@ -104,7 +104,8 @@ final class ContentProvider: TVTopShelfContentProvider {
             if let url = URL(string: TopShelfStore.sized(art, width: TopShelfStore.artWidth * 2)) {
                 shelf.setImageURL(url, for: .screenScale2x)
             }
-        } else if let url = item.image.flatMap(URL.init(string:)) {
+        } else if let url = (item.episode ? item.poster : item.image).flatMap(URL.init(string:)) {
+            // An episode's picture here is its still, so its show's poster instead.
             shelf.setImageURL(url, for: .screenScale1x)
             shelf.setImageURL(url, for: .screenScale2x)
         }
