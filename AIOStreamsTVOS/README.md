@@ -537,12 +537,14 @@ again.
   left, with the title's logo at the same place on every one (120 points from the left, centred a quarter of
   the way down), or its name in large type without a logo; never an episode's still. It draws them at 3840 by
   2160 into a `Carousel` folder in each App Group container, named after what they're drawn from, and the
-  extension shows them; until a picture is drawn, the landscape poster stands in. Focused in the shelf, the
+  extension shows them; until a picture is drawn, the landscape poster stands in.
+  A picture whose logo couldn't be fetched is tried again with the next list, and setting the Top Shelf to
+  something else takes the pictures away. Focused in the shelf, the
   title shows the row it's from and the episode (`Continue watching · S1 E3`), its overview and running time.
   The page sends each title's `backdrop`, `logo`
-  and landscape poster `art`, and its overview as `description` (`patches/web/0179-tvos-top-shelf-carousel.patch`).
+  and landscape poster `art`, and its overview as `description` (`patches/web/0181-tvos-top-shelf-carousel.patch`).
 - Selecting a title opens its page in the app (`aiostreams://item/…`); Play plays it, from where it
-  stopped (`aiostreams://play/…`).
+  stopped (`aiostreams://play/…`). The carousel's titles have only the Play action.
 - The list is as of the app's last run: the page asks the server again a couple of seconds after
   the app leaves the screen, and the app stays awake that long.
 - With nothing to show, or no list from the app where the extension can read it (the app not yet

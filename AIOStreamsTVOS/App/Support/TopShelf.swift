@@ -45,7 +45,7 @@ enum TopShelf {
         if saved {
             TVTopShelfContentProvider.topShelfContentDidChange()
             checkPicture(items, style: style)
-            if style == .carousel { TopShelfCarousel.draw(items) }
+            if style == .carousel { TopShelfCarousel.draw(items) } else { TopShelfCarousel.clear() }
         } else {
             NSLog("[top-shelf] no App Group container took the list; groups: %@", TopShelfStore.entitled.joined(separator: ", "))
         }

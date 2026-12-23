@@ -23,8 +23,10 @@ enum TopShelfCarousel {
     /// Draws the pictures the list's titles don't have yet, takes away those of titles no longer on it, and
     /// tells tvOS to ask the extension again when any were drawn. A newer list stops the one before.
     static func draw(_ items: [TopShelfItem]) {
-        drawing?.cancel()
+        let last = drawing
+        last?.cancel()
         drawing = Task.detached(priority: .utility) {
+            await last?.value
             var drawn = 0
             var failed: [String] = []
             for item in items {
@@ -32,12 +34,25 @@ enum TopShelfCarousel {
                 guard let name = item.carouselFileName, TopShelfStore.carouselFile(named: name) == nil,
                       let backdrop = item.backdrop else { continue }
                 // The page asks for 1920 wide; the picture is drawn at twice that.
-                guard let image = await download(TopShelfStore.sized(backdrop, width: Int(size.width * scale))) else {
+                let address = TopShelfStore.sized(backdrop, width: Int(size.width * scale))
+                guard case let .image(image) = await download(address) else {
                     failed.append(item.title)
                     continue
                 }
                 var logo: UIImage?
-                if let address = item.logo { logo = await download(address) }
+                if let address = item.logo {
+                    switch await download(address) {
+                    case let .image(image): logo = image
+                    // No such logo, or not one UIKit reads: the title in type stands in for good.
+                    case .missing: break
+                    // The file is kept under the logo's name, so one drawn without it would stay that way.
+                    // Left for the next list, with the landscape poster until then.
+                    case .unreachable:
+                        failed.append(item.title)
+                        continue
+                    }
+                }
+                guard !Task.isCancelled else { return }
                 guard let data = picture(image, logo: logo, title: item.title),
                       TopShelfStore.saveCarouselFile(data, named: name) else {
                     failed.append(item.title)
@@ -50,19 +65,41 @@ enum TopShelfCarousel {
             if drawn > 0 { TVTopShelfContentProvider.topShelfContentDidChange() }
             if drawn > 0 || !failed.isEmpty {
                 var line = "[top-shelf] carousel: \(drawn) pictures drawn"
-                if !failed.isEmpty { line += ", no backdrop for \(failed.joined(separator: ", "))" }
+                if !failed.isEmpty { line += ", not drawn: \(failed.joined(separator: ", "))" }
                 EngineLogBook.note(line)
             }
         }
     }
 
-    private static func download(_ address: String) async -> UIImage? {
-        guard let url = URL(string: address) else { return nil }
+    /// Takes away every picture, once the Top Shelf is set to something else.
+    static func clear() {
+        let last = drawing
+        last?.cancel()
+        drawing = Task.detached(priority: .utility) {
+            await last?.value
+            guard !Task.isCancelled else { return }
+            TopShelfStore.pruneCarouselFiles(keeping: [])
+        }
+    }
+
+    private enum Download {
+        case image(UIImage)
+        /// The server answered, without a picture that can be drawn.
+        case missing
+        /// No answer, a stopped download or a server in trouble: worth asking again.
+        case unreachable
+    }
+
+    private static func download(_ address: String) async -> Download {
+        guard let url = URL(string: address) else { return .missing }
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 20
-        guard let (data, response) = try? await URLSession(configuration: config).data(from: url),
-              (response as? HTTPURLResponse).map({ (200...299).contains($0.statusCode) }) ?? true else { return nil }
-        return UIImage(data: data)
+        guard let (data, response) = try? await URLSession(configuration: config).data(from: url) else { return .unreachable }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        guard (200...299).contains(status) else {
+            return status == 404 || status == 410 ? .missing : .unreachable
+        }
+        return UIImage(data: data).map(Download.image) ?? .missing
     }
 
     /// The backdrop filling the screen, a shade from the left edge for the logo and tvOS's own text, and the
@@ -123,4 +160,3 @@ enum TopShelfCarousel {
                       width: drawn.width, height: drawn.height)
     }
 }
-
