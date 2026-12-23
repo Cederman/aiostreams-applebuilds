@@ -81,7 +81,7 @@ final class SubtitleOverlayView: UIView {
     private var dimming: CGFloat { hdrVideo ? CGFloat(look.hdrBrightness / 100) : 1 }
 
     /// Seconds the subtitles show later than the file says.
-    var delay: Double = 0 { didSet { refresh() } }
+    var delay: Double = 0 { didSet { if delay != oldValue { timeMoved() } } }
     /// Off while the page's mini player or a menu covers the picture.
     var shown = true { didSet { isHidden = !shown; updateLink() } }
     var videoSize: CGSize = .zero { didSet { if videoSize != oldValue { setNeedsDisplay(); renderASS() } } }
@@ -117,7 +117,9 @@ final class SubtitleOverlayView: UIView {
     /// Shows libass's picture, so a new one costs the main thread no drawing: `draw` would redraw the whole
     /// view for each, at the display's rate through an animation.
     private let assView = UIImageView()
+    /// The pixels of a point, and the picture's size in pixels, that `assFrame` was drawn for.
     private var assScale: CGFloat = 1
+    private var assSize: CGSize = .zero
     private var assRendering = false
     private var assWanted = false
     private var assFonts: [FontAttachment] = []
@@ -140,9 +142,13 @@ final class SubtitleOverlayView: UIView {
 
     func setCues(_ cues: [SubtitleCue]) {
         self.cues = cues
-        ass?.feed(cues)
-        refresh(force: true)
-        renderASS()
+        if let ass {
+            // `draw` has nothing of libass's to draw, and a typeset file's lines come often.
+            ass.feed(cues)
+            renderASS()
+        } else {
+            refresh(force: true)
+        }
         updateLink()
     }
 
@@ -257,6 +263,7 @@ final class SubtitleOverlayView: UIView {
             .sink { [weak self] fonts in
                 self?.assFonts = fonts
                 self?.ass?.add(fonts: fonts)
+                self?.renderASS()
             }
             .store(in: &bag)
     }
@@ -311,6 +318,7 @@ final class SubtitleOverlayView: UIView {
             // Not one from a renderer let go of meanwhile, as the track changed or went.
             if let ass, ass === self.ass, frame?.image !== self.assFrame?.image {
                 self.assScale = scale
+                self.assSize = size
                 self.assFrame = frame
             }
             if self.assWanted {
@@ -320,19 +328,22 @@ final class SubtitleOverlayView: UIView {
         }
     }
 
-    /// Puts libass's picture where it belongs on the video, on whole pixels so it stays sharp.
+    /// Puts libass's picture where it belongs on the video, on whole pixels so it stays sharp. Drawn for another
+    /// size, as the video shrinks to the mini player or the screen turns, it goes along until the next is drawn.
     private func placeASS() {
-        guard let frame = assFrame else {
+        guard let frame = assFrame, videoRect.width > 0 else {
             assView.image = nil
             assView.isHidden = true
             return
         }
         if assView.image?.cgImage !== frame.image { assView.image = UIImage(cgImage: frame.image) }
         let video = videoRect
+        let fits = abs(video.width * assScale - assSize.width) < 1
+        let scale = fits ? assScale : assSize.width / video.width
         assView.frame = CGRect(
-            x: ((video.minX * assScale).rounded() + frame.rect.minX) / assScale,
-            y: ((video.minY * assScale).rounded() + frame.rect.minY) / assScale,
-            width: frame.rect.width / assScale, height: frame.rect.height / assScale
+            x: ((video.minX * scale).rounded() + frame.rect.minX) / scale,
+            y: ((video.minY * scale).rounded() + frame.rect.minY) / scale,
+            width: frame.rect.width / scale, height: frame.rect.height / scale
         )
         assView.isHidden = false
     }
