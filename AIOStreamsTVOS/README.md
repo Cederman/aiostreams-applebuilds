@@ -39,7 +39,7 @@ Audio Connection** off (see Dolby Atmos below).
 Two AirPods features only work when the app's bundle ID is the App ID of the profile it's signed
 with:
 
-- Changing the Spatial Audio mode (Fixed or Dynamic) in Control Center during playback
+- Changing the Spatial Audio mode (Fixed, Dynamic, or off) in Control Center during playback
 - Pausing when an AirPod comes out of an ear, then resuming when placing the AirPod back in.
 
 Some sideloading tools sign with a profile for an App ID of their own (such as `app.<word>.<word>`)
