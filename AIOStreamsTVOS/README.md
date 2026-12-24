@@ -39,14 +39,13 @@ Audio Connection** off (see Dolby Atmos below).
 Two AirPods features only work when the app's bundle ID is the App ID of the profile it's signed
 with:
 
-- Spatial Audio's **Fixed** and **Off**, picked in Control Center during playback.
-- Pausing when an AirPod comes out of an ear.
+- Changing the Spatial Audio mode (Fixed or Dynamic) in Control Center during playback
+- Pausing when an AirPod comes out of an ear, then resuming when placing the AirPod back in.
 
 Some sideloading tools sign with a profile for an App ID of their own (such as `app.<word>.<word>`)
-and leave the bundle ID as `io.github.aiostreams.tvos`. tvOS then keeps the Control Center choice
-under the profile's App ID but plays the sound under the bundle ID. It finds no choice there and
-uses the system default, Head Tracked, whatever Control Center shows. The in-ear pause goes through
-the same Now Playing app, so it doesn't happen either. Nothing in the app can fix this; the two IDs
+and leave the bundle ID as `io.github.aiostreams.tvos`. iOS and tvOS then keep the Control Center choice
+under the profile's App ID but play the sound under the bundle ID. It finds no choice there and
+uses the system default whatever Control Center shows. The in-ear pause and play goes through the same Now Playing app, so it doesn't happen either. Nothing in the app can fix this; the two IDs
 have to match.
 
 - **To check**: play a video with AirPods connected and open Control Center. If it shows no app
